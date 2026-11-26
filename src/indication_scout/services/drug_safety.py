@@ -26,7 +26,11 @@ from indication_scout.models.model_safety import (
     DrugSafetyAssessment,
     SafetyPaperVerdict,
 )
-from indication_scout.services.llm import parse_last_json_object, query_llm
+from indication_scout.services.llm import (
+    parse_last_json_object,
+    prompt_fingerprint,
+    query_llm,
+)
 from indication_scout.services.retrieval import AbstractResult
 from indication_scout.utils.cache import cache_get, cache_set
 
@@ -171,30 +175,8 @@ class DrugSafetyService:
 
         pharmacovigilance_summary = self._format_pharmacovigilance(top_aes)
 
-        cache_params = {
-            "chembl_id": chembl_id,
-            "disease": disease,
-            "logic_version": "source_separated_safety_v2",
-            "warnings": sorted(
-                f"{w.warning_type}|{w.description or ''}|{w.toxicity_class or ''}"
-                for w in warnings
-            ),
-            "adverse_events": sorted(
-                f"{a.name}|{a.count}|{a.log_likelihood_ratio}" for a in top_aes
-            ),
-            "label_records": sorted(
-                f"{record.set_id}|{record.effective_time}|{'|'.join(record.boxed_warnings)}"
-                for record in label_records
-            ),
-            "label_data_available": label_data_available,
-            "pmids": sorted(r.pmid for r in safety_abstracts),
-            "date_before": date_before.isoformat() if date_before else None,
-            "llm_model": _settings.llm_model,
-        }
-        cached = cache_get("summarize_safety", cache_params, self.cache_dir)
-        if cached is not None:
-            return DrugSafetyAssessment(**cached)
-
+        # The assessment itself is not cached; it is rebuilt from its sources on every call. Only the holdout literature
+        # model's reply is cached, keyed on the fingerprint of its prompt.
         regulatory_summary, regulatory_full_labels = (
             await self._format_regulatory_safety(chembl_id, label_records, warnings)
         )
@@ -202,7 +184,6 @@ class DrugSafetyService:
         literature_summary = ""
         safety_pmids: list[str] = []
         safety_severity: str | None
-        cacheable = True
         if holdout:
             if safety_abstracts:
                 pref_name = (await get_all_drug_names(chembl_id, self.cache_dir))[0]
@@ -216,35 +197,57 @@ class DrugSafetyService:
                     disease_name=disease,
                     abstracts=abstracts_block,
                 )
-                response = await query_llm(prompt)
-                data = parse_last_json_object(response)
-                if not isinstance(data, dict) or not isinstance(
-                    data.get("verdicts"), list
-                ):
-                    logger.error(
-                        "summarize_safety: unparseable holdout response for %s / %s: %s",
-                        chembl_id,
-                        disease,
-                        response,
-                    )
-                    cacheable = False
+                cache_params = {
+                    "chembl_id": chembl_id,
+                    "disease": disease,
+                    "prompt_fingerprint": prompt_fingerprint(
+                        _settings.llm_model, "", prompt
+                    ),
+                }
+                raw_verdicts = cache_get(
+                    "summarize_safety", cache_params, self.cache_dir
+                )
+                from_cache = raw_verdicts is not None
+                if not from_cache:
+                    response = await query_llm(prompt)
+                    data = parse_last_json_object(response)
+                    if not isinstance(data, dict) or not isinstance(
+                        data.get("verdicts"), list
+                    ):
+                        logger.error(
+                            "summarize_safety: unparseable holdout response for %s / %s: %s",
+                            chembl_id,
+                            disease,
+                            response,
+                        )
+                    else:
+                        raw_verdicts = data["verdicts"]
+                if raw_verdicts is None:
                     safety_severity = None
                 else:
                     try:
-                        verdicts = [
-                            SafetyPaperVerdict(**item) for item in data["verdicts"]
-                        ]
+                        verdicts = [SafetyPaperVerdict(**item) for item in raw_verdicts]
                     except (TypeError, ValidationError):
                         verdicts = []
-                        cacheable = False
                     abstracts_by_pmid = {
                         abstract.pmid: abstract for abstract in safety_abstracts
                     }
-                    if {verdict.pmid for verdict in verdicts} != set(
+                    if {verdict.pmid for verdict in verdicts} == set(
                         abstracts_by_pmid
-                    ) or len(verdicts) != len(abstracts_by_pmid):
-                        cacheable = False
-                    else:
+                    ) and len(verdicts) == len(abstracts_by_pmid):
+                        # A reply with one valid verdict per supplied PMID is cached; the quote checks below are code
+                        # and run on every call.
+                        if not from_cache:
+                            cache_set(
+                                "summarize_safety",
+                                cache_params,
+                                [
+                                    verdict.model_dump(mode="json")
+                                    for verdict in verdicts
+                                ],
+                                self.cache_dir,
+                                ttl=CACHE_TTL,
+                            )
                         confirmed_quotes = []
                         for verdict in verdicts:
                             if verdict.status != "confirmed_harm":
@@ -263,8 +266,6 @@ class DrugSafetyService:
                             ):
                                 confirmed_quotes.append(quote)
                                 safety_pmids.append(verdict.pmid)
-                            else:
-                                cacheable = False
                         if confirmed_quotes:
                             literature_summary = (
                                 "Date-eligible literature reported: "
@@ -306,15 +307,6 @@ class DrugSafetyService:
             safety_severity=safety_severity,
             label_data_available=label_data_available,
         )
-
-        if cacheable:
-            cache_set(
-                "summarize_safety",
-                cache_params,
-                assessment.model_dump(mode="json"),
-                self.cache_dir,
-                ttl=CACHE_TTL,
-            )
         return assessment
 
     async def _judge_one_indication_harm(
@@ -334,18 +326,6 @@ class DrugSafetyService:
         safety_assessed_only 3/3 in its batch). Every failure mode returns "unclear", which the
         aggregate turns into an unknown harm verdict rather than a "no harm" one.
         """
-        cache_params = {
-            "chembl_id": chembl_id,
-            "disease": disease,
-            "pmid": abstract.pmid,
-            "logic_version": "per_paper_harm_v3",
-            "llm_model": _settings.llm_model,
-        }
-        cached = cache_get("indication_harm_verdict", cache_params, self.cache_dir)
-        if cached is not None:
-            return SafetyPaperVerdict(**cached)
-
-        unclear = SafetyPaperVerdict(pmid=abstract.pmid, status="unclear")
         template = (_PROMPTS_DIR / "classify_indication_harm.txt").read_text()
         prompt = template.format(
             drug=pref_name,
@@ -355,6 +335,17 @@ class DrugSafetyService:
                 f"Abstract: {abstract.abstract}"
             ),
         )
+        cache_params = {
+            "chembl_id": chembl_id,
+            "disease": disease,
+            "pmid": abstract.pmid,
+            "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt),
+        }
+        cached = cache_get("indication_harm_verdict", cache_params, self.cache_dir)
+        if cached is not None:
+            return SafetyPaperVerdict(**cached)
+
+        unclear = SafetyPaperVerdict(pmid=abstract.pmid, status="unclear")
         async with semaphore:
             try:
                 response = await query_llm(prompt)
@@ -580,16 +571,6 @@ class DrugSafetyService:
                 f"{warning_text}"
             )
 
-        cache_params = {
-            "chembl_id": chembl_id,
-            "logic_version": "summarize_boxed_warnings_v1",
-            "distinct_texts": sorted(t for t, _names in distinct_texts),
-            "llm_model": _settings.llm_model,
-        }
-        cached = cache_get("summarize_boxed_warnings", cache_params, self.cache_dir)
-        if cached is not None:
-            return cached
-
         drug_name = (await get_all_drug_names(chembl_id, self.cache_dir))[0]
         label_blocks = "\n\n".join(
             f"Product(s): {', '.join(names)}\n{t}" for t, names in distinct_texts
@@ -600,18 +581,24 @@ class DrugSafetyService:
             drug_name=drug_name,
             label_blocks=label_blocks,
         )
-        response = await query_llm(prompt)
-        summary = response.strip()
+        cache_params = {
+            "chembl_id": chembl_id,
+            "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt),
+        }
+        # The model's digest is cached; the header around it is built on every call.
+        summary = cache_get("summarize_boxed_warnings", cache_params, self.cache_dir)
+        if summary is None:
+            response = await query_llm(prompt)
+            summary = response.strip()
+            cache_set(
+                "summarize_boxed_warnings",
+                cache_params,
+                summary,
+                self.cache_dir,
+                ttl=CACHE_TTL,
+            )
 
-        result = f"FDA label boxed-warning text ({len(boxed_by_set)} product labels, LLM-summarized — see appendix for verbatim text):\n{summary}"
-        cache_set(
-            "summarize_boxed_warnings",
-            cache_params,
-            result,
-            self.cache_dir,
-            ttl=CACHE_TTL,
-        )
-        return result
+        return f"FDA label boxed-warning text ({len(boxed_by_set)} product labels, LLM-summarized — see appendix for verbatim text):\n{summary}"
 
     async def _format_regulatory_safety(
         self,

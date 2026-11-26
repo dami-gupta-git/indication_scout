@@ -171,3 +171,17 @@ async def test_judge_none_approved_indication_ok(tmp_path):
             **facts, cache_dir=tmp_path, drug="d", indication="i"
         )
     assert j is not None
+
+
+async def test_judge_template_edit_is_separate_cache_entry(tmp_path, monkeypatch):
+    """The key carries the prompt fingerprint, so an edit to the template re-calls the LLM."""
+    from indication_scout.services import judge_interpretive as module
+
+    mock = AsyncMock(return_value=_OK)
+    monkeypatch.setattr(module, "query_llm", mock)
+    await judge_interpretive(**_FACTS, cache_dir=tmp_path, drug="d", indication="i")
+    await judge_interpretive(**_FACTS, cache_dir=tmp_path, drug="d", indication="i")
+    assert mock.await_count == 1
+    monkeypatch.setattr(module, "_INTERP_PROMPT", module._INTERP_PROMPT + " ")
+    await judge_interpretive(**_FACTS, cache_dir=tmp_path, drug="d", indication="i")
+    assert mock.await_count == 2

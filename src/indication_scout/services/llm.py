@@ -1,6 +1,7 @@
 """Generic LLM call helpers."""
 
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -189,6 +190,19 @@ async def query_small_llm(
     return cast(TextBlock, response.content[0]).text
 
 
+def prompt_fingerprint(model: str, system: str, user: str) -> str:
+    """SHA-256 of the exact request a cached model answer depends on.
+
+    Each part is length-prefixed so two different system/user splits of the same text cannot collide.
+    """
+    digest = hashlib.sha256()
+    for part in (model, system, user):
+        encoded = part.encode()
+        digest.update(f"{len(encoded)}:".encode())
+        digest.update(encoded)
+    return digest.hexdigest()
+
+
 def fixed_set_readers(key: str, allowed: Set[str]) -> tuple[
     Callable[[dict[str, Any]], tuple[str, str] | None],
     Callable[[object], str | None],
@@ -209,19 +223,26 @@ async def cached_small_llm_check[T](
     *,
     namespace: str,
     cache_params: dict[str, Any],
-    render_prompt: Callable[[], str],
+    prompt: str,
     parse_reply: Callable[[dict[str, Any]], tuple[T, object] | None],
     read_cache: Callable[[object], T | None],
     cache_dir: Path,
     log_label: str,
     semaphore: asyncio.Semaphore | None = None,
 ) -> T | None:
-    """Return a cached or judged value. A reply parser returns the value and its disk representation."""
+    """Return a cached or judged value. A reply parser returns the value and its disk representation.
+
+    The key carries the fingerprint of the rendered prompt and model, so an edit to the template or to the data formatted
+    into it misses the old entry.
+    """
+    cache_params = {
+        **cache_params,
+        "prompt_fingerprint": prompt_fingerprint(_small_model, "", prompt),
+    }
     cached = read_cache(cache_get(namespace, cache_params, cache_dir))
     if cached is not None:
         return cached
 
-    prompt = render_prompt()
     async with semaphore if semaphore is not None else nullcontext():
         try:
             response = await query_small_llm(prompt)

@@ -548,3 +548,36 @@ async def test_classify_indication_harm_rejects_non_patient_study(safety_svc, su
     assert harm is False
     assert summary == ""
     assert pmids == []
+
+
+async def test_indication_harm_verdict_cache_keys_on_prompt(
+    safety_svc, tmp_path, monkeypatch
+):
+    """The per-paper harm verdict is reused for an identical prompt and asked again after a template edit."""
+    from indication_scout.services import drug_safety
+
+    resp = json.dumps(
+        {"verdicts": [{"pmid": "11696466", "status": "safety_assessed_only"}]}
+    )
+    llm = AsyncMock(return_value=resp)
+    monkeypatch.setattr(drug_safety, "query_llm", llm)
+    monkeypatch.setattr(
+        drug_safety, "get_all_drug_names", AsyncMock(return_value=["rofecoxib"])
+    )
+
+    async def classify() -> None:
+        await safety_svc.classify_indication_harm(
+            "CHEMBL122", "colorectal cancer", _SAFETY_ABSTRACTS[:1]
+        )
+
+    await classify()
+    await classify()
+    assert llm.await_count == 1
+
+    edited = tmp_path / "prompts"
+    edited.mkdir()
+    original = (drug_safety._PROMPTS_DIR / "classify_indication_harm.txt").read_text()
+    (edited / "classify_indication_harm.txt").write_text(original + " ")
+    monkeypatch.setattr(drug_safety, "_PROMPTS_DIR", edited)
+    await classify()
+    assert llm.await_count == 2

@@ -128,12 +128,11 @@ async def _judge_isolation(
         "nct": trial.nct_id,
         "drug": drug.strip().lower(),
         "small_llm_model": _settings.small_llm_model,
-        "logic_version": "trial_drug_isolation_v2",
     }
     verdict = await cached_small_llm_check(
         namespace=ISOLATION_NS,
         cache_params=cache_params,
-        render_prompt=lambda: _ISOLATION_PROMPT.format(
+        prompt=_ISOLATION_PROMPT.format(
             drug=drug,
             nct=trial.nct_id,
             title=trial.title,
@@ -162,7 +161,6 @@ async def _list_intervention_agents(
     cache_params = {
         "nct": trial.nct_id,
         "small_llm_model": _settings.small_llm_model,
-        "logic_version": "trial_intervention_agents_v2",
     }
 
     def parse_reply(
@@ -187,7 +185,7 @@ async def _list_intervention_agents(
     return await cached_small_llm_check(
         namespace=AGENTS_NS,
         cache_params=cache_params,
-        render_prompt=lambda: _AGENTS_PROMPT.format(
+        prompt=_AGENTS_PROMPT.format(
             nct=trial.nct_id,
             title=trial.title,
             interventions=format_isolation_interventions(trial, numbered=True),

@@ -49,12 +49,11 @@ async def judge_trial_drug_roles(
             "nct": trial.nct_id,
             "drug": drug.strip().lower(),
             "small_llm_model": _settings.small_llm_model,
-            "logic_version": "trial_drug_role_v2",
         }
         role = await cached_small_llm_check(
             namespace=DRUG_ROLE_NS,
             cache_params=cache_params,
-            render_prompt=lambda: _DRUG_ROLE_PROMPT.format(
+            prompt=_DRUG_ROLE_PROMPT.format(
                 drug=drug,
                 nct=trial.nct_id,
                 title=trial.title,

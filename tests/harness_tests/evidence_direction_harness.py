@@ -6,6 +6,7 @@ Run: .venv/bin/python tests/harness_tests/evidence_direction_harness.py
 import asyncio
 import json
 import logging
+import tempfile
 from pathlib import Path
 
 from indication_scout.services.retrieval import (
@@ -45,6 +46,8 @@ async def main() -> None:
         "post-traumatic stress disorder",
         _ptsd_abstracts(),
         _VERDICTS,
+        # A fresh cache directory, so the harness always asks the model.
+        Path(tempfile.mkdtemp()),
     )
     if judgment is None:
         raise AssertionError("The focused evidence judgment was unavailable")

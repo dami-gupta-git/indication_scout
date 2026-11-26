@@ -31,7 +31,6 @@ async def test_trial_target_cache_contract(
             "nct": trial.nct_id,
             "disease": "Alzheimer disease",
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "trial_treats_disease_v4",
         },
         reply={"verdict": " TREATS "},
         cached_value="treats",

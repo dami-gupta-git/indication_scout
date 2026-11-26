@@ -46,6 +46,14 @@ async def _round_trip[T](
     with patch.object(messages, "create", cold_call):
         result = await invoke()
     cold_call.assert_awaited_once()
+    # The key carries the fingerprint of the exact request the check sent (these checks send no system text).
+    sent = cold_call.await_args.kwargs
+    params = {
+        **params,
+        "prompt_fingerprint": llm.prompt_fingerprint(
+            sent["model"], "", sent["messages"][0]["content"]
+        ),
+    }
 
     path = cache_dir / namespace / f"{cache_key(namespace, params)}.json"
     assert list(cache_dir.rglob("*.json")) == [path]
@@ -76,7 +84,6 @@ async def test_trial_target_cache_round_trip(tmp_path: Path) -> None:
             "nct": "NCT00644605",
             "disease": "hypertensive disorder",
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "trial_treats_disease_v4",
         },
         cache_dir,
     )
@@ -93,7 +100,6 @@ async def test_trial_ingredients_cache_round_trip(tmp_path: Path) -> None:
         {
             "nct": "NCT03539900",
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "trial_intervention_agents_v2",
         },
         cache_dir,
     )
@@ -120,7 +126,6 @@ async def test_paper_grade_cache_round_trip(tmp_path: Path) -> None:
             "pmid": "41582696",
             "disease": "Parkinson disease",
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "pmid_grade_v3_plain_pilot",
         },
         tmp_path,
     )

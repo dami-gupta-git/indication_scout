@@ -58,12 +58,11 @@ async def judge_trials_treat_disease(
             "nct": trial.nct_id,
             "disease": disease,
             "small_llm_model": _settings.small_llm_model,
-            "logic_version": "trial_treats_disease_v4",
         }
         verdict = await cached_small_llm_check(
             namespace=TRIAL_TARGET_NS,
             cache_params=cache_params,
-            render_prompt=lambda: _TRIAL_TREATS_PROMPT.format(
+            prompt=_TRIAL_TREATS_PROMPT.format(
                 drug=drug,
                 disease=disease,
                 nct=trial.nct_id,

@@ -179,7 +179,6 @@ async def test_isolation_verdict_cache_contract(
             "nct": NB_VS_PLACEBO.nct_id,
             "drug": "bupropion",
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "trial_drug_isolation_v2",
         },
         reply={"verdict": " COMBINATION_ONLY "},
         cached_value="combination_only",
@@ -209,7 +208,6 @@ async def test_intervention_ingredients_cache_contract(
         params={
             "nct": NB_VS_PLACEBO.nct_id,
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "trial_intervention_agents_v2",
         },
         reply={"1": ["naltrexone", "bupropion"], "2": []},
         cached_value=NB_AGENTS,

@@ -23,16 +23,22 @@ from typing import Literal, cast
 from indication_scout.agents.clinical_trials.clinical_trials_output import (
     TrialRelevanceCoverage,
 )
+from indication_scout.config import get_settings
 from indication_scout.constants import JUDGMENT_CACHE_TTL
 from indication_scout.models.model_clinical_trials import Trial
 from indication_scout.services.citation_guard import (
     strip_sentences_with_unknown_nct_ids,
     unknown_nct_ids,
 )
-from indication_scout.services.llm import parse_last_json_object, query_llm
+from indication_scout.services.llm import (
+    parse_last_json_object,
+    prompt_fingerprint,
+    query_llm,
+)
 from indication_scout.utils.cache import cache_get, cache_set
 
 logger = logging.getLogger(__name__)
+_settings = get_settings()
 
 _CLOSURE_VALUES = ("live", "closed", "unknown")
 
@@ -162,8 +168,8 @@ async def judge_ct_summary(
     `relevant_trials` must already be relevance-filtered and contamination-excluded upstream.
     `stage` is the authoritative dev_stage phrase (services.dev_stage.dev_stage_phrase).
     Returns None when there are no trials, or on a parse failure (the caller leaves the summary
-    empty — never fabricates prose). Cached per the (sorted trial facts + stage + active_programs
-    + first_approval) tuple so a pair is summarized once within the TTL window.
+    empty — never fabricates prose). Cached per the fingerprint of the rendered prompt, so a pair is
+    summarized once within the TTL window and any change to the prompt or its inputs asks again.
     """
     if not relevant_trials:
         return None
@@ -171,19 +177,18 @@ async def judge_ct_summary(
     first_approval_str = (
         str(first_approval) if first_approval is not None else "unknown"
     )
-    facts = sorted(
-        (t.nct_id or "", t.phase or "", t.overall_status or "", t.why_stopped or "")
-        for t in relevant_trials
+    prompt = _CT_SUMMARY_PROMPT.format(
+        stage=stage,
+        active_programs=active_programs,
+        coverage=_format_coverage(coverage),
+        first_approval=first_approval_str,
+        # Sorted so two orderings of the same trial set render the same prompt and share one cache entry.
+        trials=_format_trials(sorted(relevant_trials, key=lambda t: t.nct_id or "")),
     )
     cache_params = {
         "drug": drug,
         "indication": indication,
-        "stage": stage,
-        "active_programs": active_programs,
-        "coverage": coverage.model_dump(mode="json") if coverage else None,
-        "first_approval": first_approval_str,
-        "trials": facts,
-        "logic_version": "registry_only_closure_v2",
+        "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt),
     }
     cached = cache_get("ct_summary", cache_params, cache_dir)
     if isinstance(cached, dict) and cached.get("closure") in _CLOSURE_VALUES:
@@ -193,13 +198,6 @@ async def judge_ct_summary(
             closure_reason=cached.get("closure_reason", ""),
         )
 
-    prompt = _CT_SUMMARY_PROMPT.format(
-        stage=stage,
-        active_programs=active_programs,
-        coverage=_format_coverage(coverage),
-        first_approval=first_approval_str,
-        trials=_format_trials(relevant_trials),
-    )
     allowed_ncts = {t.nct_id for t in relevant_trials if t.nct_id}
     context = f"{drug} x {indication} trial prose"
     summary: CTSummary | None = None

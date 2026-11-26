@@ -73,7 +73,6 @@ async def test_paper_drug_identity_cache_contract(
             "pmid": "1",
             "drug_names": ["glucophage", "metformin"],
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "drug_identity_v2",
         },
         reply={"verdict": " STUDIED "},
         cached_value="studied",
@@ -102,7 +101,6 @@ async def test_paper_treats_disease_cache_contract(
             "pmid": "1",
             "disease": "infertility",
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "treats_disease_v9_benefit_or_harm",
         },
         reply={"verdict": " TREATS "},
         cached_value="treats",
@@ -142,7 +140,6 @@ async def test_paper_grade_cache_contract(
             "pmid": "1",
             "disease": "infertility",
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "pmid_grade_v3_plain_pilot",
         },
         reply=reply,
         cached_value=stored,
@@ -331,30 +328,23 @@ async def test_extract_organ_term_returns_stripped_string(svc):
     assert result == "colon"
 
 
-async def test_extract_organ_term_returns_cached_result(tmp_path):
-    from indication_scout.config import get_settings
-    from indication_scout.utils.cache import cache_set
+async def test_extract_organ_term_cache_keys_on_prompt(tmp_path, monkeypatch):
+    """The organ term is reused for an identical prompt and asked again after a template edit."""
+    llm = AsyncMock(return_value="colon")
+    monkeypatch.setattr(retrieval, "query_small_llm", llm)
+    service = RetrievalService(tmp_path)
 
-    cache_set(
-        "organ_term",
-        {
-            "disease_name": "colorectal cancer",
-            "small_llm_model": get_settings().small_llm_model,
-        },
-        "colon",
-        tmp_path,
-    )
+    assert await service.extract_organ_term("colorectal cancer") == "colon"
+    assert await service.extract_organ_term("colorectal cancer") == "colon"
+    assert llm.await_count == 1
 
-    with patch(
-        "indication_scout.services.retrieval.query_small_llm",
-        new=AsyncMock(),
-    ) as mock_llm:
-        result = await RetrievalService(tmp_path).extract_organ_term(
-            "colorectal cancer"
-        )
-
-    assert result == "colon"
-    mock_llm.assert_not_called()
+    edited = tmp_path / "prompts"
+    edited.mkdir()
+    original = (retrieval._PROMPTS_DIR / "extract_organ_term.txt").read_text()
+    (edited / "extract_organ_term.txt").write_text(original + " ")
+    monkeypatch.setattr(retrieval, "_PROMPTS_DIR", edited)
+    assert await service.extract_organ_term("colorectal cancer") == "colon"
+    assert llm.await_count == 2
 
 
 # --- expand_search_terms ---
@@ -629,33 +619,41 @@ async def test_expand_search_terms_deduplicates_output(tmp_path, metformin_profi
     ]
 
 
-async def test_expand_search_terms_returns_cached_result(tmp_path, metformin_profile):
-    from indication_scout.config import get_settings
-    from indication_scout.utils.cache import cache_set
-
-    cached_queries = ["metformin AND colorectal cancer", "biguanides AND colon"]
-    cache_set(
-        "expand_search_terms",
-        {
-            "chembl_id": "CHEMBL1431",
-            "disease_name": "colorectal cancer",
-            "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "deterministic_direct_v1",
-        },
-        cached_queries,
-        tmp_path,
-    )
-
-    with patch(
-        "indication_scout.services.retrieval.query_small_llm",
-        new=AsyncMock(),
-    ) as mock_llm:
-        result = await RetrievalService(tmp_path).expand_search_terms(
+async def test_expand_search_terms_reuses_cached_model_queries(
+    tmp_path, metformin_profile
+):
+    """The model's query list is cached; the direct query and substitution are rebuilt on the cache hit."""
+    llm = AsyncMock(return_value='["biguanides AND <DISEASE>"]')
+    with (
+        patch(
+            "indication_scout.services.retrieval.get_all_drug_names",
+            new=AsyncMock(return_value=["metformin", "glucophage"]),
+        ),
+        patch(
+            "indication_scout.services.retrieval.RetrievalService.extract_organ_term",
+            new=AsyncMock(return_value="colon"),
+        ),
+        patch(
+            "indication_scout.services.disease_helper.resolve_mesh_id",
+            new=AsyncMock(return_value=None),
+        ),
+        patch("indication_scout.services.retrieval.query_small_llm", new=llm),
+    ):
+        service = RetrievalService(tmp_path)
+        first = await service.expand_search_terms(
+            "CHEMBL1431", "colorectal cancer", metformin_profile
+        )
+        second = await service.expand_search_terms(
             "CHEMBL1431", "colorectal cancer", metformin_profile
         )
 
-    assert result == cached_queries
-    mock_llm.assert_not_called()
+    expected = [
+        'metformin AND "colorectal cancer"',
+        'biguanides AND "colorectal cancer"',
+    ]
+    assert first == expected
+    assert second == expected
+    llm.assert_awaited_once()
 
 
 # --- build_drug_profile ---
@@ -2894,19 +2892,22 @@ async def test_synthesize_retries_failed_paper_checks(
         assert f"PMID: {paper.pmid}" not in main_model.await_args.args[0]
     else:
         main_model.assert_not_awaited()
-    assert list((tmp_path / "synthesize").glob("*.json")) == []
+    # The reply cached for the prompt without the failed paper cannot be served once that paper is checked.
+    assert len(list((tmp_path / "synthesize").glob("*.json"))) == int(include_verified)
 
     recovered = await svc.synthesize("CHEMBL1431", "colorectal cancer", abstracts)
     assert recovered.paper_check_failures == {}
     assert recovered.relevant_pmids == [abstract.pmid for abstract in abstracts]
     assert recovered.contaminated_pmids == []
     assert f"PMID: {paper.pmid}" in main_model.await_args.args[0]
-    assert len(list((tmp_path / "synthesize").glob("*.json"))) == 1
+    assert len(list((tmp_path / "synthesize").glob("*.json"))) == 1 + int(
+        include_verified
+    )
 
 
-async def test_synthesize_drops_ungraded_paper_and_does_not_cache(svc):
-    """A paper the grader could not grade never reaches the synthesis prompt or the evidence lists, and the summary is
-    not cached, so the next run grades it again instead of reusing evidence with that paper missing.
+async def test_synthesize_drops_ungraded_paper_and_regrades_it(svc):
+    """A paper the grader could not grade never reaches the synthesis prompt or the evidence lists, and the next run
+    grades it again. With the paper still ungraded the prompt is unchanged, so the cached synthesis reply is reused.
     """
     main = json.dumps(
         {
@@ -2946,7 +2947,7 @@ async def test_synthesize_drops_ungraded_paper_and_does_not_cache(svc):
     assert first.supporting_pmids == ["11111111"]
     assert first.contaminated_pmids == []
     assert first.paper_check_failures == {"22222222": "evidence grade"}
-    assert len(captured) == 2
+    assert len(captured) == 1
     assert grades.await_count == 2
 
 
@@ -3426,73 +3427,6 @@ async def test_get_drug_competitors_merge_retains_empty_competitor_set(tmp_path)
     ) == ["sleep disorder alpha", "sleep disorder beta"]
 
 
-async def test_get_drug_competitors_returns_cached(tmp_path):
-    """A cache hit is filtered without calling the client or LLM."""
-    from indication_scout.config import get_settings
-    from indication_scout.constants import OPEN_TARGETS_COMPETITOR_LOGIC_VERSION
-    from indication_scout.utils.cache import cache_set
-
-    cached = {
-        "depression": ["competitor_a"],
-        "pain": ["competitor_b"],
-        "arthritis": ["competitor_c"],
-        "inflammation": ["competitor_d"],
-    }
-    cache_set(
-        "competitors_merged",
-        {
-            "chembl_id": "CHEMBL1",
-            "date_before": None,
-            "top_k": get_settings().literature_top_k,
-            "prefetch_max": get_settings().open_targets_competitor_prefetch_max,
-            "logic_version": "cache_disease_aliases_v2_opus_merge",
-            "competitor_logic_version": OPEN_TARGETS_COMPETITOR_LOGIC_VERSION,
-        },
-        cached,
-        tmp_path,
-    )
-
-    mock_client = AsyncMock()
-    with patch(
-        "indication_scout.services.retrieval.OpenTargetsClient",
-        return_value=mock_client,
-    ):
-        result = await RetrievalService(tmp_path).get_drug_competitors("CHEMBL1")
-
-    assert result == {"depression": {"competitor_a"}}
-    mock_client.__aenter__.assert_not_called()
-
-
-async def test_get_drug_competitors_returns_cached_empty_result(tmp_path):
-    from indication_scout.config import get_settings
-    from indication_scout.constants import OPEN_TARGETS_COMPETITOR_LOGIC_VERSION
-    from indication_scout.utils.cache import cache_set
-
-    cache_set(
-        "competitors_merged",
-        {
-            "chembl_id": "CHEMBL1",
-            "date_before": None,
-            "top_k": get_settings().literature_top_k,
-            "prefetch_max": get_settings().open_targets_competitor_prefetch_max,
-            "logic_version": "cache_disease_aliases_v2_opus_merge",
-            "competitor_logic_version": OPEN_TARGETS_COMPETITOR_LOGIC_VERSION,
-        },
-        {},
-        tmp_path,
-    )
-
-    mock_client = AsyncMock()
-    with patch(
-        "indication_scout.services.retrieval.OpenTargetsClient",
-        return_value=mock_client,
-    ):
-        result = await RetrievalService(tmp_path).get_drug_competitors("CHEMBL1")
-
-    assert result == {}
-    mock_client.__aenter__.assert_not_called()
-
-
 # --- same-trial merge and synthesis selection ---
 
 
@@ -3703,3 +3637,59 @@ async def test_synthesize_merges_same_trial_and_samples_past_the_cap(svc):
     assert result.supporting_pmids == ["10000001", "10000003"]
     assert result.contaminated_pmids == []
     assert result.study_count == 2
+
+
+async def test_synthesize_rederives_summary_from_cached_reply(svc):
+    """Only the synthesis reply is cached. A grade field that is not in the prompt (is_pilot) changes the derived
+    summary on the next run without a new synthesis call."""
+    reply = json.dumps(
+        {
+            "verdicts": {"11111111": "contradicting"},
+            "evidence_basis": "drug_specific",
+            "summary": "Metformin did not reduce CRC incidence (PMID: 11111111).",
+            "strength": "moderate",
+            "is_observational": False,
+            "key_findings": [],
+        }
+    )
+    llm_mock = AsyncMock(return_value=reply)
+
+    def grade(is_pilot: bool) -> AsyncMock:
+        return AsyncMock(
+            return_value={
+                "11111111": PmidJudgment(
+                    verdict="contradicting",
+                    is_human=True,
+                    is_controlled=True,
+                    is_interventional=True,
+                    is_pilot=is_pilot,
+                    relevance=8,
+                )
+            }
+        )
+
+    async def run(is_pilot: bool) -> EvidenceSummary:
+        with (
+            patch(
+                "indication_scout.services.retrieval.get_all_drug_names",
+                new=AsyncMock(return_value=["metformin"]),
+            ),
+            patch("indication_scout.services.retrieval.query_llm", new=llm_mock),
+            patch(
+                "indication_scout.services.retrieval._judge_pmid_grades",
+                new=grade(is_pilot),
+            ),
+        ):
+            return await svc.synthesize(
+                "CHEMBL1431", "colorectal cancer", _SAMPLE_ABSTRACTS[:1]
+            )
+
+    first = await run(is_pilot=False)
+    second = await run(is_pilot=True)
+
+    llm_mock.assert_awaited_once()
+    assert first.contradicting_trial_pmids == ["11111111"]
+    assert second.contradicting_trial_pmids == []
+    assert second.contradicting_pmids == ["11111111"]
+    assert second.direction == "contradicts"
+    assert second.strength == "moderate"

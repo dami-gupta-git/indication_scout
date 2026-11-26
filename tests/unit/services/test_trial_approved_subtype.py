@@ -35,7 +35,6 @@ async def test_trial_approved_subtype_cache_contract(
             "disease": "heart failure",
             "approved": ["MASH", "obesity"],
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "trial_approved_subtype_v5",
         },
         reply={"verdict": " APPROVED_SUBTYPE "},
         cached_value="approved_subtype",

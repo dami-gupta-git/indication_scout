@@ -436,3 +436,15 @@ def test_render_active_programs_none_active():
         Trial(nct_id="NCT2", phase="Phase 2", overall_status="Terminated"),
     ]
     assert _render_active_programs(trials) == "None active"
+
+
+async def test_judge_template_edit_is_separate_cache_entry(tmp_path, monkeypatch):
+    """The key carries the prompt fingerprint, so an edit to the template re-calls the LLM."""
+    from indication_scout.services import dev_stage
+
+    mock = AsyncMock(return_value=_OK)
+    monkeypatch.setattr(dev_stage, "query_llm", mock)
+    await judge_dev_stage(_T, tmp_path, drug="d", indication="i")
+    monkeypatch.setattr(dev_stage, "_STAGE_PROMPT", dev_stage._STAGE_PROMPT + " ")
+    await judge_dev_stage(_T, tmp_path, drug="d", indication="i")
+    assert mock.await_count == 2

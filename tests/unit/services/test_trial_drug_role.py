@@ -28,7 +28,6 @@ async def test_trial_drug_role_cache_contract(
             "nct": trial.nct_id,
             "drug": "metformin",
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "trial_drug_role_v2",
         },
         reply={"drug_role": " STUDIED "},
         cached_value="studied",

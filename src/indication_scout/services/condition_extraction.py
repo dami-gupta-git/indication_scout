@@ -25,7 +25,7 @@ from indication_scout.constants import (
     EUROPE_PMC_MAX_CONDITION_WORDS,
 )
 from indication_scout.models.model_europe_pmc import EuropePMCArticle
-from indication_scout.services.llm import query_small_llm
+from indication_scout.services.llm import prompt_fingerprint, query_small_llm
 from indication_scout.utils.cache import cache_get, cache_set
 
 logger = logging.getLogger(__name__)
@@ -88,30 +88,34 @@ async def _extract_one(
 ) -> ArticleConditions | None:
     """Extract one article's conditions, or None if the LLM call failed."""
     settings = get_settings()
+    prompt = build_prompt(drug, article)
+    # The model's raw reply is cached; parse_response runs on every call.
     cache_params = {
         "article_key": article.article_key,
         "drug": drug,
-        "small_llm_model": settings.small_llm_model,
+        "prompt_fingerprint": prompt_fingerprint(
+            settings.small_llm_model, EUROPE_PMC_EXTRACTION_SYSTEM, prompt
+        ),
     }
-    cached = cache_get(EUROPE_PMC_EXTRACTION_NS, cache_params, DEFAULT_CACHE_DIR)
-    if cached is not None:
-        return ArticleConditions(article_key=article.article_key, conditions=cached)
-
-    async with sem:
-        try:
-            response = await query_small_llm(
-                build_prompt(drug, article),
-                system=EUROPE_PMC_EXTRACTION_SYSTEM,
-                max_tokens=EUROPE_PMC_EXTRACTION_MAX_TOKENS,
-            )
-        except Exception as e:
-            logger.warning(
-                "extraction failed for %s (%s); article skipped", article.article_key, e
-            )
-            return None
+    response = cache_get(EUROPE_PMC_EXTRACTION_NS, cache_params, DEFAULT_CACHE_DIR)
+    if response is None:
+        async with sem:
+            try:
+                response = await query_small_llm(
+                    prompt,
+                    system=EUROPE_PMC_EXTRACTION_SYSTEM,
+                    max_tokens=EUROPE_PMC_EXTRACTION_MAX_TOKENS,
+                )
+            except Exception as e:
+                logger.warning(
+                    "extraction failed for %s (%s); article skipped",
+                    article.article_key,
+                    e,
+                )
+                return None
+        cache_set(EUROPE_PMC_EXTRACTION_NS, cache_params, response, DEFAULT_CACHE_DIR)
 
     conditions = parse_response(response)
-    cache_set(EUROPE_PMC_EXTRACTION_NS, cache_params, conditions, DEFAULT_CACHE_DIR)
     return ArticleConditions(article_key=article.article_key, conditions=conditions)
 
 

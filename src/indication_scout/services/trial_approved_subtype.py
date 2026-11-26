@@ -51,12 +51,11 @@ async def judge_trials_approved_subtype(
             "disease": disease,
             "approved": approved,
             "small_llm_model": _settings.small_llm_model,
-            "logic_version": "trial_approved_subtype_v5",
         }
         verdict = await cached_small_llm_check(
             namespace=APPROVED_SUBTYPE_NS,
             cache_params=cache_params,
-            render_prompt=lambda: _APPROVED_SUBTYPE_PROMPT.format(
+            prompt=_APPROVED_SUBTYPE_PROMPT.format(
                 drug=drug,
                 candidate=disease,
                 approved="; ".join(approved),

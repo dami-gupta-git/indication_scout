@@ -879,3 +879,30 @@ def test_list_approved_indications_at_returns_empty_when_as_of_is_none():
     """as_of=None → empty list (callers should use the live FDA path)."""
     result = list_approved_indications_at("semaglutide", None)
     assert result == []
+
+
+async def test_list_approved_indications_cache_keys_on_prompt(tmp_path, monkeypatch):
+    """The model's list is reused for an identical prompt (cleanup reapplied) and asked again after a template edit."""
+    from indication_scout.services import approval_check
+
+    llm = AsyncMock(
+        return_value='[" Erectile dysfunction ", "erectile dysfunction", ""]'
+    )
+    monkeypatch.setattr(approval_check, "query_llm", llm)
+    labels = ["Indicated for the treatment of erectile dysfunction."]
+
+    first = await approval_check.list_approved_indications_from_labels(labels, tmp_path)
+    second = await approval_check.list_approved_indications_from_labels(
+        labels, tmp_path
+    )
+    assert first == ["Erectile dysfunction"]
+    assert second == ["Erectile dysfunction"]
+    assert llm.await_count == 1
+
+    edited = tmp_path / "prompts"
+    edited.mkdir()
+    original = (approval_check._PROMPTS_DIR / "list_label_indications.txt").read_text()
+    (edited / "list_label_indications.txt").write_text(original + " ")
+    monkeypatch.setattr(approval_check, "_PROMPTS_DIR", edited)
+    await approval_check.list_approved_indications_from_labels(labels, tmp_path)
+    assert llm.await_count == 2

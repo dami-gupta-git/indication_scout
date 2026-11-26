@@ -42,7 +42,24 @@ async def assert_cached_check(
     monkeypatch: pytest.MonkeyPatch,
     accepts_wrong_cache: bool = False,
 ) -> None:
-    """Assert the caller's result, model calls and exact on-disk cache contract."""
+    """Assert the caller's result, model calls and exact on-disk cache contract.
+
+    ``params`` are the identity params; the key also carries the fingerprint of the prompt the caller sends, which a probe
+    call with an unusable reply (never cached) captures first.
+    """
+    probe = AsyncMock(return_value=json.dumps(invalid_reply))
+    monkeypatch.setattr(llm_service, "query_small_llm", probe)
+    monkeypatch.setattr(module, "query_small_llm", probe, raising=False)
+    await invoke()
+    assert list(tmp_path.rglob("*.json")) == []
+    prompt = probe.await_args.args[0]
+    params = {
+        **params,
+        "prompt_fingerprint": llm_service.prompt_fingerprint(
+            llm_service._small_model, "", prompt
+        ),
+    }
+
     llm = AsyncMock(return_value=json.dumps(reply))
     monkeypatch.setattr(llm_service, "query_small_llm", llm)
     monkeypatch.setattr(module, "query_small_llm", llm, raising=False)
@@ -80,7 +97,7 @@ async def assert_cached_check(
         return
 
     assert await invoke() == result
-    llm.assert_awaited_once()
+    llm.assert_awaited_once_with(prompt)
     assert list(tmp_path.rglob("*.json")) == [path]
     entry = json.loads(path.read_text())
     datetime.fromisoformat(entry.pop("cached_at"))

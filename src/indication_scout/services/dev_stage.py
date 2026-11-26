@@ -19,9 +19,14 @@ from typing import TYPE_CHECKING
 
 from indication_scout.agents._trial_formatting import _classify_stop_reason
 from indication_scout.agents._trial_signals import _is_active, _normalize_status
+from indication_scout.config import get_settings
 from indication_scout.constants import JUDGMENT_CACHE_TTL
 from indication_scout.models.model_clinical_trials import Trial
-from indication_scout.services.llm import parse_last_json_object, query_llm
+from indication_scout.services.llm import (
+    parse_last_json_object,
+    prompt_fingerprint,
+    query_llm,
+)
 from indication_scout.utils.cache import cache_get, cache_set
 
 if TYPE_CHECKING:
@@ -30,6 +35,7 @@ if TYPE_CHECKING:
     )
 
 logger = logging.getLogger(__name__)
+_settings = get_settings()
 
 # Authoritative development-stage tier -> english phrase. This module is the SINGLE home of
 # both the tier vocabulary and its rendered phrase, so the supervisor blurb, the demotion
@@ -414,8 +420,9 @@ async def judge_dev_stage(
     """Return the development-stage tier + active-programs line for the RELEVANT trial set.
 
     `relevant_trials` must already be relevance-filtered and contamination-excluded upstream —
-    only nct_id + phase + overall_status are sent to the model. Cached per the (sorted) trial
-    facts so a pair is judged once within the TTL window. Returns tier="untested" /
+    only nct_id + phase + overall_status are sent to the model. The model's tier is cached per the
+    fingerprint of the rendered prompt so a pair is judged once within the TTL window; the tier floor
+    is applied on every call. Returns tier="untested" /
     active_programs="None active" when there are no trials. On a parse failure the raw output
     is logged and the same safe floor is returned (never fabricates a higher tier).
     """
@@ -425,24 +432,31 @@ async def judge_dev_stage(
     if not relevant_trials:
         return floor
 
-    # Cache key = the sorted (nct, phase, status) facts. Order-independent so two orderings of
-    # the same set collapse to one entry. drug/indication included for cache readability only.
-    facts = sorted(
-        (t.nct_id or "", t.phase or "", t.overall_status or "") for t in relevant_trials
+    # Sorted so two orderings of the same trial set render the same prompt and share one cache entry.
+    prompt = _STAGE_PROMPT.format(
+        trials=_format_trials(sorted(relevant_trials, key=lambda t: t.nct_id or ""))
     )
-    cache_params = {"drug": drug, "indication": indication, "trials": facts}
+    # drug/indication are included for cache readability only.
+    cache_params = {
+        "drug": drug,
+        "indication": indication,
+        "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt),
+    }
     cached = cache_get("dev_stage", cache_params, cache_dir)
-    if isinstance(cached, dict):  # ignore stale str-format entries from the old schema
-        # Tier is cached (the LLM call); active_programs is re-rendered deterministically so a
-        # prompt/logic change to the line takes effect without a cache bust.
-        return StageJudgment(
-            tier=cached.get("tier", "untested"),
-            active_programs=active_programs,
-        )
-
-    prompt = _STAGE_PROMPT.format(trials=_format_trials(relevant_trials))
-    response = await query_llm(prompt)
-    tier = _parse_tier(response)
+    if isinstance(cached, dict):
+        # The model's tier is cached; the tier floor and active_programs are re-applied on every call.
+        tier = cached["tier"]
+    else:
+        response = await query_llm(prompt)
+        tier = _parse_tier(response)
+        if tier is not None:
+            cache_set(
+                "dev_stage",
+                cache_params,
+                {"tier": tier},
+                cache_dir,
+                ttl=JUDGMENT_CACHE_TTL,
+            )
     if tier is None:
         # Unparseable output is a transient failure, not a judgment. Return the safe floor for
         # this run but do NOT cache it — a cached floor would persist a non-answer as fact for
@@ -468,12 +482,4 @@ async def judge_dev_stage(
             indication,
         )
 
-    # Cache only the tier (the LLM judgment); active_programs is always re-rendered.
-    cache_set(
-        "dev_stage",
-        cache_params,
-        {"tier": floored_tier},
-        cache_dir,
-        ttl=JUDGMENT_CACHE_TTL,
-    )
     return StageJudgment(tier=floored_tier, active_programs=active_programs)

@@ -22,7 +22,7 @@ INPUTS are the resolved facts (NOT free LLM text):
 - approved_indication : ApprovalCheck.matched_indication (typed FDA fact) or None — the grounding
                      anchor so prose references a real label, not a guess.
 
-Cached per the fact-tuple so a candidate is judged once within the TTL window.
+Cached per the fingerprint of the rendered prompt so a candidate is judged once within the TTL window.
 
 FIELD MAPPING (prompt JSON key -> CandidateBlurb field):
   constraint  -> blocker
@@ -35,11 +35,17 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
+from indication_scout.config import get_settings
 from indication_scout.constants import JUDGMENT_CACHE_TTL
-from indication_scout.services.llm import parse_last_json_object, query_llm
+from indication_scout.services.llm import (
+    parse_last_json_object,
+    prompt_fingerprint,
+    query_llm,
+)
 from indication_scout.utils.cache import cache_get, cache_set
 
 logger = logging.getLogger(__name__)
+_settings = get_settings()
 
 _INTERP_PROMPT = """You are a drug-repurposing analyst writing four interpretive fields for a \
 candidate card. You are GIVEN the authoritative facts below — already decided. Interpret them; \
@@ -110,13 +116,6 @@ the object: \
 {{"constraint":"...","key_risk":"...","assessment":"...","prose":"..."}}"""
 
 
-# Bumped whenever _INTERP_PROMPT changes, so the fact-keyed cache does not replay prose written
-# by an older prompt. v2: zero relevant trials no longer described as an empty registry. v3: an
-# unresolved trial search no longer takes a tag that asserts what the registry holds. v4: facts are labelled by
-# source (registry / literature) and the literature summary text is passed alongside its label.
-_INTERP_PROMPT_VERSION = "v4_source_labelled_facts"
-
-
 @dataclass(frozen=True)
 class InterpretiveJudgment:
     """The isolated interpretation of a candidate's resolved facts. Field names match the
@@ -185,9 +184,8 @@ async def judge_interpretive(
     """Return the interpretive blurb fields synthesized from the RESOLVED facts, or None on a
     parse failure (the caller then leaves the fields empty — one source of truth, no fabrication).
 
-    Cached per the fact-tuple (stage, active_programs, literature, relationship,
-    approved_indication, trial_evidence, closure, terminations) so a candidate is judged once within
-    the TTL window. `closure` is the clinical-trials agent's typed live/closed verdict, rendered as a
+    Cached per the fingerprint of the rendered prompt, which carries every fact below, so a candidate
+    is judged once within the TTL window. `closure` is the clinical-trials agent's typed live/closed verdict, rendered as a
     sentence — without it the writer judged closure itself and contradicted the trial section.
     `terminations` names any late-stage stop for safety or efficacy, which the development stage
     hides whenever a completed Phase 3 also exists.
@@ -197,33 +195,8 @@ async def judge_interpretive(
     — not prose. `trial_evidence` states the relevance-reviewed count and coverage limit.
     """
     approved = approved_indication or "none"
-    cache_params = {
-        "drug": drug,
-        "indication": indication,
-        "stage": stage,
-        "active_programs": active_programs,
-        "literature": literature,
-        "literature_summary": literature_summary,
-        "relationship": relationship or "none",
-        "approved_indication": approved,
-        "trial_evidence": trial_evidence,
-        "closure": closure,
-        "terminations": terminations,
-        # The key is otherwise the fact tuple alone, so a prompt edit silently no-ops on every
-        # already-cached candidate. Bump this whenever _INTERP_PROMPT changes.
-        "prompt_version": _INTERP_PROMPT_VERSION,
-    }
-    cached = cache_get("interpretive", cache_params, cache_dir)
-    if isinstance(cached, dict):
-        return InterpretiveJudgment(
-            blocker=cached.get("blocker", ""),
-            key_risk=cached.get("key_risk", ""),
-            verdict=cached.get("verdict", ""),
-            prose=cached.get("prose", ""),
-        )
-
     # Translate the internal label to plain language before the LLM sees it (the raw label word
-    # must not appear in report prose). Cache key above keeps the raw label for stability.
+    # must not appear in report prose).
     relationship_phrase = _RELATIONSHIP_PHRASE.get(
         relationship or "none", _RELATIONSHIP_PHRASE["none"]
     )
@@ -238,6 +211,20 @@ async def judge_interpretive(
         closure=closure,
         terminations=terminations,
     )
+    cache_params = {
+        "drug": drug,
+        "indication": indication,
+        "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt),
+    }
+    cached = cache_get("interpretive", cache_params, cache_dir)
+    if isinstance(cached, dict):
+        return InterpretiveJudgment(
+            blocker=cached.get("blocker", ""),
+            key_risk=cached.get("key_risk", ""),
+            verdict=cached.get("verdict", ""),
+            prose=cached.get("prose", ""),
+        )
+
     response = await query_llm(prompt)
     judgment = _parse_interpretive(response)
     if judgment is None:

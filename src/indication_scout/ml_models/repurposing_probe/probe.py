@@ -9,9 +9,13 @@ probe) one feature dominates by leakage.
 Inputs (all from cache/ + pgvector):
   - Labels:    fda_drug_disease_approval/*.json  -> (drug, disease, verdict)
   - Diseases:  mesh_resolver/*.json              -> disease -> (mesh_id, mesh_term)
-  - Competitors: competitors_merged/*.json       -> chembl_id -> {disease: [drugs]}
+  - Competitors: RetrievalService.get_drug_competitors (built from the cached
+                Open Targets competitor list and merge answer; a drug missing
+                from those caches is fetched live)
   - Trials:    ct_completed/*.json, ct_terminated/*.json keyed by (drug, mesh_term, date_before)
-  - Expand:    expand_search_terms/*.json        -> (chembl_id, disease) -> [terms]
+  - Expand:    expand_search_terms/*.json names the (chembl_id, disease) pairs the
+                agent expanded; RetrievalService.expand_search_terms rebuilds each
+                pair's final query list (a pair missing from the caches is fetched live)
   - ATC:       atc_description/*.json            -> chembl-derived; here we look up via drug name
   - Literature volume: pubmed_abstracts table (pgvector) — count of abstracts
                 whose title/abstract mentions the drug AND whose mesh_terms
@@ -26,6 +30,7 @@ Outputs:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from glob import glob
@@ -38,6 +43,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.model_selection import LeaveOneGroupOut
 from sklearn.preprocessing import StandardScaler
+
+from indication_scout.data_sources.base_client import DataSourceError
+from indication_scout.models.model_drug_profile import DrugProfile
+from indication_scout.services.retrieval import RetrievalService
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("repurposing_probe")
@@ -111,17 +120,30 @@ def load_chembl_to_primary_drug() -> dict[str, str]:
     return out
 
 
+async def _competitors_by_chembl(
+    chembl_ids: list[str],
+) -> dict[str, dict[str, list[str]]]:
+    """chembl_id -> {disease: [competitor drugs]}, as the pipeline builds it. A drug whose lookup fails is left out."""
+    service = RetrievalService(CACHE)
+    out: dict[str, dict[str, list[str]]] = {}
+    for chembl in chembl_ids:
+        try:
+            competitors = await service.get_drug_competitors(chembl)
+        except DataSourceError as exc:
+            log.warning("competitors unavailable for %s: %s", chembl, exc)
+            continue
+        out[chembl] = {
+            _norm(disease): [_norm(drug) for drug in drugs]
+            for disease, drugs in competitors.items()
+        }
+    return out
+
+
 def load_competitors(drug_to_chembl: dict[str, str]) -> dict[tuple[str, str], int]:
     """Returns (drug, disease) -> n_competitors (excluding the drug itself)."""
-    chembl_to_disease_drugs: dict[str, dict[str, list[str]]] = {}
-    for f in sorted(glob(str(CACHE / "competitors_merged" / "*.json"))):
-        d = json.load(open(f))
-        chembl = d.get("params", {}).get("chembl_id")
-        if not chembl:
-            continue
-        chembl_to_disease_drugs.setdefault(chembl, {}).update(
-            {_norm(k): [_norm(x) for x in v] for k, v in d.get("data", {}).items()}
-        )
+    chembl_to_disease_drugs = asyncio.run(
+        _competitors_by_chembl(sorted(set(drug_to_chembl.values())))
+    )
 
     out: dict[tuple[str, str], int] = {}
     for drug, chembl in drug_to_chembl.items():
@@ -158,6 +180,30 @@ def load_ct_counts() -> tuple[dict[tuple[str, str], int], dict[tuple[str, str], 
     return completed, terminated
 
 
+async def _expand_term_counts(
+    pairs: list[tuple[str, str]],
+) -> dict[tuple[str, str], int]:
+    """(chembl_id, disease_name) -> number of final search queries, as the pipeline builds them. A pair whose lookup
+    fails is left out."""
+    service = RetrievalService(CACHE)
+    profiles: dict[str, DrugProfile] = {}
+    out: dict[tuple[str, str], int] = {}
+    for chembl, disease_name in pairs:
+        try:
+            if chembl not in profiles:
+                profiles[chembl] = await service.build_drug_profile(chembl)
+            queries = await service.expand_search_terms(
+                chembl, disease_name, profiles[chembl]
+            )
+        except DataSourceError as exc:
+            log.warning(
+                "search terms unavailable for %s / %s: %s", chembl, disease_name, exc
+            )
+            continue
+        out[(chembl, disease_name)] = len(queries)
+    return out
+
+
 def load_expand_terms(
     drug_to_chembl: dict[str, str], fda_drugs: set[str]
 ) -> dict[tuple[str, str], int]:
@@ -176,16 +222,21 @@ def load_expand_terms(
         if cur is None or (name in fda_drugs and cur not in fda_drugs):
             chembl_to_drug[chembl] = name
 
-    out: dict[tuple[str, str], int] = {}
+    # The cache holds the model's raw query list, before the direct query is added and duplicates are removed, so the
+    # files only name the pairs; the final list is rebuilt by the service.
+    pairs: set[tuple[str, str]] = set()
     for f in sorted(glob(str(CACHE / "expand_search_terms" / "*.json"))):
         d = json.load(open(f))
         p = d.get("params", {})
         chembl = p.get("chembl_id")
-        disease = _norm(p.get("disease_name", ""))
-        if chembl not in chembl_to_drug:
-            continue
-        drug = chembl_to_drug[chembl]
-        out[(drug, disease)] = len(d.get("data", []) or [])
+        disease_name = p.get("disease_name")
+        if chembl in chembl_to_drug and disease_name:
+            pairs.add((chembl, disease_name))
+
+    counts = asyncio.run(_expand_term_counts(sorted(pairs)))
+    out: dict[tuple[str, str], int] = {}
+    for (chembl, disease_name), n in counts.items():
+        out[(chembl_to_drug[chembl], _norm(disease_name))] = n
     log.info("expand_terms pairs: %d  (joined to fda drug names)", len(out))
     return out
 

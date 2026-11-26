@@ -41,6 +41,7 @@ from indication_scout.data_sources.fda import FDAClient
 from indication_scout.services.llm import (
     parse_last_json_array,
     parse_last_json_object,
+    prompt_fingerprint,
     query_llm,
     query_small_llm,
 )
@@ -490,26 +491,29 @@ async def list_approved_indications_from_labels(
     if not label_texts:
         return []
 
-    cache_params = {
-        "label_texts": sorted(label_texts),
-        "llm_model": _settings.llm_model,
-    }
-    cached = cache_get("fda_label_indications", cache_params, cache_dir)
-    if cached is not None:
-        return list(cached)
-
     template = (_PROMPTS_DIR / "list_label_indications.txt").read_text()
     prompt = template.format(label_texts="\n---\n".join(label_texts))
-
-    response = await query_llm(prompt)
-    parsed = parse_last_json_array(response)
-
+    # The model's parsed list is cached; the cleanup and dedup below run on every call.
+    cache_params = {
+        "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt)
+    }
+    parsed = cache_get("fda_label_indications", cache_params, cache_dir)
     if parsed is None:
-        logger.error(
-            "list_approved_indications_from_labels: failed to parse LLM response: %s",
-            response,
+        response = await query_llm(prompt)
+        parsed = parse_last_json_array(response)
+        if parsed is None:
+            logger.error(
+                "list_approved_indications_from_labels: failed to parse LLM response: %s",
+                response,
+            )
+            return []
+        cache_set(
+            "fda_label_indications",
+            cache_params,
+            parsed,
+            cache_dir,
+            ttl=CACHE_TTL,
         )
-        return []
 
     indications: list[str] = []
     seen: set[str] = set()
@@ -525,13 +529,6 @@ async def list_approved_indications_from_labels(
         seen.add(key)
         indications.append(cleaned)
 
-    cache_set(
-        "fda_label_indications",
-        cache_params,
-        indications,
-        cache_dir,
-        ttl=CACHE_TTL,
-    )
     return indications
 
 
@@ -553,29 +550,32 @@ async def extract_approved_from_labels(
     if not label_texts or not candidate_diseases:
         return set()
 
-    cache_params = {
-        "label_texts": sorted(label_texts),
-        "candidate_diseases": sorted(candidate_diseases),
-        "small_llm_model": _settings.small_llm_model,
-    }
-    cached = cache_get("fda_approval_check", cache_params, cache_dir)
-    if cached is not None:
-        return set(cached)
-
     template = (_PROMPTS_DIR / "extract_fda_approvals.txt").read_text()
     prompt = template.format(
         label_texts="\n---\n".join(label_texts),
         candidate_diseases=", ".join(candidate_diseases),
     )
-
-    response = await query_small_llm(prompt)
-    parsed = parse_last_json_array(response)
-
+    # The model's parsed list is cached; matching it back to the candidates runs on every call.
+    cache_params = {
+        "prompt_fingerprint": prompt_fingerprint(_settings.small_llm_model, "", prompt)
+    }
+    parsed = cache_get("fda_approval_check", cache_params, cache_dir)
     if parsed is None:
-        logger.error(
-            "extract_approved_from_labels: failed to parse LLM response: %s", response
+        response = await query_small_llm(prompt)
+        parsed = parse_last_json_array(response)
+        if parsed is None:
+            logger.error(
+                "extract_approved_from_labels: failed to parse LLM response: %s",
+                response,
+            )
+            return set()
+        cache_set(
+            "fda_approval_check",
+            cache_params,
+            parsed,
+            cache_dir,
+            ttl=CACHE_TTL,
         )
-        return set()
 
     candidate_lower_map = {c.lower(): c for c in candidate_diseases}
     validated: set[str] = set()
@@ -591,13 +591,6 @@ async def extract_approved_from_labels(
                 item,
             )
 
-    cache_set(
-        "fda_approval_check",
-        cache_params,
-        list(validated),
-        cache_dir,
-        ttl=CACHE_TTL,
-    )
     return validated
 
 

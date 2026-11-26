@@ -180,3 +180,31 @@ async def test_judge_different_stage_is_separate_cache_entry(tmp_path):
             indication="i",
         )
     assert mock.await_count == 2
+
+
+async def test_judge_template_edit_is_separate_cache_entry(tmp_path, monkeypatch):
+    """The key carries the prompt fingerprint, so an edit to the template re-calls the LLM."""
+    from indication_scout.services import clinical_trials_summary
+
+    mock = AsyncMock(return_value=_OK)
+    monkeypatch.setattr(clinical_trials_summary, "query_llm", mock)
+
+    async def judge() -> None:
+        await judge_ct_summary(
+            _T,
+            stage="Phase 3 completed for this indication",
+            active_programs="None active",
+            first_approval=1923,
+            cache_dir=tmp_path,
+            drug="d",
+            indication="i",
+        )
+
+    await judge()
+    monkeypatch.setattr(
+        clinical_trials_summary,
+        "_CT_SUMMARY_PROMPT",
+        clinical_trials_summary._CT_SUMMARY_PROMPT + " ",
+    )
+    await judge()
+    assert mock.await_count == 2

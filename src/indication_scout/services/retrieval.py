@@ -30,7 +30,6 @@ from indication_scout.constants import (
     LITERATURE_SHALLOW_DEPTH,
     LITERATURE_SYNTHESIS_MAX,
     LITERATURE_TRIAL_REFERENCE_RESERVE,
-    OPEN_TARGETS_COMPETITOR_LOGIC_VERSION,
     PUBMED_NCT_QUERY_BATCH_SIZE,
     SYNTHESIS_MAX_TOKENS,
 )
@@ -64,6 +63,7 @@ from indication_scout.services.llm import (
     fixed_set_readers,
     parse_last_json_object,
     parse_llm_response,
+    prompt_fingerprint,
     query_llm,
     query_small_llm,
 )
@@ -122,12 +122,6 @@ _parse_pmid_drug_reply, _read_pmid_drug_cache = fixed_set_readers(
 _parse_pmid_treats_reply, _read_pmid_treats_cache = fixed_set_readers(
     "verdict", _PMID_TREATS_DISEASE_VERDICTS
 )
-# Cache versions of the three per-paper judgments. The synthesize cache key includes all three: a synthesis is built from
-# the papers these judgments admit, so a cached synthesis for the same PMIDs must miss when any of them changes. Without
-# this, a gate bump left eye disorder's synthesis cached with a paper the new gate rejects (semaglutide, 2026-11-16).
-_PMID_DRUG_IDENTITY_LOGIC_VERSION = "drug_identity_v2"
-_PMID_TREATS_DISEASE_LOGIC_VERSION = "treats_disease_v9_benefit_or_harm"
-_PMID_GRADE_LOGIC_VERSION = "pmid_grade_v3_plain_pilot"
 # Appended on the retry after a prose field cited a PMID that was not in the supplied abstracts.
 _PMID_RETRY_NOTE = """
 
@@ -406,12 +400,11 @@ async def _judge_pmid_drug_identity(
             "pmid": result.pmid,
             "drug_names": sorted(names),
             "small_llm_model": _settings.small_llm_model,
-            "logic_version": _PMID_DRUG_IDENTITY_LOGIC_VERSION,
         }
         verdict = await cached_small_llm_check(
             namespace="pmid_drug_identity",
             cache_params=cache_params,
-            render_prompt=lambda: _PMID_DRUG_IDENTITY_PROMPT.format(
+            prompt=_PMID_DRUG_IDENTITY_PROMPT.format(
                 drug=names[0],
                 drug_names=formatted_names,
                 pmid=result.pmid,
@@ -461,12 +454,11 @@ async def _judge_pmid_treats_disease(
             "pmid": result.pmid,
             "disease": disease,
             "small_llm_model": _settings.small_llm_model,
-            "logic_version": _PMID_TREATS_DISEASE_LOGIC_VERSION,
         }
         verdict = await cached_small_llm_check(
             namespace="pmid_treats_disease",
             cache_params=cache_params,
-            render_prompt=lambda: _PMID_TREATS_DISEASE_PROMPT.format(
+            prompt=_PMID_TREATS_DISEASE_PROMPT.format(
                 drug=drug,
                 disease=disease,
                 pmid=result.pmid,
@@ -563,12 +555,11 @@ async def _judge_pmid_grades(
             "pmid": result.pmid,
             "disease": disease,
             "small_llm_model": _settings.small_llm_model,
-            "logic_version": _PMID_GRADE_LOGIC_VERSION,
         }
         judgment = await cached_small_llm_check(
             namespace="pmid_grade",
             cache_params=cache_params,
-            render_prompt=lambda: _PMID_GRADE_PROMPT.format(
+            prompt=_PMID_GRADE_PROMPT.format(
                 drug=drug,
                 disease=disease,
                 pmid=result.pmid,
@@ -599,8 +590,12 @@ async def _judge_overall_evidence_direction(
     disease: str,
     abstracts: list["AbstractResult"],
     verdict_of: dict[str, str],
+    cache_dir: Path,
 ) -> EvidenceDirectionJudgment | None:
-    """Weigh already-relevant papers when their efficacy verdicts conflict."""
+    """Weigh already-relevant papers when their efficacy verdicts conflict.
+
+    A usable judgment is cached under the fingerprint of the prompt; an unusable one is not cached.
+    """
     if not abstracts:
         return None
 
@@ -616,6 +611,15 @@ async def _judge_overall_evidence_direction(
         disease=disease,
         abstracts=formatted,
     )
+    cache_params = {
+        "drug": drug,
+        "disease": disease,
+        "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt),
+    }
+    cached = cache_get("evidence_direction", cache_params, cache_dir)
+    if cached is not None:
+        return EvidenceDirectionJudgment(**cached)
+
     allowed_pmids = {result.pmid for result in abstracts}
     context = f"{drug} / {disease} evidence direction"
     judgment: EvidenceDirectionJudgment | None = None
@@ -655,6 +659,13 @@ async def _judge_overall_evidence_direction(
         for finding in judgment.key_findings:
             bad.extend(unknown_pmids(finding, allowed_pmids))
         if not bad:
+            cache_set(
+                "evidence_direction",
+                cache_params,
+                judgment.model_dump(mode="json"),
+                cache_dir,
+                ttl=CACHE_TTL,
+            )
             return judgment
         logger.error(
             "evidence_direction: cited PMID(s) %s not among the abstracts supplied for %s "
@@ -679,6 +690,13 @@ async def _judge_overall_evidence_direction(
             context,
         )
         return None
+    cache_set(
+        "evidence_direction",
+        cache_params,
+        judgment.model_dump(mode="json"),
+        cache_dir,
+        ttl=CACHE_TTL,
+    )
     return judgment
 
 
@@ -742,30 +760,15 @@ class RetrievalService:
         Args:
             chembl_id: ChEMBL ID of the drug (e.g. "CHEMBL1431").
             date_before: Optional temporal holdout cutoff, forwarded to the OT client to suppress its current-state
-                approved-indications strip. The cache key includes the cutoff.
+                approved-indications strip.
 
         Returns:
             Dict mapping disease name to set of competitor drug names.
         """
-        cache_params = {
-            "chembl_id": chembl_id,
-            "date_before": date_before.isoformat() if date_before else None,
-            "top_k": _settings.literature_top_k,
-            # The merge runs over the prefetched disease list, so a change to the prefetch size changes this result.
-            "prefetch_max": _settings.open_targets_competitor_prefetch_max,
-            "logic_version": "cache_disease_aliases_v2_opus_merge",
-            # Built from the raw competitor list, so it goes stale whenever that list's selection logic changes.
-            "competitor_logic_version": OPEN_TARGETS_COMPETITOR_LOGIC_VERSION,
-        }
-        cached = cache_get("competitors_merged", cache_params, self.cache_dir)
-        if cached is not None:
-            # logger.warning("[COMP] cache HIT for %r, %d diseases: %s",
-            #                chembl_id, len(cached), list(cached.keys()))
-            cached_candidates = {
-                disease: set(drugs) for disease, drugs in cached.items()
-            }
-            return _filter_overly_broad_candidates(cached_candidates)
-
+        # The result is not cached: it is rebuilt on every call from the cached Open Targets competitor list and the
+        # cached merge answer, so a change to the code below takes effect without a version bump.
+        # logger.warning("[COMP] cache HIT for %r, %d diseases: %s",
+        #                chembl_id, len(cached), list(cached.keys()))
         async with OpenTargetsClient(cache_dir=self.cache_dir) as client:
             raw: CompetitorRawData = await client.get_drug_competitors(
                 chembl_id, date_before=date_before
@@ -838,13 +841,6 @@ class RetrievalService:
             )
         # logger.warning("[COMP] final top_15: %s", list(top_15.keys()))
 
-        cache_set(
-            "competitors_merged",
-            cache_params,
-            {disease: list(drugs) for disease, drugs in top_15.items()},
-            self.cache_dir,
-            ttl=CACHE_TTL,
-        )
         return top_15
 
     async def build_drug_profile(self, chembl_id: str) -> DrugProfile:
@@ -1659,36 +1655,12 @@ class RetrievalService:
         Returns:
             EvidenceSummary with all fields populated from the LLM response.
         """
-        # Cache key uses sorted PMIDs so orderings of the same evidence collapse to one entry. The sorted approved set
-        # is also in the key, since the same PMIDs grade differently under different approved lists.
+        # Only the synthesis model's reply is cached, keyed on the fingerprint of its prompt. Everything derived from it
+        # and from the per-paper checks below runs on every call, so a change to that code or to a paper's grade takes
+        # effect without invalidating the reply.
         approved = sorted(
             {i.strip() for i in (approved_indications or []) if i.strip()}
         )
-        cache_params = {
-            "chembl_id": chembl_id,
-            "disease": disease,
-            "pmids": sorted(r.pmid for r in top_abstracts),
-            "approved_indications": approved,
-            # The cap decides which of the same PMIDs synthesis reads.
-            "synthesis_max": LITERATURE_SYNTHESIS_MAX,
-            "llm_model": _settings.llm_model,
-            # Bump when the relevance prompt or derived fields (direction rollup, strength cap) change, so stale judgments
-            # cannot preserve behavior the new rules reject.
-            "logic_version": "per_pmid_class_and_target_gates_v11_report_failures",
-            "paper_judgment_versions": [
-                _PMID_DRUG_IDENTITY_LOGIC_VERSION,
-                _PMID_TREATS_DISEASE_LOGIC_VERSION,
-                _PMID_GRADE_LOGIC_VERSION,
-            ],
-        }
-        cached = cache_get("synthesize", cache_params, self.cache_dir)
-        if cached is not None:
-            # logger.debug(
-            #     "Cache hit for synthesize: %s / %s (%d pmids)",
-            #     chembl_id, disease, len(cache_params["pmids"]),
-            # )
-            return EvidenceSummary(**cached)
-
         drug_names = await get_all_drug_names(chembl_id, self.cache_dir)
         pref_name = drug_names[0]
         # Two isolated per-paper gates run BEFORE the combined prompt, so it only sees abstracts already established as this
@@ -1716,8 +1688,8 @@ class RetrievalService:
             and on_topic.get(result.pmid) is True
         ]
         # Every paper that passed both gates is graded on its own before synthesis; the grade is authoritative for its
-        # direction and design. A paper the grader could not grade is dropped (fail closed), and the summary is then not
-        # cached, so a transient grader failure is retried on the next run instead of persisting as missing evidence.
+        # direction and design. A paper the grader could not grade is dropped (fail closed). Its grade is not cached, so a
+        # transient grader failure is retried on the next run instead of persisting as missing evidence.
         pmid_grades = await _judge_pmid_grades(
             chembl_id, pref_name, disease, gated_abstracts, self.cache_dir
         )
@@ -1727,7 +1699,6 @@ class RetrievalService:
                 graded_abstracts.append(result)
             else:
                 paper_check_failures[result.pmid] = "evidence grade"
-        checks_complete = not paper_check_failures
         # Same-trial reports in one direction count once; past the cap, code samples the rest by direction. Secondary
         # reports and unselected passers are evidence that exists but was not read, so neither is listed as contaminated.
         merged_abstracts, secondary_reports = merge_same_trial(
@@ -1783,14 +1754,6 @@ class RetrievalService:
                 paper_check_failures=paper_check_failures,
                 neutral_pmids=[],
             )
-            if checks_complete:
-                cache_set(
-                    "synthesize",
-                    cache_params,
-                    summary.model_dump(mode="json"),
-                    self.cache_dir,
-                    ttl=CACHE_TTL,
-                )
             return summary
 
         logger.info(
@@ -1820,46 +1783,61 @@ class RetrievalService:
         # exception (the model types those digits), so a cited PMID never supplied costs a retry, then the sentence.
         allowed_pmids = {r.pmid for r in synthesis_abstracts}
         prose_context = f"{pref_name} / {disease} synthesis"
-        data = None
-        for attempt in (1, 2):
-            response = await query_llm(
-                prompt if attempt == 1 else prompt + _PMID_RETRY_NOTE,
-                max_tokens=SYNTHESIS_MAX_TOKENS,
-            )
-            # Tolerant parse: the merged prompt is long, so the model sometimes emits prose before the JSON or an
-            # empty/overflowed response. parse_last_json_object scans for the last balanced {...} block. On a genuine
-            # failure, DEGRADE to a safe floor (basis=none, strength none, all abstracts contaminated) rather than raise;
-            # one bad LLM response must not crash the pipeline.
-            data = parse_last_json_object(response)
-            if data is None:
-                break
-            bad = unknown_pmids(str(data.get("summary") or ""), allowed_pmids)
-            for finding in data.get("key_findings") or []:
-                bad.extend(unknown_pmids(str(finding), allowed_pmids))
-            if not bad:
-                break
-            logger.error(
-                "synthesize: cited PMID(s) %s not among the abstracts supplied for %s "
-                "(attempt %d)",
-                ", ".join(bad),
-                prose_context,
-                attempt,
-            )
-        else:
-            # The loop breaks on a None parse, so reaching here means both attempts parsed a dict.
-            data = cast(dict[str, Any], data)
-            data["summary"] = strip_sentences_with_unknown_pmids(
-                str(data.get("summary") or ""), allowed_pmids, context=prose_context
-            )
-            data["key_findings"] = strip_findings_with_unknown_pmids(
-                [str(f) for f in (data.get("key_findings") or [])],
-                allowed_pmids,
-                context=prose_context,
-            )
+        cache_params = {
+            "chembl_id": chembl_id,
+            "disease": disease,
+            "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt),
+        }
+        data = cache_get("synthesize", cache_params, self.cache_dir)
+        if data is None:
+            for attempt in (1, 2):
+                response = await query_llm(
+                    prompt if attempt == 1 else prompt + _PMID_RETRY_NOTE,
+                    max_tokens=SYNTHESIS_MAX_TOKENS,
+                )
+                # Tolerant parse: the merged prompt is long, so the model sometimes emits prose before the JSON or an
+                # empty/overflowed response. parse_last_json_object scans for the last balanced {...} block. On a genuine
+                # failure, DEGRADE to a safe floor (basis=none, strength none, all abstracts contaminated) rather than raise;
+                # one bad LLM response must not crash the pipeline.
+                data = parse_last_json_object(response)
+                if data is None:
+                    break
+                bad = unknown_pmids(str(data.get("summary") or ""), allowed_pmids)
+                for finding in data.get("key_findings") or []:
+                    bad.extend(unknown_pmids(str(finding), allowed_pmids))
+                if not bad:
+                    break
+                logger.error(
+                    "synthesize: cited PMID(s) %s not among the abstracts supplied for %s "
+                    "(attempt %d)",
+                    ", ".join(bad),
+                    prose_context,
+                    attempt,
+                )
+            else:
+                # The loop breaks on a None parse, so reaching here means both attempts parsed a dict.
+                data = cast(dict[str, Any], data)
+                data["summary"] = strip_sentences_with_unknown_pmids(
+                    str(data.get("summary") or ""), allowed_pmids, context=prose_context
+                )
+                data["key_findings"] = strip_findings_with_unknown_pmids(
+                    [str(f) for f in (data.get("key_findings") or [])],
+                    allowed_pmids,
+                    context=prose_context,
+                )
+
+            # Cached after the unknown-PMID strip, so a cache hit reads the same reply a fresh call would have produced.
+            if data is not None:
+                cache_set(
+                    "synthesize",
+                    cache_params,
+                    data,
+                    self.cache_dir,
+                    ttl=CACHE_TTL,
+                )
 
         # The floor is never cached: an unparseable response (e.g. one cut off at max_tokens) would otherwise persist as
         # "no evidence" for the cache TTL (semaglutide x heart failure, strong/supports read as none/none).
-        synthesis_parsed = data is not None
         if data is None:
             logger.error(
                 "synthesize: could not parse a JSON object for %s / %s; returning a safe "
@@ -1909,10 +1887,10 @@ class RetrievalService:
         else:
             logger.warning(
                 "synthesize: no usable 'verdicts' for %s / %s; treating all abstracts as "
-                "contaminated. Response was: %s",
+                "contaminated. Reply was: %s",
                 chembl_id,
                 disease,
-                response,
+                data,
             )
             verdict_of = dict.fromkeys(input_pmids, "contaminated")
 
@@ -2060,6 +2038,7 @@ class RetrievalService:
                 disease,
                 directional_abstracts,
                 verdict_of,
+                self.cache_dir,
             )
             if judgment is not None:
                 summary.direction = judgment.direction
@@ -2086,30 +2065,23 @@ class RetrievalService:
             summary.strength = "none"
             summary.direction = "none"
 
-        if checks_complete and synthesis_parsed:
-            cache_set(
-                "synthesize",
-                cache_params,
-                summary.model_dump(mode="json"),
-                self.cache_dir,
-                ttl=CACHE_TTL,
-            )
-
         return summary
 
     async def extract_organ_term(self, disease_name: str) -> str:
         """Return the primary organ or tissue for a disease name via a small LLM call."""
+        template = (_PROMPTS_DIR / "extract_organ_term.txt").read_text()
+        prompt = template.format(disease_name=disease_name)
         cache_params = {
             "disease_name": disease_name,
-            "small_llm_model": _settings.small_llm_model,
+            "prompt_fingerprint": prompt_fingerprint(
+                _settings.small_llm_model, "", prompt
+            ),
         }
         cached = cache_get("organ_term", cache_params, self.cache_dir)
         if cached is not None:
             # logger.debug("Cache hit for organ_term: %s", disease_name)
             return cached
 
-        template = (_PROMPTS_DIR / "extract_organ_term.txt").read_text()
-        prompt = template.format(disease_name=disease_name)
         result = await query_small_llm(prompt)
         organ_term = result.strip()
 
@@ -2131,7 +2103,8 @@ class RetrievalService:
         """Use LLM to generate diverse PubMed search queries from a drug-disease pair.
 
         Combines the drug's synonyms, gene targets, mechanisms of action, and ATC classifications with the organ term
-        extracted from the disease name. Results are cached by drug/disease pair and deduplicated (case-insensitive).
+        extracted from the disease name. The model's query list is cached by the fingerprint of its prompt; the direct query,
+        placeholder substitution and case-insensitive dedup run on every call.
 
         Args:
             chembl_id: ChEMBL ID of the drug (e.g. "CHEMBL1431").
@@ -2151,23 +2124,6 @@ class RetrievalService:
             ...     "metformin PRKAB1 cancer",
             ... ]
         """
-        cache_params = {
-            "chembl_id": chembl_id,
-            "disease_name": disease_name,
-            "small_llm_model": _settings.small_llm_model,
-            "logic_version": "deterministic_direct_v1",
-        }
-        cached = cache_get(
-            "expand_search_terms",
-            cache_params,
-            self.cache_dir,
-        )
-        if cached is not None:
-            # logger.debug(
-            #     "Cache hit for expand_search_terms: %s / %s", chembl_id, disease_name
-            # )
-            return cached
-
         all_names = await get_all_drug_names(chembl_id, self.cache_dir)
         pref_name = all_names[0]
         synonyms = all_names[1:]
@@ -2209,19 +2165,41 @@ class RetrievalService:
             atc_descriptions=", ".join(drug_profile.atc_descriptions),
             drug_type=drug_profile.drug_type,
         )
-
-        llm_output = await query_small_llm(prompt)
-        try:
-            raw: list[str] = parse_llm_response(llm_output)
-        except json.JSONDecodeError:
-            logger.error(
-                "expand_search_terms: failed to parse LLM output for chembl_id=%s "
-                "disease_name=%r. Raw output:\n%s",
-                chembl_id,
-                disease_name,
-                llm_output,
+        cache_params = {
+            "chembl_id": chembl_id,
+            "disease_name": disease_name,
+            "prompt_fingerprint": prompt_fingerprint(
+                _settings.small_llm_model, "", prompt
+            ),
+        }
+        raw: list[str] | None = cache_get(
+            "expand_search_terms",
+            cache_params,
+            self.cache_dir,
+        )
+        if raw is None:
+            # logger.debug(
+            #     "Cache hit for expand_search_terms: %s / %s", chembl_id, disease_name
+            # )
+            llm_output = await query_small_llm(prompt)
+            try:
+                raw = parse_llm_response(llm_output)
+            except json.JSONDecodeError:
+                logger.error(
+                    "expand_search_terms: failed to parse LLM output for chembl_id=%s "
+                    "disease_name=%r. Raw output:\n%s",
+                    chembl_id,
+                    disease_name,
+                    llm_output,
+                )
+                raise
+            cache_set(
+                "expand_search_terms",
+                cache_params,
+                raw,
+                self.cache_dir,
+                ttl=CACHE_TTL,
             )
-            raise
 
         # Build the direct query deterministically. Supplemental queries remain LLM-generated.
         quoted_disease = f'"{disease_term}"'
@@ -2239,13 +2217,6 @@ class RetrievalService:
                 seen[key] = term
         deduped = list(seen.values())
 
-        cache_set(
-            "expand_search_terms",
-            cache_params,
-            deduped,
-            self.cache_dir,
-            ttl=CACHE_TTL,
-        )
         logger.debug(
             "expand_search_terms returned %d queries for %s / %s",
             len(deduped),

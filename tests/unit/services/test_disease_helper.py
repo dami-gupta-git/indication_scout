@@ -827,3 +827,24 @@ async def test_merge_duplicate_diseases_raises_on_malformed_cache_entry(
     ):
         with pytest.raises(DataSourceError, match="cache"):
             await merge_duplicate_diseases(["narcolepsy"], [])
+
+
+async def test_merge_duplicate_diseases_cache_keys_on_prompt(tmp_path, monkeypatch):
+    """The merge answer is reused for an identical prompt and asked again after a template edit."""
+    from indication_scout.services import disease_helper
+
+    monkeypatch.setattr(disease_helper, "DEFAULT_CACHE_DIR", tmp_path / "cache")
+    llm = AsyncMock(return_value='{"merge": {}, "remove": []}')
+    monkeypatch.setattr(disease_helper, "query_big_llm", llm)
+
+    await merge_duplicate_diseases(["narcolepsy", "insomnia"], [])
+    await merge_duplicate_diseases(["narcolepsy", "insomnia"], [])
+    assert llm.await_count == 1
+
+    edited = tmp_path / "prompts"
+    edited.mkdir()
+    original = (disease_helper._PROMPTS_DIR / "merge_diseases.txt").read_text()
+    (edited / "merge_diseases.txt").write_text(original + " ")
+    monkeypatch.setattr(disease_helper, "_PROMPTS_DIR", edited)
+    await merge_duplicate_diseases(["narcolepsy", "insomnia"], [])
+    assert llm.await_count == 2

@@ -84,3 +84,33 @@ def test_parse_response_mixed_none_and_conditions():
         "fibromyalgia",
         "chronic pain",
     ]
+
+
+async def test_extract_one_caches_reply_keyed_on_prompt(tmp_path, monkeypatch):
+    """The raw reply is reused for an identical prompt (parsed again on read) and asked again after a template edit."""
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    from indication_scout.services import condition_extraction
+
+    monkeypatch.setattr(condition_extraction, "DEFAULT_CACHE_DIR", tmp_path / "cache")
+    llm = AsyncMock(return_value="Fibromyalgia\nfibromyalgia")
+    monkeypatch.setattr(condition_extraction, "query_small_llm", llm)
+    sem = asyncio.Semaphore(1)
+
+    first = await condition_extraction._extract_one("duloxetine", ARTICLE, sem)
+    second = await condition_extraction._extract_one("duloxetine", ARTICLE, sem)
+    assert first.article_key == ARTICLE.article_key
+    assert first.conditions == ["fibromyalgia"]
+    assert second == first
+    assert llm.await_count == 1
+
+    edited = tmp_path / "prompts"
+    edited.mkdir()
+    original = (
+        condition_extraction._PROMPTS_DIR / "extract_treated_conditions.txt"
+    ).read_text()
+    (edited / "extract_treated_conditions.txt").write_text(original + " ")
+    monkeypatch.setattr(condition_extraction, "_PROMPTS_DIR", edited)
+    await condition_extraction._extract_one("duloxetine", ARTICLE, sem)
+    assert llm.await_count == 2

@@ -34,6 +34,7 @@ from indication_scout.data_sources.open_targets import OpenTargetsClient
 from indication_scout.data_sources.pubmed import PubMedClient
 from indication_scout.services.llm import (
     parse_last_json_object,
+    prompt_fingerprint,
     query_big_llm,
     query_small_llm,
     strip_markdown_fences,
@@ -112,14 +113,17 @@ async def llm_normalize_disease(raw_term: str) -> str:
         "renal tubular dysgenesis"              → "kidney disease"
         "CML"                                   → "chronic myeloid leukemia"
     """
-    cache_params = {"raw_term": raw_term, "small_llm_model": _settings.small_llm_model}
+    prompt = (
+        (_PROMPTS_DIR / "normalize_disease.txt").read_text().format(raw_term=raw_term)
+    )
+    cache_params = {
+        "raw_term": raw_term,
+        "prompt_fingerprint": prompt_fingerprint(_settings.small_llm_model, "", prompt),
+    }
     cached = cache_get("disease_norm", cache_params, DEFAULT_CACHE_DIR)
     if cached is not None:
         return cached
 
-    prompt = (
-        (_PROMPTS_DIR / "normalize_disease.txt").read_text().format(raw_term=raw_term)
-    )
     response = await query_small_llm(prompt)
     normalized = response.strip().strip('"').strip("'")
 
@@ -140,11 +144,15 @@ async def llm_normalize_disease_batch(raw_terms: list[str]) -> dict[str, str]:
     """
     results: dict[str, str] = {}
     uncached: list[str] = []
+    template = (_PROMPTS_DIR / "normalize_disease_batch.txt").read_text()
+    # Each answer is cached per term, and the batch around a term varies run to run, so the key carries the fingerprint of
+    # the batch template (not of one rendered batch) alongside the term.
+    template_fingerprint = prompt_fingerprint(_settings.small_llm_model, "", template)
 
     for term in raw_terms:
         cached = cache_get(
             "disease_norm",
-            {"raw_term": term, "small_llm_model": _settings.small_llm_model},
+            {"raw_term": term, "batch_template_fingerprint": template_fingerprint},
             DEFAULT_CACHE_DIR,
         )
         if cached is not None:
@@ -155,11 +163,7 @@ async def llm_normalize_disease_batch(raw_terms: list[str]) -> dict[str, str]:
     if not uncached:
         return results
 
-    prompt = (
-        (_PROMPTS_DIR / "normalize_disease_batch.txt")
-        .read_text()
-        .format(raw_terms=json.dumps(uncached))
-    )
+    prompt = template.format(raw_terms=json.dumps(uncached))
     response = await query_small_llm(prompt)
     cleaned = strip_markdown_fences(response)
 
@@ -193,7 +197,7 @@ async def llm_normalize_disease_batch(raw_terms: list[str]) -> dict[str, str]:
             normalized = normalized.strip().strip('"').strip("'")
             cache_set(
                 "disease_norm",
-                {"raw_term": term, "small_llm_model": _settings.small_llm_model},
+                {"raw_term": term, "batch_template_fingerprint": template_fingerprint},
                 normalized,
                 DEFAULT_CACHE_DIR,
             )
@@ -209,28 +213,25 @@ async def merge_duplicate_diseases(
     """Ask the big LLM to collapse synonymous/duplicate disease terms.
 
     Returns a MergeResult with a `merge` map (canonical → list of aliases) and a `remove` list (terms to drop, e.g.
-    already-approved indications). Cached by the sorted input sets.
+    already-approved indications). Cached by the fingerprint of the rendered prompt.
 
     Raises DataSourceError on an unparseable LLM response: an empty result is indistinguishable from "nothing to merge",
     and every caller uses `remove` to drop approved indications, so a silent empty result lets one survive as a novel
     candidate. The LLM layer already retries transient failures, so reaching this point means the output was unusable.
     """
-    # Cache key is order-independent: sort both lists so equivalent inputs collide.
+    prompt = (
+        (_PROMPTS_DIR / "merge_diseases.txt")
+        .read_text()
+        .format(disease_names=diseases, drug_indications=drug_indications)
+    )
     cache_params = {
-        "diseases": sorted(diseases),
-        "drug_indications": sorted(drug_indications),
-        "big_llm_model": _settings.big_llm_model,
+        "prompt_fingerprint": prompt_fingerprint(_settings.big_llm_model, "", prompt)
     }
     cached = cache_get("disease_merge", cache_params, DEFAULT_CACHE_DIR)
     if cached is not None:
         # Validated too: a cache entry written before this check, or hand-edited, can hold any shape.
         return _validated_merge_result(cached, len(diseases), source="cache")
 
-    prompt = (
-        (_PROMPTS_DIR / "merge_diseases.txt")
-        .read_text()
-        .format(disease_names=diseases, drug_indications=drug_indications)
-    )
     response = await query_big_llm(prompt)
     # The model often prefaces the JSON with reasoning, so take the last complete JSON object; a reply with none is an error.
     parsed = parse_last_json_object(response)

@@ -77,11 +77,17 @@ async def test_helpers_send_temperature_zero(fn, model, max_tokens):
     assert kwargs["extra_body"] == {"temperature": 0}
 
 
+def _key(prompt: str) -> dict[str, str]:
+    return {
+        "key": "a",
+        "prompt_fingerprint": llm.prompt_fingerprint(llm._small_model, "", prompt),
+    }
+
+
 async def test_cached_small_llm_check_reads_cache_without_parsing_a_reply(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    cache_set("test_check", {"key": "a"}, [], tmp_path)
-    render = Mock(side_effect=AssertionError("cache hit rendered a prompt"))
+    cache_set("test_check", _key("test prompt"), [], tmp_path)
     parse = Mock(side_effect=AssertionError("cache hit invoked reply parser"))
     read = Mock(return_value=[])
     query = AsyncMock(side_effect=AssertionError("cache hit called the model"))
@@ -91,7 +97,7 @@ async def test_cached_small_llm_check_reads_cache_without_parsing_a_reply(
         await llm.cached_small_llm_check(
             namespace="test_check",
             cache_params={"key": "a"},
-            render_prompt=render,
+            prompt="test prompt",
             parse_reply=parse,
             read_cache=read,
             cache_dir=tmp_path,
@@ -101,14 +107,13 @@ async def test_cached_small_llm_check_reads_cache_without_parsing_a_reply(
     )
     read.assert_called_once_with([])
     parse.assert_not_called()
-    render.assert_not_called()
     query.assert_not_awaited()
 
 
 async def test_cached_small_llm_check_requeries_rejected_cache_and_stores_parsed_value(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    cache_set("test_check", {"key": "a"}, {"stale": True}, tmp_path)
+    cache_set("test_check", _key("test prompt"), {"stale": True}, tmp_path)
     read = Mock(return_value=None)
     parse = Mock(return_value=(True, "treats"))
     query = AsyncMock(return_value='```json\n{"verdict": "TREATS"}\n```')
@@ -118,7 +123,7 @@ async def test_cached_small_llm_check_requeries_rejected_cache_and_stores_parsed
         await llm.cached_small_llm_check(
             namespace="test_check",
             cache_params={"key": "a"},
-            render_prompt=lambda: "test prompt",
+            prompt="test prompt",
             parse_reply=parse,
             read_cache=read,
             cache_dir=tmp_path,
@@ -129,7 +134,7 @@ async def test_cached_small_llm_check_requeries_rejected_cache_and_stores_parsed
     query.assert_awaited_once_with("test prompt")
     read.assert_called_once_with({"stale": True})
     parse.assert_called_once_with({"verdict": "TREATS"})
-    assert cache_get("test_check", {"key": "a"}, tmp_path) == "treats"
+    assert cache_get("test_check", _key("test prompt"), tmp_path) == "treats"
 
 
 @pytest.mark.parametrize(
@@ -160,7 +165,7 @@ async def test_cached_small_llm_check_rejects_unusable_answers_without_writing_c
             await llm.cached_small_llm_check(
                 namespace="test_check",
                 cache_params={"key": "a"},
-                render_prompt=lambda: "test prompt",
+                prompt="test prompt",
                 parse_reply=parse,
                 read_cache=read,
                 cache_dir=tmp_path,
@@ -187,7 +192,7 @@ async def test_cached_small_llm_check_propagates_sdk_error(
         await llm.cached_small_llm_check(
             namespace="test_check",
             cache_params={"key": "a"},
-            render_prompt=lambda: "test prompt",
+            prompt="test prompt",
             parse_reply=parse,
             read_cache=read,
             cache_dir=tmp_path,
@@ -196,3 +201,56 @@ async def test_cached_small_llm_check_propagates_sdk_error(
     assert raised.value is error
     query.assert_awaited_once_with("test prompt")
     assert list(tmp_path.rglob("*.json")) == []
+
+
+def test_prompt_fingerprint_length_prefixes_each_part() -> None:
+    assert llm.prompt_fingerprint("m", "ab", "c") != llm.prompt_fingerprint(
+        "m", "a", "bc"
+    )
+
+
+@pytest.mark.parametrize(
+    "template, drug, model, expect_call",
+    [
+        ("Does {drug} treat it?", "metformin", "small-a", False),
+        ("Does {drug} treat it ?", "metformin", "small-a", True),
+        ("Does {drug} treat it?", "sildenafil", "small-a", True),
+        ("Does {drug} treat it?", "metformin", "small-b", True),
+    ],
+)
+async def test_cached_small_llm_check_keys_on_prompt_and_model(
+    template: str,
+    drug: str,
+    model: str,
+    expect_call: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cached answer is reused only for the same rendered prompt to the same model: a one-character template edit,
+    different data formatted into the template, or a different model id each ask again.
+    """
+    parse, read = llm.fixed_set_readers("verdict", {"treats", "not_treats"})
+
+    async def check(prompt: str, reply: str) -> tuple[str | None, int]:
+        query = AsyncMock(return_value=reply)
+        monkeypatch.setattr(llm, "query_small_llm", query)
+        verdict = await llm.cached_small_llm_check(
+            namespace="test_check",
+            cache_params={"key": "a"},
+            prompt=prompt,
+            parse_reply=parse,
+            read_cache=read,
+            cache_dir=tmp_path,
+            log_label="test check",
+        )
+        return verdict, query.await_count
+
+    monkeypatch.setattr(llm, "_small_model", "small-a")
+    assert await check("Does metformin treat it?", '{"verdict": "treats"}') == (
+        "treats",
+        1,
+    )
+    monkeypatch.setattr(llm, "_small_model", model)
+    assert await check(template.format(drug=drug), '{"verdict": "not_treats"}') == (
+        ("not_treats", 1) if expect_call else ("treats", 0)
+    )
