@@ -165,6 +165,24 @@ pytest -m regression                             # replay (default cassette mode
 SCOUT_CASSETTE_MODE=live   pytest -m regression  # bypass cassette, hit real APIs
 ```
 
+### Comparing a run against the snapshot
+
+`scout diff-report` runs the same `compare_reports` checks as the full-pipeline replay, without the test runner, on
+files already on disk:
+
+```bash
+scout diff-report bupropion                                   # snapshot vs latest run
+scout diff-report bupropion --current test_reports/bupropion_2026-11-26_00-37-35.json
+scout diff-report bupropion --golden <path> --current <path>
+```
+
+The drug name is lowercased and stripped of salt suffixes, the same as `scout find`. By default the golden file is the
+single `gold_standard/<drug>_<YYYY-MM-DD_HH-MM-SS>.json`, and the current file is the newest
+`test_reports/<drug>_<YYYY-MM-DD_HH-MM-SS>.json`. Holdout and ALIASUNION payloads do not match that name pattern and
+are never picked by default. The command errors and asks for `--golden` when the drug has no snapshot or more than one,
+and asks for `--current` when it has no run payload. It prints the two paths it compared, then the diff, and exits
+non-zero on any `error`-severity difference.
+
 ## In CI
 
 A separate job stands up an empty Postgres with pgvector, creates the tables,

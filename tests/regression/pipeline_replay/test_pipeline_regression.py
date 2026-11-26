@@ -89,7 +89,7 @@ async def test_pipeline_regression(drug: str) -> None:
     error_diffs = [d for d in diffs if d.severity == "error"]
     assert not has_errors(diffs), (
         f"\nRegression detected for {drug}:\n{render_diffs(error_diffs)}\n"
-        f"(Run `scout diff-report {gold_path} <current.json>` for a full diff.)"
+        f"(Run `scout diff-report {drug} --current <current.json>` for a full diff.)"
     )
 
 

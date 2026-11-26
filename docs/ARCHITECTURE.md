@@ -534,7 +534,7 @@ Settings:
 scout find -d <drug> [--out-dir DIR] [--no-write] [--date-before YYYY-MM-DD]
 scout investigate -d <drug> -i <indication> [--out-dir DIR] [--no-write]
 scout render -i <payload.json> [--out-dir DIR] [--no-write]
-scout diff-report <golden.json> <current.json>
+scout diff-report <drug> [--golden <golden.json>] [--current <current.json>]
 ```
 
 Defined in `cli/cli.py`. `find` loads `.env` and `.env.constants`, normalizes the drug name,

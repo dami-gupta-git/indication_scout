@@ -12,6 +12,7 @@ Usage:
 import asyncio
 import logging
 import os
+import re
 from datetime import date, datetime
 from pathlib import Path
 
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 DEFAULT_OUT_DIR = PROJECT_ROOT / "snapshots"
 TEST_REPORTS_DIR = PROJECT_ROOT / "test_reports"
+GOLD_STANDARD_DIR = PROJECT_ROOT / "tests" / "regression" / "gold_standard"
 
 # Default constants profile for CLI runs: production values, since the CLI writes into the shared production cache and
 # must not populate it with test-profile data. Override per invocation with CONSTANTS_FILE (resolved from PROJECT_ROOT).
@@ -561,29 +563,70 @@ def graph(run_id: str | None, from_file: Path | None, out_dir: Path) -> None:
     click.echo(f"Drawing:   {html_path}")
 
 
-@cli.command("diff-report")
-@click.argument("golden", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.argument("current", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-def diff_report(golden: Path, current: Path) -> None:
-    """Diff two SupervisorOutput JSON snapshots and print the result.
+def _run_snapshots(directory: Path, drug: str) -> list[Path]:
+    """Plain `<drug>_<YYYY-MM-DD_HH-MM-SS>.json` run payloads in `directory`, oldest first.
 
-    Both arguments must be paths to JSON files produced by serializing a
-    SupervisorOutput (`model_dump_json`). The diff is the same one the
-    regression test runs, so a clean output here means the regression test
-    would pass.
+    Holdout and ALIASUNION payloads are excluded. The timestamp format sorts lexicographically in chronological order.
+    """
+    pattern = re.compile(rf"^{re.escape(drug)}_\d{{4}}-\d{{2}}-\d{{2}}_\d{{2}}-\d{{2}}-\d{{2}}\.json$")
+    return sorted(p for p in directory.glob(f"{drug}_*.json") if pattern.match(p.name))
+
+
+@cli.command("diff-report")
+@click.argument("drug")
+@click.option(
+    "--golden",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    default=None,
+    help="Golden snapshot. Defaults to the single tests/regression/gold_standard/<drug>_<timestamp>.json.",
+)
+@click.option(
+    "--current",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    default=None,
+    help="Current run payload. Defaults to the latest test_reports/<drug>_<timestamp>.json.",
+)
+def diff_report(drug: str, golden: Path | None, current: Path | None) -> None:
+    """Diff a drug's golden SupervisorOutput snapshot against a run payload and print the result.
+
+    Both files must be JSON produced by serializing a SupervisorOutput (`model_dump_json`). The diff uses the same checks
+    as the regression test. Error-level differences fail the comparison.
     """
     from indication_scout.agents.supervisor.supervisor_output import SupervisorOutput
+    from indication_scout.helpers.drug_helpers import normalize_drug_name
     from indication_scout.regression.harness import (
         compare_reports,
         has_errors,
         render_diffs,
     )
 
+    drug = normalize_drug_name(drug)
+
+    if golden is None:
+        gold_matches = _run_snapshots(GOLD_STANDARD_DIR, drug)
+        if len(gold_matches) != 1:
+            raise click.ClickException(
+                f"expected exactly one {GOLD_STANDARD_DIR}/{drug}_<timestamp>.json, "
+                f"found {[p.name for p in gold_matches]}; pass --golden"
+            )
+        golden = gold_matches[0]
+
+    if current is None:
+        run_matches = _run_snapshots(TEST_REPORTS_DIR, drug)
+        if not run_matches:
+            raise click.ClickException(f"no run payload {TEST_REPORTS_DIR}/{drug}_<timestamp>.json; pass --current")
+        current = run_matches[-1]
+
+    click.echo(f"Golden:  {golden}")
+    click.echo(f"Current: {current}")
+
     g = SupervisorOutput.model_validate_json(golden.read_text())
     c = SupervisorOutput.model_validate_json(current.read_text())
     diffs = compare_reports(g, c)
+    failed = has_errors(diffs)
     click.echo(render_diffs(diffs))
-    if has_errors(diffs):
+    click.echo("FAILED" if failed else "PASSED")
+    if failed:
         raise click.exceptions.Exit(code=1)
 
 

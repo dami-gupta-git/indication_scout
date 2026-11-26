@@ -243,7 +243,7 @@ and `ml_models/safety_signal_probe.py` are standalone offline probes with their 
 | `scout` CLI | `scout find -d <drug> [--out-dir DIR] [--no-write] [--date-before YYYY-MM-DD]` | Console script `indication_scout.cli.cli:main`; writes Markdown to `snapshots/` (holdouts to `snapshots/holdouts/`) and JSON to `test_reports/` |
 | `scout investigate` | `scout investigate -d <drug> -i <indication> [--out-dir DIR] [--no-write] [--date-before ...]` | Fixed pair; no candidate discovery, no JSON payload |
 | `scout render` | `scout render -i <payload.json> [--out-dir DIR] [--no-write]` | Re-renders a saved `SupervisorOutput` JSON to Markdown |
-| `scout diff-report` | `scout diff-report <golden.json> <current.json>` | Diffs two report payloads via `regression.harness.compare_reports` |
+| `scout diff-report` | `scout diff-report <drug> [--golden PATH] [--current PATH]` | Diffs the drug's gold_standard snapshot against its latest `test_reports/` run via `regression.harness.compare_reports` |
 | FastAPI app | `uvicorn indication_scout.api.main:app --reload` | `GET /health`, `/metrics` (Prometheus ASGI mount), and the routers below; serves `frontend/dist` at `/` when built |
 | Analyses API | `POST /api/analyses`, `GET /api/analyses/{job_id}`, `GET /api/analyses/{job_id}/report.md`, `DELETE /api/analyses/{job_id}` | `_execute` runs the job in the background, persisting attempts, progress events, and costs via `AnalysisRunRepository` |
 | Drilldown API | `GET /api/trials/{nct_id}`, `GET /api/pubmed/{pmid}`, `GET /api/targets/{target_id}` | Direct typed lookups against CT.gov, PubMed, and Open Targets |
