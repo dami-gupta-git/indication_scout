@@ -81,6 +81,7 @@ data/
 tmp/
 cache/
 cache_test/
+/cache-regression-*/
 scripts/open_target_pipeline.py
 
 scripts/*tester*
