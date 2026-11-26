@@ -9,6 +9,7 @@ from indication_scout.models.model_clinical_trials import (
     SearchTrialsResult,
     TerminatedTrialsResult,
     TrialCheck,
+    TrialExclusionReason,
 )
 
 
@@ -151,6 +152,11 @@ class ClinicalTrialsOutput(BaseModel):
             "NCT ids the agent judged CONTAMINATION — a distinct disease pulled in by "
             "the recall-first search, or a different drug's trial. Excluded from signals."
         ),
+    )
+
+    exclusion_reasons: dict[str, TrialExclusionReason] = Field(
+        default_factory=dict,
+        description="For each trial in contaminated_nct_ids, why the relevance checks excluded it.",
     )
 
     disease_check_failed_nct_ids: list[str] = Field(

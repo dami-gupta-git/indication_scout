@@ -8,6 +8,7 @@ import logging
 import time
 from datetime import date
 from pathlib import Path
+from typing import cast
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, ToolMessage
@@ -34,6 +35,7 @@ from indication_scout.models.model_clinical_trials import (
     CompletedTrialsResult,
     SearchTrialsResult,
     TerminatedTrialsResult,
+    TrialExclusionReason,
 )
 from indication_scout.services.approval_check import ApprovalLabel
 from indication_scout.services.clinical_trials_summary import judge_ct_summary
@@ -268,6 +270,10 @@ async def run_clinical_trials_agent(
             if check == "disease treatment"
         )
         output.contaminated_nct_ids = [nct for nct in excluded if nct not in failed_ids]
+        output.exclusion_reasons = {
+            nct: cast(TrialExclusionReason, relevance.excluded_by[nct])
+            for nct in output.contaminated_nct_ids
+        }
         output.combination_nct_ids = relevance.ncts("combination")
 
         # Collapse sibling registrations of one protocol (EU per-site/per-indication registrations) before anything

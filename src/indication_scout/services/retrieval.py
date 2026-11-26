@@ -8,7 +8,7 @@ import re
 import time
 from datetime import date
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import text
@@ -31,6 +31,9 @@ from indication_scout.constants import (
     LITERATURE_SYNTHESIS_MAX,
     LITERATURE_TRIAL_REFERENCE_RESERVE,
     PUBMED_NCT_QUERY_BATCH_SIZE,
+    STRENGTH_MODERATE_MIN_CONTROLLED_TRIALS,
+    STRENGTH_MODERATE_MIN_INTERVENTIONAL_STUDIES,
+    STRENGTH_STRONG_MIN_CONTROLLED_TRIALS,
     SYNTHESIS_MAX_TOKENS,
 )
 from indication_scout.data_sources.chembl import ChEMBLClient, get_all_drug_names
@@ -44,6 +47,7 @@ from indication_scout.models.model_drug_profile import DrugProfile
 from indication_scout.models.model_evidence_summary import (
     EvidenceDirectionJudgment,
     EvidenceSummary,
+    EvidenceText,
     PaperCheck,
     PmidJudgment,
 )
@@ -108,6 +112,7 @@ PUBTYPE_BOOST_DEFAULT: float = 1.0
 
 _PMID_GRADE_PROMPT = (_PROMPTS_DIR / "pmid_grade.txt").read_text()
 _EVIDENCE_DIRECTION_PROMPT = (_PROMPTS_DIR / "judge_evidence_direction.txt").read_text()
+_EVIDENCE_TEXT_PROMPT = (_PROMPTS_DIR / "write_evidence_summary.txt").read_text()
 _PMID_DRUG_IDENTITY_PROMPT = (_PROMPTS_DIR / "pmid_drug_identity.txt").read_text()
 # "class_level" = the abstract's result belongs to the drug's mechanistic class, not the drug alone (a pooled
 # sildenafil+tadalafil meta-analysis). It is judged per paper because evidence_basis is one verdict per candidate:
@@ -262,6 +267,85 @@ def merge_same_trial(
         secondary[ranked[0].pmid] = [result.pmid for result in ranked[1:]]
     merged_away = {pmid for pmids in secondary.values() for pmid in pmids}
     return [result for result in passers if result.pmid not in merged_away], secondary
+
+
+def count_independent_evidence(
+    judgments: list[PmidJudgment],
+) -> tuple[int, bool, int]:
+    """Count independent trials over human efficacy papers, for the strength cap.
+
+    A paper counts toward a trial only if it is not pooled, not a pilot, and graded interventional (the investigators gave
+    the drug under the study's own protocol). Each trial a paper lists is a node whose aliases are its registry numbers and
+    name, matched case-insensitively after trimming; nodes sharing an alias are one trial. A paper listing several trials
+    adds each but never links them to each other, so twin trials in one report stay two. A primary report listing no
+    trial is its own trial; a secondary analysis listing none counts as nothing, since it cannot be shown independent. A
+    trial is controlled if any paper reporting it is graded controlled. Pooled papers never count as a trial or study; a
+    pooled paper graded controlled (it pools only controlled trials) opens the meta-analysis route.
+
+    Returns:
+        (independent controlled trials, whether a controlled meta-analysis is present, independent interventional
+        studies, controlled or not).
+    """
+    has_controlled_meta = False
+    nodes: list[tuple[set[str], bool]] = []
+    unnamed_primaries: list[bool] = []
+    for judgment in judgments:
+        if judgment.report_type == "pooled":
+            has_controlled_meta = has_controlled_meta or judgment.is_controlled
+            continue
+        if judgment.is_pilot or not judgment.is_interventional:
+            continue
+        named = [
+            {r.strip().casefold() for r in trial.registry_ids if r.strip()}
+            | ({trial.name.strip().casefold()} if trial.name.strip() else set())
+            for trial in judgment.trials
+        ]
+        if named:
+            nodes.extend((aliases, judgment.is_controlled) for aliases in named)
+        elif judgment.report_type == "primary":
+            unnamed_primaries.append(judgment.is_controlled)
+
+    parent = list(range(len(nodes)))
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    owner: dict[str, int] = {}
+    for i, (aliases, _) in enumerate(nodes):
+        for alias in aliases:
+            if alias in owner:
+                parent[root(i)] = root(owner[alias])
+            else:
+                owner[alias] = i
+    controlled_by_trial: dict[int, bool] = {}
+    for i, (_, controlled) in enumerate(nodes):
+        trial = root(i)
+        controlled_by_trial[trial] = controlled_by_trial.get(trial, False) or controlled
+
+    controlled_trials = sum(controlled_by_trial.values()) + sum(unnamed_primaries)
+    studies = len(controlled_by_trial) + len(unnamed_primaries)
+    return controlled_trials, has_controlled_meta, studies
+
+
+def strength_allowed(
+    controlled_trials: int, has_controlled_meta: bool, studies: int
+) -> Literal["strong", "moderate", "weak"]:
+    """The highest literature strength the independent-evidence counts allow."""
+    if controlled_trials >= STRENGTH_STRONG_MIN_CONTROLLED_TRIALS:
+        return "strong"
+    if (
+        controlled_trials >= STRENGTH_MODERATE_MIN_CONTROLLED_TRIALS
+        or has_controlled_meta
+        or studies >= STRENGTH_MODERATE_MIN_INTERVENTIONAL_STUDIES
+    ):
+        return "moderate"
+    return "weak"
+
+
+_STRENGTH_RANK = {"none": 0, "weak": 1, "moderate": 2, "strong": 3}
 
 
 def _direction_slots(counts: dict[str, int], cap: int) -> dict[str, int]:
@@ -526,7 +610,8 @@ async def _judge_pmid_grades(
     cache_dir: Path,
 ) -> dict[str, PmidJudgment]:
     """Grade each abstract in an isolated call: efficacy direction (supporting | contradicting | mixed | neutral), the
-    design of the study it reports (human, controlled), and a 1-10 relevance score. This is the AUTHORITATIVE direction
+    design of the study it reports (human, controlled), its report type and the trials it reports, and a 1-10 relevance
+    score. This is the AUTHORITATIVE direction
     and design for each paper. One call per paper, cached by ChEMBL ID, PMID and disease, so a paper's grade cannot move
     with the papers around it: graded in one batch, about one label in ten changed when the batch was split in two, and
     the batch overused "mixed" for failed trials and inconclusive reviews. A missing or unusable response leaves the PMID
@@ -698,6 +783,114 @@ async def _judge_overall_evidence_direction(
         ttl=CACHE_TTL,
     )
     return judgment
+
+
+async def _write_evidence_text(
+    drug: str,
+    disease: str,
+    strength: str,
+    direction: str,
+    deciding: list["AbstractResult"],
+    context_papers: list["AbstractResult"],
+    verdict_of: dict[str, str],
+    grades: dict[str, PmidJudgment],
+    cache_dir: Path,
+) -> EvidenceText | None:
+    """Write the summary and key findings for an overall verdict code has already decided.
+
+    The synthesis model writes its prose before code sets the direction from the per-paper grades, so a one-sided
+    verdict could sit above text written for a different conclusion (bupropion x binge eating disorder: "contradicts"
+    above "the evidence ... is mixed", counting a no-efficacy cohort study). None when no usable text was obtained.
+    A usable text is cached under the fingerprint of the prompt; an unusable one is not cached.
+    """
+    formatted = "\n\n".join(
+        f"PMID: {result.pmid}\n"
+        f"Role: {role}\n"
+        f"Paper-level verdict: {verdict_of[result.pmid]}\n"
+        f"Design: {_design_label(grades[result.pmid])}\n"
+        f"Title: {result.title}\n"
+        f"Abstract: {result.abstract}"
+        for role, papers in (("DECIDING", deciding), ("CONTEXT", context_papers))
+        for result in papers
+    )
+    prompt = _EVIDENCE_TEXT_PROMPT.format(
+        drug=drug,
+        disease=disease,
+        strength=strength,
+        direction=direction,
+        abstracts=formatted,
+    )
+    cache_params = {
+        "drug": drug,
+        "disease": disease,
+        "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt),
+    }
+    cached = cache_get("evidence_text", cache_params, cache_dir)
+    if cached is not None:
+        return EvidenceText(**cached)
+
+    allowed_pmids = {result.pmid for result in [*deciding, *context_papers]}
+    context = f"{drug} / {disease} evidence text"
+    text: EvidenceText | None = None
+    for attempt in (1, 2):
+        response = await query_llm(
+            prompt if attempt == 1 else prompt + _PMID_RETRY_NOTE
+        )
+        data = parse_last_json_object(response)
+        if not isinstance(data, dict):
+            logger.warning(
+                "evidence_text: unparseable response for %s: %s", context, response
+            )
+            return None
+        try:
+            text = EvidenceText(**data)
+        except ValidationError as exc:
+            logger.warning("evidence_text: invalid response for %s: %s", context, exc)
+            return None
+        if not text.summary.strip():
+            logger.warning("evidence_text: empty summary for %s: %s", context, response)
+            return None
+        bad = unknown_pmids(text.summary, allowed_pmids)
+        for finding in text.key_findings:
+            bad.extend(unknown_pmids(finding, allowed_pmids))
+        if not bad:
+            cache_set(
+                "evidence_text",
+                cache_params,
+                text.model_dump(mode="json"),
+                cache_dir,
+                ttl=CACHE_TTL,
+            )
+            return text
+        logger.error(
+            "evidence_text: cited PMID(s) %s not among the abstracts supplied for %s (attempt %d)",
+            ", ".join(bad),
+            context,
+            attempt,
+        )
+
+    # Both attempts produced a validated text (the None paths return above), so it is set here.
+    text = cast(EvidenceText, text)
+    text.summary = strip_sentences_with_unknown_pmids(
+        text.summary, allowed_pmids, context=context
+    )
+    text.key_findings = strip_findings_with_unknown_pmids(
+        text.key_findings, allowed_pmids, context=context
+    )
+    if not text.summary.strip():
+        logger.error(
+            "evidence_text: every sentence of the summary for %s cited an unknown PMID",
+            context,
+        )
+        return None
+    cache_set(
+        "evidence_text",
+        cache_params,
+        text.model_dump(mode="json"),
+        cache_dir,
+        ttl=CACHE_TTL,
+    )
+    return text
 
 
 class AbstractResult(BaseModel):
@@ -2001,6 +2194,42 @@ class RetrievalService:
                     )
                     summary.strength = "weak"
 
+        # Strength cap by independent trials (PLAN_strength_by_independent_trials): the synthesis model's strength has no
+        # rule behind it (bupropion x Parkinson read "moderate" on one uncontrolled 20-patient study), and counting papers
+        # gives one trial three credits through its primary report, a follow-up and a meta-analysis. Counted over every
+        # graded human efficacy paper, before same-trial merging and the synthesis sample, so a trial is never missed
+        # because its paper was not sampled; a sampled paper synthesis marked contaminated is left out. One-way: it only
+        # lowers. Runs before the summary text is written, since that call is given the strength.
+        if summary.evidence_basis == "drug_specific":
+            counted = [
+                pmid_grades[result.pmid]
+                for result in graded_abstracts
+                if pmid_grades[result.pmid].verdict
+                in ("supporting", "contradicting", "mixed")
+                and pmid_grades[result.pmid].is_human
+                and (
+                    result.pmid not in synthesis_pmids
+                    or verdict_of[result.pmid] in _RELEVANT_VERDICTS
+                )
+            ]
+            controlled_trials, has_controlled_meta, studies = (
+                count_independent_evidence(counted)
+            )
+            allowed = strength_allowed(controlled_trials, has_controlled_meta, studies)
+            if _STRENGTH_RANK[summary.strength] > _STRENGTH_RANK[allowed]:
+                logger.warning(
+                    "synthesize: capping strength %s -> %s for %s / %s (%d controlled trials, controlled "
+                    "meta-analysis %s, %d interventional studies)",
+                    summary.strength,
+                    allowed,
+                    pref_name,
+                    disease,
+                    controlled_trials,
+                    has_controlled_meta,
+                    studies,
+                )
+                summary.strength = allowed
+
         # Preserve the synthesis model's evidence-weighted overall direction when papers disagree (a presence-only rollup let
         # any positive case report cancel controlled negative evidence). One-sided and no-efficacy cases stay deterministic.
         # When at least one efficacy paper studied people, only human papers decide the direction: an animal or in-vitro
@@ -2024,6 +2253,10 @@ class RetrievalService:
         has_against = any(
             verdict_of[p] in ("contradicting", "mixed") for p in direction_pmids
         )
+        # The synthesis model's prose was written before the direction below is set. A conflicting verdict gets its text
+        # from the direction judgment; a one-sided verdict gets text written for it; with no efficacy paper the text is a
+        # fixed statement.
+        one_sided_direction: Literal["supports", "contradicts"] | None = None
         if not relevant_pmids:
             summary.direction = "none"
         elif has_support and has_against and summary.evidence_basis == "drug_specific":
@@ -2046,8 +2279,10 @@ class RetrievalService:
                 summary.key_findings = judgment.key_findings
         elif has_support:
             summary.direction = "supports"
+            one_sided_direction = "supports"
         elif has_against:
             summary.direction = "contradicts"
+            one_sided_direction = "contradicts"
         else:
             # Every relevant abstract is "neutral" (PK / safety-only / mechanism), so there is no efficacy result to grade.
             # Without this branch the LLM's direction survived unchecked (sildenafil x astrocytoma read "weak, supports" on
@@ -2056,6 +2291,54 @@ class RetrievalService:
             # schizophrenia), and strength grades efficacy evidence, of which there is none.
             summary.direction = "none"
             summary.strength = "none"
+            if summary.evidence_basis == "drug_specific":
+                # The synthesis prose can describe a no-efficacy paper as a benefit (bupropion x schizophrenia: a review
+                # reporting "marked clinical improvement" above an evidence strength of none).
+                summary.summary = (
+                    f"No relevant paper reports an efficacy result for {pref_name} in {disease}; the papers listed are "
+                    "context (pharmacokinetics, safety, mechanism or reviews)."
+                )
+                summary.key_findings = []
+
+        if (
+            one_sided_direction is not None
+            and summary.evidence_basis == "drug_specific"
+        ):
+            deciding = [
+                result
+                for result in relevant_for_direction
+                if result.pmid in direction_pmids
+                and verdict_of[result.pmid] != "neutral"
+            ]
+            deciding_pmids = {result.pmid for result in deciding}
+            context_papers = [
+                result
+                for result in relevant_for_direction
+                if result.pmid not in deciding_pmids
+            ]
+            text = await _write_evidence_text(
+                pref_name,
+                disease,
+                summary.strength,
+                one_sided_direction,
+                deciding,
+                context_papers,
+                verdict_of,
+                pmid_grades,
+                self.cache_dir,
+            )
+            if text is None:
+                logger.warning(
+                    "synthesize: no usable summary text for %s / %s (%s); leaving it empty",
+                    pref_name,
+                    disease,
+                    one_sided_direction,
+                )
+                summary.summary = ""
+                summary.key_findings = []
+            else:
+                summary.summary = text.summary
+                summary.key_findings = text.key_findings
 
         # DETERMINISTIC strength cap, the one clinical-accuracy invariant not trusted to the prompt: strength/direction grade
         # DRUG-SPECIFIC evidence only, so when evidence_basis is not "drug_specific" (class_level / approved / none) they

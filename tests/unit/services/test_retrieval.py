@@ -15,13 +15,19 @@ from indication_scout.constants import (
     LITERATURE_SCREEN_MAX_DEPTH,
     LITERATURE_SCREEN_TARGET_PASSERS,
     LITERATURE_SHALLOW_DEPTH,
+    LITERATURE_SYNTHESIS_MAX,
     SYNTHESIS_MAX_TOKENS,
 )
 from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.models.model_chembl import ATCDescription
 from indication_scout.models.model_clinical_trials import SearchTrialsResult, Trial
 from indication_scout.models.model_drug_profile import DrugProfile
-from indication_scout.models.model_evidence_summary import EvidenceSummary, PmidJudgment
+from indication_scout.models.model_evidence_summary import (
+    EvidenceSummary,
+    EvidenceText,
+    GradedTrial,
+    PmidJudgment,
+)
 from indication_scout.models.model_open_targets import (
     DrugData,
     DrugTarget,
@@ -127,8 +133,14 @@ async def test_paper_grade_cache_contract(
         "is_controlled": True,
         "is_interventional": True,
         "relevance": 8,
+        "report_type": "primary",
+        "trials": [{"registry_ids": ["NCT01234567"]}],
     }
-    stored = {**reply, "is_pilot": False}
+    stored = {
+        **reply,
+        "is_pilot": False,
+        "trials": [{"registry_ids": ["NCT01234567"], "name": ""}],
+    }
     await assert_cached_check(
         module=retrieval,
         invoke=lambda: retrieval._judge_pmid_grades(
@@ -144,7 +156,8 @@ async def test_paper_grade_cache_contract(
         reply=reply,
         cached_value=stored,
         result={"1": PmidJudgment.model_validate(stored)},
-        invalid_reply={**reply, "relevance": "8"},
+        # A grade without a report type is unusable, so a paper can never count as a trial by default.
+        invalid_reply={k: v for k, v in reply.items() if k != "report_type"},
         failure_result={},
         wrong_cache={"verdict": "contradicting"},
         scenario=scenario,
@@ -161,10 +174,17 @@ async def test_paper_grade_cache_contract(
 
 
 def _judgments(*rows: tuple[str, str, bool, bool]) -> dict[str, PmidJudgment]:
-    """Build a per-paper grade result from (pmid, verdict, is_human, is_controlled) rows."""
+    """Build a per-paper grade result from (pmid, verdict, is_human, is_controlled) rows. A controlled row is a randomized
+    trial, so it is also interventional."""
     return {
         pmid: PmidJudgment(
-            verdict=verdict, is_human=is_human, is_controlled=is_controlled, relevance=8
+            verdict=verdict,
+            is_human=is_human,
+            is_controlled=is_controlled,
+            is_interventional=is_controlled,
+            relevance=8,
+            report_type="primary",
+            trials=[],
         )
         for pmid, verdict, is_human, is_controlled in rows
     }
@@ -2105,7 +2125,8 @@ async def test_synthesize_parses_llm_response(svc):
 
 async def test_synthesize_downgrades_unsupported_controlled_design_claim(svc):
     """An uncontrolled Parkinson study cannot render as RCT-backed in the candidate card. The one human efficacy paper
-    keeps the pair off animal-only, so the model's strength stands."""
+    keeps the pair off animal-only, but one study that is neither controlled nor interventional allows only "weak".
+    """
     abstract = AbstractResult(
         pmid="6431314",
         title="Bupropion in Parkinson's disease",
@@ -2151,7 +2172,7 @@ async def test_synthesize_downgrades_unsupported_controlled_design_claim(svc):
     assert result.model_dump() == {
         "summary": "A single uncontrolled study reported mild efficacy (PMID: 6431314).",
         "study_count": 1,
-        "strength": "moderate",
+        "strength": "weak",
         "direction": "supports",
         "evidence_basis": "drug_specific",
         "is_observational": None,
@@ -2753,6 +2774,8 @@ def _grade_json(verdict: str, relevance: int | str) -> str:
             "is_human": True,
             "is_controlled": True,
             "relevance": relevance,
+            "report_type": "primary",
+            "trials": [],
         }
     )
 
@@ -2791,10 +2814,20 @@ async def test_pmid_grade_isolated_and_cached_per_pmid(tmp_path):
 
     expected = {
         "1": PmidJudgment(
-            verdict="supporting", is_human=True, is_controlled=True, relevance=9
+            verdict="supporting",
+            is_human=True,
+            is_controlled=True,
+            relevance=9,
+            report_type="primary",
+            trials=[],
         ),
         "2": PmidJudgment(
-            verdict="contradicting", is_human=True, is_controlled=True, relevance=9
+            verdict="contradicting",
+            is_human=True,
+            is_controlled=True,
+            relevance=9,
+            report_type="primary",
+            trials=[],
         ),
     }
     assert first == expected
@@ -2947,7 +2980,10 @@ async def test_synthesize_drops_ungraded_paper_and_regrades_it(svc):
     assert first.supporting_pmids == ["11111111"]
     assert first.contaminated_pmids == []
     assert first.paper_check_failures == {"22222222": "evidence grade"}
-    assert len(captured) == 1
+    # The first run makes the synthesis call and the text call for its one-sided verdict; with the paper still
+    # ungraded, the second run renders the same prompts and reads both replies from the cache.
+    assert len(captured) == 2
+    assert "22222222" not in captured[1]
     assert grades.await_count == 2
 
 
@@ -3058,14 +3094,16 @@ async def test_synthesize_focuses_final_judgment_when_papers_disagree(svc):
 
 async def test_animal_support_does_not_offset_human_contradiction(svc):
     """One animal paper supports, one human trial contradicts: the human paper alone decides the
-    direction, so the pair reads "contradicts" without a second judgment call. The animal paper
+    direction, so the pair reads "contradicts" without a direction judgment. The animal paper
     stays in the supporting list (sildenafil x acute kidney injury read "mixed" on four rat studies
-    against two negative human RCTs)."""
+    against two negative human RCTs). The synthesis prose called the evidence mixed; the text is
+    rewritten for the decided verdict, with the human trial as the deciding paper and the rat study
+    as context."""
     main = json.dumps(
         {
             "verdicts": {"11111111": "supporting", "22222222": "contradicting"},
             "evidence_basis": "drug_specific",
-            "summary": "Rat data support, the human trial does not.",
+            "summary": "The evidence is mixed: rat data support, the human trial does not.",
             "strength": "moderate",
             "direction": "mixed",
             "is_observational": False,
@@ -3073,7 +3111,16 @@ async def test_animal_support_does_not_offset_human_contradiction(svc):
             "key_findings": [],
         }
     )
-    query_llm = AsyncMock(return_value=main)
+    text = json.dumps(
+        {
+            "summary": "The human trial found no benefit (PMID: 22222222).",
+            "key_findings": [
+                "No renal benefit versus placebo (PMID: 22222222).",
+                "Rat study, context only (PMID: 11111111).",
+            ],
+        }
+    )
+    query_llm = AsyncMock(side_effect=[main, text])
     with (
         patch(
             "indication_scout.services.retrieval.get_all_drug_names",
@@ -3097,10 +3144,20 @@ async def test_animal_support_does_not_offset_human_contradiction(svc):
         )
 
     assert result.direction == "contradicts"
+    assert result.strength == "moderate"
     assert result.is_animal_only is False
     assert result.supporting_pmids == ["11111111"]
     assert result.contradicting_pmids == ["22222222"]
-    assert query_llm.await_count == 1
+    assert result.summary == "The human trial found no benefit (PMID: 22222222)."
+    assert result.key_findings == [
+        "No renal benefit versus placebo (PMID: 22222222).",
+        "Rat study, context only (PMID: 11111111).",
+    ]
+    assert query_llm.await_count == 2
+    text_prompt = query_llm.await_args_list[1].args[0]
+    assert 'strength "moderate", direction "contradicts"' in text_prompt
+    assert "PMID: 22222222\nRole: DECIDING" in text_prompt
+    assert "PMID: 11111111\nRole: CONTEXT" in text_prompt
 
 
 async def test_all_neutral_abstracts_force_direction_none(svc):
@@ -3146,6 +3203,11 @@ async def test_all_neutral_abstracts_force_direction_none(svc):
     assert result.study_count == 0  # neutral papers are context, not studies
     assert result.direction == "none"  # overwrites the LLM's "supports"
     assert result.strength == "none"  # overwrites the LLM's "weak"
+    assert result.summary == (
+        "No relevant paper reports an efficacy result for metformin in prostate cancer; the papers listed are "
+        "context (pharmacokinetics, safety, mechanism or reviews)."
+    )
+    assert result.key_findings == []
 
 
 async def test_synthesize_pmid_grade_overrides_verdict(svc):
@@ -3221,6 +3283,8 @@ async def test_synthesize_lists_only_non_pilot_human_trials_as_contradicting_tri
             is_interventional=True,
             is_pilot=False,
             relevance=9,
+            report_type="primary",
+            trials=[],
         ),
         "22222222": PmidJudgment(
             verdict="contradicting",
@@ -3229,6 +3293,8 @@ async def test_synthesize_lists_only_non_pilot_human_trials_as_contradicting_tri
             is_interventional=True,
             is_pilot=True,
             relevance=9,
+            report_type="primary",
+            trials=[],
         ),
         "33333333": PmidJudgment(
             verdict="contradicting",
@@ -3237,6 +3303,8 @@ async def test_synthesize_lists_only_non_pilot_human_trials_as_contradicting_tri
             is_interventional=False,
             is_pilot=False,
             relevance=9,
+            report_type="primary",
+            trials=[],
         ),
         "44444444": PmidJudgment(
             verdict="contradicting",
@@ -3245,6 +3313,8 @@ async def test_synthesize_lists_only_non_pilot_human_trials_as_contradicting_tri
             is_interventional=True,
             is_pilot=False,
             relevance=9,
+            report_type="primary",
+            trials=[],
         ),
     }
     with (
@@ -3447,7 +3517,12 @@ def _paper(
 
 def _grade(verdict: str, relevance: int = 5, trial: bool = False) -> PmidJudgment:
     return PmidJudgment(
-        verdict=verdict, is_human=trial, is_controlled=trial, relevance=relevance
+        verdict=verdict,
+        is_human=trial,
+        is_controlled=trial,
+        relevance=relevance,
+        report_type="primary",
+        trials=[],
     )
 
 
@@ -3664,6 +3739,8 @@ async def test_synthesize_rederives_summary_from_cached_reply(svc):
                     is_interventional=True,
                     is_pilot=is_pilot,
                     relevance=8,
+                    report_type="primary",
+                    trials=[],
                 )
             }
         )
@@ -3687,9 +3764,162 @@ async def test_synthesize_rederives_summary_from_cached_reply(svc):
     first = await run(is_pilot=False)
     second = await run(is_pilot=True)
 
-    llm_mock.assert_awaited_once()
+    # The synthesis model is asked once. A pilot no longer counts as an independent trial, so the second run's strength
+    # cap changes and its summary text, whose prompt states the strength, is written again.
+    synthesis_calls = [
+        call
+        for call in llm_mock.await_args_list
+        if call.kwargs.get("max_tokens") == SYNTHESIS_MAX_TOKENS
+    ]
+    assert len(synthesis_calls) == 1
     assert first.contradicting_trial_pmids == ["11111111"]
     assert second.contradicting_trial_pmids == []
     assert second.contradicting_pmids == ["11111111"]
     assert second.direction == "contradicts"
-    assert second.strength == "moderate"
+    assert (first.strength, second.strength) == ("moderate", "weak")
+
+
+# --- Strength cap by independent trials ---
+
+
+def _cap_grade(
+    report_type: str,
+    trials: list[GradedTrial],
+    controlled: bool,
+    interventional: bool = True,
+    pilot: bool = False,
+    relevance: int = 8,
+) -> PmidJudgment:
+    return PmidJudgment(
+        verdict="supporting",
+        is_human=True,
+        is_controlled=controlled,
+        is_interventional=interventional,
+        is_pilot=pilot,
+        relevance=relevance,
+        report_type=report_type,
+        trials=trials,
+    )
+
+
+@pytest.mark.parametrize(
+    "grades, synthesis_max, model_strength, expected",
+    [
+        # One named trial reported three ways: primary report, follow-up naming it by acronym only, meta-analysis.
+        (
+            {
+                "1": _cap_grade(
+                    "primary",
+                    [GradedTrial(registry_ids=["NCT01234567"], name="ALPHA")],
+                    True,
+                ),
+                "2": _cap_grade("secondary", [GradedTrial(name=" alpha ")], True),
+                "3": _cap_grade("pooled", [], True, interventional=False),
+            },
+            LITERATURE_SYNTHESIS_MAX,
+            "strong",
+            "moderate",
+        ),
+        # Twin trials in one report stay two trials.
+        (
+            {
+                "1": _cap_grade(
+                    "primary",
+                    [
+                        GradedTrial(registry_ids=["NCT01111111"]),
+                        GradedTrial(registry_ids=["NCT02222222"]),
+                    ],
+                    True,
+                )
+            },
+            LITERATURE_SYNTHESIS_MAX,
+            "strong",
+            "strong",
+        ),
+        # A secondary analysis naming no trial cannot be shown independent of the primary trial.
+        (
+            {
+                "1": _cap_grade("primary", [], True),
+                "2": _cap_grade("secondary", [], True),
+            },
+            LITERATURE_SYNTHESIS_MAX,
+            "strong",
+            "moderate",
+        ),
+        # Sample of 2: the controlled trial and the controlled pilot are read; the second controlled trial (lowest
+        # relevance) is not, and still counts.
+        (
+            {
+                "1": _cap_grade("primary", [], True, relevance=9),
+                "2": _cap_grade("primary", [], True, pilot=True, relevance=8),
+                "3": _cap_grade("primary", [], True, relevance=2),
+            },
+            2,
+            "strong",
+            "strong",
+        ),
+        # Case reports are not interventional studies.
+        (
+            {
+                pmid: _cap_grade("primary", [], False, interventional=False)
+                for pmid in ("1", "2", "3")
+            },
+            LITERATURE_SYNTHESIS_MAX,
+            "moderate",
+            "weak",
+        ),
+    ],
+)
+async def test_synthesize_caps_strength_by_independent_trials(
+    svc,
+    grades: dict[str, PmidJudgment],
+    synthesis_max: int,
+    model_strength: str,
+    expected: str,
+) -> None:
+    """Strength is lowered to the highest level the independent trials allow, counted over every graded paper including
+    those outside the synthesis sample, and the summary text is written for the capped strength.
+    """
+    abstracts = [
+        AbstractResult(
+            pmid=pmid, title=f"Paper {pmid}", abstract="Results.", similarity=0.9
+        )
+        for pmid in grades
+    ]
+    response = json.dumps(
+        {
+            "verdicts": dict.fromkeys(grades, "supporting"),
+            "evidence_basis": "drug_specific",
+            "summary": "Benefit.",
+            "strength": model_strength,
+            "direction": "supports",
+            "is_observational": False,
+            "key_findings": [],
+        }
+    )
+    write_text = AsyncMock(return_value=EvidenceText(summary="Text.", key_findings=[]))
+    with (
+        patch(
+            "indication_scout.services.retrieval.get_all_drug_names",
+            new=AsyncMock(return_value=["metformin"]),
+        ),
+        patch(
+            "indication_scout.services.retrieval.query_llm",
+            new=AsyncMock(return_value=response),
+        ),
+        patch(
+            "indication_scout.services.retrieval._judge_pmid_grades",
+            new=AsyncMock(return_value=grades),
+        ),
+        patch(
+            "indication_scout.services.retrieval.LITERATURE_SYNTHESIS_MAX",
+            new=synthesis_max,
+        ),
+        patch(
+            "indication_scout.services.retrieval._write_evidence_text", new=write_text
+        ),
+    ):
+        result = await svc.synthesize("CHEMBL1431", "colorectal cancer", abstracts)
+
+    assert result.strength == expected
+    assert write_text.await_args.args[2] == expected

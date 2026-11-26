@@ -6,6 +6,7 @@ import type {
   CandidateFindings,
   SupervisorOutput,
 } from "../types";
+import { TRIAL_EXCLUSION_REASONS } from "../types";
 import { NctLink } from "../components/links";
 import { TrialsTable } from "../tables/TrialsTable";
 import { CompetitorsTable } from "../tables/CompetitorsTable";
@@ -60,6 +61,20 @@ function TrialsBody({ finding }: { finding: CandidateFindings }) {
     ),
     ...ct?.trial_check_failures,
   }).sort(([left], [right]) => left.localeCompare(right));
+  // Excluded trials grouped by why they were excluded, in TRIAL_EXCLUSION_REASONS order. A result saved before the
+  // reasons were recorded lists its excluded trials under "reason not recorded".
+  const reasonOrder: string[] = [...TRIAL_EXCLUSION_REASONS, "reason not recorded"];
+  const excludedGroups = reasonOrder
+    .map(
+      (reason) =>
+        [
+          reason,
+          split.excluded.filter(
+            (t) => (ct?.exclusion_reasons?.[t.nct_id] ?? "reason not recorded") === reason,
+          ),
+        ] as const,
+    )
+    .filter(([, trials]) => trials.length > 0);
 
   return (
     <div className="trials">
@@ -133,20 +148,20 @@ function TrialsBody({ finding }: { finding: CandidateFindings }) {
             </details>
           )}
 
-          {split.excluded.length > 0 && (
-            <details className="excluded-trials section-divider">
+          {excludedGroups.map(([reason, trials]) => (
+            <details key={reason} className="excluded-trials section-divider">
               <summary>
-                {split.excluded.length} trial(s) excluded as a different indication
+                Excluded — {reason} ({trials.length})
               </summary>
               <ul>
-                {split.excluded.map((t) => (
+                {trials.map((t) => (
                   <li key={t.nct_id}>
                     <NctLink nctId={t.nct_id} /> — {t.title || "no title"}
                   </li>
                 ))}
               </ul>
             </details>
-          )}
+          ))}
         </>
       )}
     </div>

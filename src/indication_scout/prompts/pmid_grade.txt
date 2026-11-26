@@ -67,6 +67,33 @@ opens with background sentences describing earlier work — a placebo-controlled
 says nothing about this abstract's own design. If the abstract does not state its own design, answer
 false.
 
+Report what kind of report THIS abstract is, and which trials it reports:
+
+- "report_type":
+  - "primary": the abstract reports its own study's main results for the first time (a trial,
+    cohort, case series, case report or laboratory study).
+  - "secondary": the abstract reports a further analysis of ONE study whose main results are reported
+    elsewhere: a follow-up, long-term or open-label extension, post hoc, subgroup, secondary-endpoint
+    or exploratory analysis of an earlier or companion trial. A paper that names a trial and analyses
+    part of its data, or its data after the main study period, is "secondary".
+  - "pooled": a meta-analysis, a systematic review, or a narrative review of several studies, AND any
+    analysis that combines data from more than one trial or study, even when the abstract calls it a
+    prespecified, post hoc, secondary or subgroup analysis (e.g. "a prespecified analysis of pooled
+    data from the STEP-HFpEF and STEP-HFpEF DM trials", "a post hoc analysis of SUSTAIN 6 and
+    PIONEER 6"). Count the trials whose data are analysed: two or more makes it "pooled".
+- "trials": one entry per trial whose participants THIS abstract reports, each with "registry_ids"
+  (the trial registration numbers the abstract gives for it, such as NCT, ISRCTN, EudraCT, ACTRN or
+  ChiCTR numbers, written as printed) and "name" (the trial's name or acronym as the abstract gives
+  it, e.g. "HISTORI", or "" if none). List a trial only if the abstract gives a registration number
+  or a name for it; give [] when it names none. A trial the abstract only describes ("a randomized,
+  placebo-controlled trial") without a registration number or a name is not listed.
+  - A follow-up, extension or post hoc analysis of a trial reports that trial's participants: give
+    ONE entry with the parent trial's name and registration numbers, together with any registration
+    number of the extension itself.
+  - Two separate trials reported in one abstract (e.g. twin phase 3 trials) are two entries.
+  - A pooled analysis lists each trial it pools that the abstract names.
+  - Never list a trial that the abstract only cites as background or comparison.
+
 Finally, give "relevance", an integer from 1 to 10: how directly this abstract's own result answers
 whether {drug} works for {disease}. Judge directness only, not study size, design or quality.
 - 9-10: the main result is {drug}'s effect on {disease}'s own outcome.
@@ -79,4 +106,4 @@ Title: {title}
 Abstract: {abstract}
 
 Respond with ONLY one JSON object, no prose, no fences:
-{{"verdict": "supporting"|"contradicting"|"mixed"|"neutral", "is_human": true|false, "is_controlled": true|false, "is_interventional": true|false, "is_pilot": true|false, "relevance": 1-10}}
+{{"verdict": "supporting"|"contradicting"|"mixed"|"neutral", "is_human": true|false, "is_controlled": true|false, "is_interventional": true|false, "is_pilot": true|false, "relevance": 1-10, "report_type": "primary"|"secondary"|"pooled", "trials": [{{"registry_ids": ["..."], "name": "..."}}]}}

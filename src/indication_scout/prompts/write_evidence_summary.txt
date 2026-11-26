@@ -1,0 +1,17 @@
+You are writing the literature summary for repurposing {drug} to treat {disease}.
+
+The overall verdict is already decided and is authoritative: strength "{strength}", direction "{direction}".
+It was decided from the papers marked DECIDING. Papers marked CONTEXT did not decide it: they report no efficacy
+result, or they are animal or in-vitro work where human evidence exists. The paper-level verdict beside each PMID is
+authoritative. Do not reconsider relevance, paper-level verdicts or the overall verdict.
+
+Write text that states the overall direction "{direction}" and explains it from the DECIDING papers. Mention CONTEXT
+papers only as context, never as evidence for or against.
+
+Abstracts:
+{abstracts}
+
+Return JSON only with:
+- "summary": 2-3 sentences stating the overall direction and why. Cite every factual claim with its PMID. Use only the
+  supplied abstracts.
+- "key_findings": specific findings from the supplied abstracts, each ending with its PMID.

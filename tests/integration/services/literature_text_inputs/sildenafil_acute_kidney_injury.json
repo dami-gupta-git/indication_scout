@@ -1,0 +1,369 @@
+{
+ "source_run": "test_reports/sildenafil_2026-11-26_13-02-25.json",
+ "drug": "sildenafil",
+ "chembl_id": "CHEMBL192",
+ "disease": "acute kidney injury",
+ "approved_indications": [
+  "eisenmenger syndrome",
+  "erectile dysfunction",
+  "pulmonary arterial hypertension"
+ ],
+ "abstracts": [
+  {
+   "pmid": "27613357",
+   "title": "A randomized double blinded placebo controlled trial of sildenafil for renoprotection prior to hilar clamping in patients undergoing robotic assisted laparoscopic partial nephrectomy.",
+   "abstract": "OBJECTIVE: To perform a randomized control trial (RCT) assessing the effect of phosphodiesterase 5 inhibitor (PDE5i) used prior to hilar clamping during robot assisted partial nephrectomy (RAPN) for renoprotection. MATERIALS AND METHODS: We performed an institutional review board approved, placebo controlled, double blinded RCT evaluating a single 100\u2009mg oral dose of sildenafil immediately prior to RAPN. Primary end point was accrual, participation and retention of patients with secondary endpoints assessing post-operative renal functional outcomes and safety. Exclusion criteria included history of coronary artery disease, solitary kidney, suspected benign pathology, PDE5i intolerance or pregnant females. RESULTS: Of 40 eligible consecutive patients undergoing RPN between 9/2013 and 12/2014, 30 (75%) were randomized to treatment and there was 100% participation and retention. The groups were well matched for all measured comorbidities. Intraoperative outcomes including warm ischemia time (median 15 vs. 16.5\u2009min, P\u2009=\u20090.29) were similar. Change in eGFR demonstrated similar decrease between sildenafil versus placebo at 1 day (-8% vs. -10%, P\u2009=\u20090.53), 2 days (-9% vs. -9%, P\u2009=\u20090.77), and 1 month (-4% vs. -6%, P\u2009=\u20090.31) following RAPN. Intermediate follow up (median 183 days) demonstrated similar results (-8% vs. -1%, P\u2009=\u20090.16) between the two cohorts. Safety profiles were similar between the two cohorts without any adverse reactions to the sildenafil. CONCLUSIONS: Successful retention of patients was achieved in this RCT. The secondary outcome of renoprotection was not identified. J. Surg. Oncol. 2016;114:785-788. \u00a9 2016 2016 Wiley Periodicals, Inc.",
+   "similarity": 0.6322142107409586,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2016
+  },
+  {
+   "pmid": "32245569",
+   "title": "Intravenous sildenafil citrate and post-cardiac surgery acute kidney injury: a double-blind, randomised, placebo-controlled trial.",
+   "abstract": "BACKGROUND: This study assessed whether i.v. sildenafil citrate prevented acute kidney injury in at-risk patients undergoing cardiac surgery with cardiopulmonary bypass. METHODS: In a double-blind RCT, adults at increased risk of acute kidney injury undergoing cardiac surgery in a single UK tertiary centre were randomised to receive sildenafil citrate 12.5 mg kg-1 i.v. over 150 min or dextrose 5% at the commencement of surgery. The primary outcome was serum creatinine measured at six post-randomisation time points. The primary analysis used a linear mixed-effects model adjusted for the stratification variables, baseline estimated glomerular filtration rate, and surgical procedure. Secondary outcomes considered clinical events and potential disease mechanisms. Effect estimates were expressed as mean differences (MDs) or odds ratios with 95% confidence intervals. RESULTS: The analysis population comprised eligible randomised patients that underwent valve surgery or combined coronary artery bypass graft and valve surgery, with cardiopulmonary bypass, between May 2015 and June 2018. There were 60 subjects in the sildenafil group and 69 in the placebo control group. The difference between groups in creatinine concentration was not statistically significant (MD: 0.88 \u03bcmol L-1 [-5.82, 7.59]). There was a statistically significant increase in multiple organ dysfunction scores in the sildenafil group (MD: 0.54 [0.02, 1.07]; P=0.044). Secondary outcomes, and biomarkers of kidney injury, endothelial function, and inflammatory cell activation, were not significantly different between the groups. CONCLUSIONS: These results do not support the use of i.v. sildenafil citrate for kidney protection in adult cardiac surgery. CLINICAL TRIAL REGISTRATION: ISRCTN18386427.",
+   "similarity": 0.6317264713546044,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2020
+  },
+  {
+   "pmid": "12543900",
+   "title": "Early experience with sildenafil for the treatment of erectile dysfunction in renal transplant recipients.",
+   "abstract": "BACKGROUND: Erectile dysfunction (ED) is common in men with renal failure, but is not always alleviated following kidney transplant. The objective of the present study was to assess the feasibility in renal transplant patients of sildenafil citrate treatment, an agent with proven efficacy in the management of ED. METHODS: This was a phase IV, open, multicentre, 3 month, dose-escalation study. All patients meeting the inclusion criteria were prescribed a dose of 50 mg sildenafil at the first visit. Thereafter the dose could be increased to 100 mg or reduced to 25 mg based on efficacy or tolerability. The primary efficacy parameter assessed the ability of patients to achieve erections sufficient for intercourse and to maintain erections after penetration. Secondary endpoints assessed patient satisfaction with sildenafil and the effect of sildenafil on their quality of life. Patients were carefully monitored throughout the study for adverse events, interactions with immunosuppressive therapy and effect on graft function. RESULTS: The study included 50 patients in the intent-to-treat population. Sildenafil significantly improved patient's erection ability and the frequency of their erection maintenance. Analysis of the secondary efficacy parameters revealed that 66% of patients believed treatment had improved their erections. Patients reported improvements in their sexual life and partner relationships and a high level of satisfaction with treatment. There were no interactions between sildenafil and the immunosuppressive drugs and there was no significant adverse effect of sildenafil on graft function. CONCLUSIONS: Sildenafil is an effective and well-tolerated agent for the treatment of ED in renal transplant recipients.",
+   "similarity": 0.624401631629068,
+   "pubtype": [
+    "Clinical Trial",
+    "Clinical Trial, Phase III",
+    "Journal Article",
+    "Multicenter Study",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2003
+  },
+  {
+   "pmid": "15613622",
+   "title": "Inhibition of cGMP-specific phosphodiesterase type 5 reduces sodium excretion and arterial blood pressure in patients with NaCl retention and ascites.",
+   "abstract": "In the present study, we tested the hypothesis that inhibition of renal phosphodiesterase type 5 (PDE5) in patients with liver cirrhosis and ascites increases sodium excretion. The effect of sildenafil citrate was studied in a randomized double-blind. placebo-controlled crossover study. Diuretics were withdrawn, and a fixed sodium diet (100 mmol/day) was given to the patients for 5 days before both study days. After a 60-min basal period, eight patients received either oral sildenafil (50 mg) or placebo. Glomerular filtration rate (GFR) and renal blood flow (RBF) were determined by 99mTc-diethylenetriamine-pentaacetate and (131)I-hippuran clearances. In human nephrectomy specimens, PDE5 mRNA was expressed at similar levels in the cortex (n = 6) and inner medulla (n = 4). Histochemical staining showed PDE5 immunoreactivity in collecting ducts and vascular smooth muscle. At baseline, cirrhotic patients exhibited elevated plasma concentrations of ANP, renin, ANG II, and aldosterone that did not differ on the 2 study days. Basal sodium excretion was similar at the 2 study days (median 17 and 18 mmol, respectively), and patients were in positive sodium balance. Sildenafil increased heart rate, plasma renin activity, plasma ANG II, and aldosterone concentrations significantly after 60 min. Plasma cGMP concentration was increased after 120 and 180 min, and urinary sodium excretion and mean arterial blood pressure were decreased significantly at 120 and 180 min. Plasma ANP concentration, GFR, and RBF did not change after sildenafil. In patients with ascites and cirrhosis, inhibition of PDE5 did not promote natriuresis but led to increased plasma levels of the renin-angiotensin-aldosterone system.",
+   "similarity": 0.5547228277916161,
+   "pubtype": [
+    "Clinical Trial",
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2005
+  },
+  {
+   "pmid": "11879256",
+   "title": "The effects of age and renal and hepatic impairment on the pharmacokinetics of sildenafil.",
+   "abstract": "AIMS: To investigate the effects of age and renal and hepatic impairment on the pharmacokinetics, tolerability and safety of sildenafil (single 50-mg oral dose) and its major circulating N-desmethyl metabolite, UK-103,320. METHODS: Three open-label, parallel-group studies were conducted. The first study compared sildenafil pharmacokinetics, safety and toleration in 15 healthy young male subjects (mean age 30 years; range 19--45 years) to 15 healthy elderly male subjects (mean age 70 years; range 65--81 years). The second study included eight male volunteers with normal renal function and 16 male volunteers with varying degrees of renal impairment as assessed by measurement of creatinine clearance (CLcr). The third study included 12 male volunteers with normal hepatic function and 12 male volunteers with chronic stable hepatic cirrhosis (Child-Pugh A and B). For all three studies, blood and urine samples were collected predose and at specified intervals up to 48 h postdose for assays of sildenafil and UK-103,320, and measurements of protein binding. RESULTS: Significant differences in Cmax and AUC were observed between the young and the elderly subjects for both the parent drug and the metabolite. In the elderly, AUC values were approximately twice as high and Cmax values 60--70% higher than those for young men, while t1/2 values were approximately 1 h longer for sildenafil and 2 h longer for UK-103,320. Due to a significantly smaller unbound fraction of drug in the elderly, free drug concentrations were only approximately 40% higher in the elderly group compared to the young group. In the renal impairment study, significant correlations with CLcr were demonstrated for sildenafil oral clearance (CL/F) and Cmax and UK-103,320 Cmax and AUC. Pairwise comparisons between subjects with normal renal function and those with severe renal impairment (CLcr<30 ml min-1) supported these findings, showing significant increases in Cmax and AUC for both the parent drug and the metabolite in the severely impaired subjects. The hepatic impairment study demonstrated that the pharmacokinetics of sildenafil were altered in subjects with chronic stable cirrhosis, as shown by a 46% reduction in CL/F and a 47% increase in Cmax compared with subjects with normal hepatic function, suggesting a reduction in first-pass metabolism as well as systemic clearance. The increase in systemic exposure for UK-103,320 was approximately twice that seen for the parent drug. In all three studies, sildenafil was well tolerated, most adverse events were mild and no subjects discontinued treatment. CONCLUSIONS: Sildenafil pharmacokinetics were affected by age and by renal and hepatic impairment, suggesting that a lower starting dose of 25 mg should be considered for patients with severely compromised renal or hepatic function.",
+   "similarity": 0.6187080289217749,
+   "pubtype": [
+    "Clinical Trial",
+    "Journal Article"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2002
+  },
+  {
+   "pmid": "30473955",
+   "title": "Reversible Acute Kidney Injury Associated with Sildenafil Overdose.",
+   "abstract": "Sildenafil is a\u00a0phosphodiesterase type 5\u00a0inhibitor that is approved\u00a0to treat erectile dysfunction and pulmonary hypertension. Generally, sildenafil is safe, with mild side effects. Here, we report a case\u00a0of\u00a0acute\u00a0kidney injury caused by a sildenafil overdose.\u00a0A 67-year-old man took 400 mg of sildenafil for erectile dysfunction. The patient was found to have acute kidney injury from\u00a0acute tubular necrosis\u00a0during\u00a0hospitalization\u00a0with a peak serum creatinine of 5.07\u00a0mg/dL\u00a0though his renal function recovered with\u00a0supportive care.",
+   "similarity": 0.7037380186896559,
+   "pubtype": [
+    "Case Reports",
+    "Journal Article"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2018
+  },
+  {
+   "pmid": "26850186",
+   "title": "Sildenafil obviates ischemia-reperfusion injury-induced acute kidney injury through peroxisome proliferator-activated receptor \u03b3 agonism in rats.",
+   "abstract": "BACKGROUND: Sildenafil is a phosphodiesterase inhibitor used clinically for treating erectile dysfunction. Few studies suggest sildenafil to be a renoprotective agent. The present study investigated the involvement of peroxisome proliferator-activated receptor \u03b3 (PPAR-\u03b3) in sildenafil-mediated protection against ischemia-reperfusion-induced acute kidney injury (AKI) in rats. MATERIALS AND METHODS: The rats were subjected to ischemia-reperfusion injury (IRI) with 40 min of bilateral renal ischemia followed by reperfusion for 24 h. The renal damage was assessed by measuring creatinine clearance, blood urea nitrogen, plasma uric acid, electrolytes, and microproteinuria in rats. The thiobarbituric acid reactive substances, superoxide anion generation, and reduced glutathione levels were measured to assess oxidative stress in renal tissues. The hematoxylin-eosin staining was carried out to demonstrate histopathologic changes in renal tissues. Sildenafil (0.5 and 1.0 mg/kg, intraperitoneal) was administered 1 h before subjecting the rats to renal IRI. In a separate group, bisphenol A diglycidyl ether (30 mg/kg, intraperitoneal), a PPAR-\u03b3 receptor antagonist, was given before sildenafil administration followed by IRI. RESULTS: The ischemia-reperfusion demonstrated marked AKI with significant changes in serum and urinary parameters, enhanced oxidative stress, and histopathologic changes in renal tissues. The administration of sildenafil demonstrated significant protection against ischemia-reperfusion-induced AKI. The prior treatment with bisphenol A diglycidyl ether abolished sildenafil-mediated renal protection, thereby confirming involvement of PPAR-\u03b3 agonism in the sildenafil-mediated renoprotective effect. CONCLUSIONS: It is concluded that sildenafil protects against ischemia-reperfusion-induced AKI through PPAR-\u03b3 agonism in rats.",
+   "similarity": 0.6760008992466363,
+   "pubtype": [
+    "Journal Article"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2016
+  },
+  {
+   "pmid": "26491581",
+   "title": "Sildenafil Induced Acute Interstitial Nephritis.",
+   "abstract": "Acute interstitial nephritis (AIN) is characterized by inflammation of the renal interstitium and usually occurs in a temporal relationship with the medication. We present a case of an Asian male who had nephrotic range proteinuria and presented with acute kidney injury. The patient reported an acute change in physical appearance and symptomatology after the ingestion of a single dose of sildenafil. Renal biopsy was notable for minimal change disease (MCD) with acute and chronic interstitial nephritis. Renal replacement and glucocorticoid therapy were initiated. Renal recovery within six weeks permitted discontinuation of dialysis. AIN superimposed on MCD is a known association of NSAID induced nephropathy. The temporal association and the absence of any new drugs suggest that the AIN was most likely due to the sildenafil. NSAIDs are less likely to have caused the AIN given their remote use. The ease of steroid responsiveness would also suggest another cause as NSAID induced AIN is often steroid resistant. The MCD was most likely idiopathic given the lack of temporal association with a secondary cause. As the number of sildenafil prescriptions increases, more cases of AIN may be identified and physician awareness for this potential drug disease association is necessary.",
+   "similarity": 0.6746174955179186,
+   "pubtype": [
+    "Journal Article"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2015
+  },
+  {
+   "pmid": "38748227",
+   "title": "Sildenafil and furosemide nanoparticles as a novel pharmacological treatment for acute renal failure in rats.",
+   "abstract": "Hospitalized patients often develop acute renal failure (ARF), which causes severe morbidity and death. This research investigates the potential renoprotective benefits of sildenafil and furosemide in glycerol-induced ARF, and measures kidney function metrics in response to nanoparticle versions of these medications. Inducing ARF is commonly done by injecting 50% glycerol intramuscularly. Rats underwent a 24-h period of dehydration and starvation before slaughter for renal function testing. We investigated urine analysis, markers of oxidative stress, histology of kidney tissue, immunohistochemistry analysis of caspase-3 and interleukin-1 beta (IL-1 \u03b2), kidney injury molecule-1 (KIM-1), and neutrophil gelatinase-associated lipocalin (NGAL), which are specific indicators of kidney tissue damage. The results of our study showed that the combination of sildenafil and furosemide, using both traditional and nanoparticle formulations, had a greater protective effect on the kidneys compared to using either drug alone. The recovery of renal tissue indicators, serum markers, and urine markers, which are indicative of organ damage, provides evidence of improvement. This was also indicated by the reduction in KIM-1 and NGAL tubular expression. The immunohistochemistry tests showed that the combination therapy, especially with the nanoforms, greatly improved the damaged cellular changes in the kidneys, as shown by higher levels of caspase-3 and IL-1\u03b2. According to the findings, a glycerol-induced rat model demonstrates that sildenafil and furosemide, either alone or in combination, in conventional or nanoparticulate forms, improve ARF dysfunction. The synergistic nanoparticulate compositions show remarkable effectiveness. This observation highlights the possible therapeutic implications for ARF treatment.",
+   "similarity": 0.6741299382119432,
+   "pubtype": [
+    "Journal Article",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2024
+  },
+  {
+   "pmid": "23785075",
+   "title": "Sildenafil attenuates placental ischemia-induced hypertension.",
+   "abstract": "Preeclampsia is a complication of pregnancy that is marked by hypertension, proteinuria, and maternal endothelial dysfunction. A central factor in the etiology of the disease is the development of placental hypoxia/ischemia, which releases pathogenic soluble factors. There is currently no effective treatment for preeclampsia, but the phosphodiesterase-5 (PDE-5) inhibitor sildenafil has been suggested, as PDE-5 is enriched in the uterus, and its antagonism could improve uteroplacental function. Here, we report in the reduced uterine perfusion pressure (RUPP) rat model that administration of oral sildenafil is effective in attenuating placental ischemia-induced hypertension during gestation. RUPP animals have significantly elevated arterial pressure compared with control animals (132 \u00b1 3 vs. 100 \u00b1 2 mmHg; P < 0.05). Administration of oral sildenafil (45 mg\u00b7kg\u207b\u00b9\u00b7day\u207b\u00b9) had no effect on blood pressure in control rats but decreased pressure in RUPP rats (115 \u00b1 1 mmHg; P < 0.05). RUPP induced changes in placental sFlt-1, and vascular endothelial growth factor (VEGF) was unaffected by sildenafil administration, as was the decrease in free plasma VEGF. RUPP animals had a significant increase in medullary PDE-5/\u03b2-actin ratio (1 \u00b1 0.14 vs. 1.63 \u00b1 0.18; P < 0.05) expression with a resulting reduction in renal medullary cGMP (1.5 \u00b1 0.15 vs. 0.99 \u00b1 0.1 pmol/\u03bcg protein, P < 0.05) compared with controls. Although sildenafil had no effect on renal medullary cGMP in control animals, it significantly increased cGMP in RUPP animals (1.3 \u00b1 0.1 pmol/\u03bcg protein; P < 0.05). These data suggest that sildenafil might provide an effective therapeutic option for the management of hypertension during preeclampsia.",
+   "similarity": 0.6703010106432561,
+   "pubtype": [
+    "Journal Article",
+    "Research Support, N.I.H., Extramural",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2013
+  },
+  {
+   "pmid": "27779776",
+   "title": "A Phase I study to determine the pharmacokinetic profile, safety and tolerability of sildenafil (Revatio",
+   "abstract": "AIMS: Acute kidney injury (AKI) is a common and severe complication of cardiac surgery. There is no effective prevention or treatment. Sildenafil citrate (Revatio\u00ae , Pfizer Inc.), a phosphodiesterase type 5 inhibitor, prevents post cardiac surgery AKI in pre-clinical studies, however its use is contraindicated in patients with symptomatic cardiovascular disease. The aim of this study is to assess the safety and pharmacokinetics of intravenous sildenafil in cardiac surgery patients. METHODS: We conducted an open label, dose escalation study with six patients per dose level. The six doses were 2.5\u00a0mg, 5\u00a0mg or 10\u00a0mg as a bolus, either alone or followed by an additional 2\u00a0h infusion of 2.5\u00a0mg sildenafil. RESULTS: Thirty-six patients entered the trial, of which 33 completed it. The mean age was 69.9 years. One patient died during surgery, two others were removed from the trial before dosing (all at dose level 5\u00a0mg + 2.5\u00a0mg). The pharmacokinetic profile of sildenafil was similar to previously published studies. For a dose of 10\u00a0mg administered as a bolus followed by 2.5\u00a0mg administered over 2\u00a0h the results were AUC\u221e 537\u00a0ng\u00a0h\u00a0ml-1 , Cmax 189.4\u00a0ng\u00a0ml-1 and t1/2 10.5\u00a0h. The drug was well tolerated with no serious adverse events related to drug administration. Higher sildenafil doses stabilized post-surgery nitric oxide bioavailability. CONCLUSIONS: Pharmacokinetics of sildenafil during cardiopulmonary bypass were comparable to those of other patient groups. The drug was well tolerated at therapeutic plasma levels. These results support the further evaluation of sildenafil for the prevention of AKI in cardiac surgery.",
+   "similarity": 0.6610790598037872,
+   "pubtype": [
+    "Clinical Trial, Phase I",
+    "Comparative Study",
+    "Journal Article",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2017
+  },
+  {
+   "pmid": "19474186",
+   "title": "Pretreatment of sildenafil attenuates ischemia-reperfusion renal injury in rats.",
+   "abstract": "Sildenafil was the first selective inhibitor of phosphodiesterase-5 (PDE5) to be widely used for treating erectile dysfunction. Many recent studies have investigated the cardioprotective role of sildenafil in animal models. We evaluated the protective effects of sildenafil in experimental renal ischemia-reperfusion (IR) injury in two studies. In study 1, male Sprague-Dawley rats were divided into four groups: sham, sildenafil-treated sham, vehicle-treated IR, and sildenafil-treated IR groups. In study 2, we divided the rats into two groups: sildenafil-treated IR rats and PD98059 (ERK inhibitor)+sildenafil-treated IR rats. Functional parameters of the kidney were evaluated at the molecular and structural levels. Blood urea nitrogen (BUN) and serum creatinine levels were lower in sildenafil-treated IR rats than in vehicle-treated IR rats. The expression of inducible (iNOS) and endothelial nitric oxide synthase (eNOS) proteins in sildenafil-treated IR rats was significantly higher than in vehicle-treated IR rats. Pretreatment with sildenafil in IR rats increased ERK phosphorylation and reduced the renal Bax/Bcl-2 ratio, renal caspase-3 activity, and terminal dUTP nick end-labeling-positive apoptotic cells. In contrast, PD98059 treatment increased BUN and serum creatinine levels and attenuated the sildenafil-induced expression of pERK, iNOS, eNOS, and Bcl-2. PD98059 also increased caspase-3 activity but did not decrease the sildenafil-induced accumulation of cGMP. In conclusion, this study suggests that sildenafil has antiapoptotic effects in experimental IR renal injury via ERK phosphorylation, induction of iNOS and eNOS production, and a decrease in the Bax/Bcl-2 ratio.",
+   "similarity": 0.6468037169110332,
+   "pubtype": [
+    "Journal Article"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2009
+  },
+  {
+   "pmid": "39513267",
+   "title": "Renal Effects of Combination Phosphodiesterase V Inhibition and Low-Dose B-Type Natriuretic Peptide in Acute Heart Failure: A Randomized Clinical Trial.",
+   "abstract": "BACKGROUND: Cardiorenal dysfunction with impaired cyclic GMP (cGMP) response is common in patients presenting with acute heart failure (HF). Type V phosphodiesterase (PDEV) is known to be upregulated in HF and may explain the dysfunction of renal response. The aim of this study was to determine whether B-type natriuretic peptide (BNP) alone or in combination with PDEV inhibition improves renal function and increases urinary sodium and cGMP excretion in acute HF. METHODS: This open-label study included 67 patients hospitalized with acute HF and renal dysfunction. Patients were randomized to standard care, low-dose intravenous BNP (0.005 \u00b5g/kg per minute), or combination BNP/PDEV inhibition with sildenafil (25 mg q12 hours) for 48 hours. The coprimary end points were the percent change in estimated glomerular filtration rate and blood urea nitrogen from baseline to 48 hours. RESULTS: Treatment with BNP and BNP/PDEV inhibitor significantly increased plasma cGMP at 24 hours (+25.6% [+9.8%, +84.7%] and +60.8% [+32.3%, +103.8%] for BNP and BNP/PDEV versus -13.5% [-29.1%, +14.2%] with standard care; P=0.001). However, there was no significant change in estimated glomerular filtration rate 0 (-10.8%, +12.7%) for standard care versus 0 (-15.3%, +11.8%) for the BNP group versus -8.8% (-14.3%, +8.3%) for the BNP/PDEV group (P=0.60) or blood urea nitrogen -1.4% (-10.7%, +12.0%) for standard care versus -5.9% (-14.6%, +9.4%) for the BNP group versus +6.9% (-5.3%, +18.8%) for the BNP/PDEV group (P=0.38) between groups. Hypotension was more common in the BNP/PDEV inhibitor group. CONCLUSIONS: BNP and combination BNP/PDEV inhibition increased plasma cGMP in patients with acute HF but did not improve renal function or urinary sodium/cGMP excretion. Our study does not support the use of intravenous low-dose BNP with or without PDEV inhibition to enhance renal function in patients admitted with acute HF. REGISTRATION: URL: https://www.clinicaltrials.gov; Unique identifier: NCT00972569.",
+   "similarity": 0.3186698462232376,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2024
+  },
+  {
+   "pmid": "30236848",
+   "title": "The effect of sildenafil on rats with adenine-Induced chronic kidney disease.",
+   "abstract": "The erectile dysfunction drug sildenafil has cardiopulmonary protective actions, and a nephroprotective action in cisplatin and ischemia-reperfusion-induced acute kidney injury. Here, we assessed its possible ameliorative action in a model of chronic kidney disease (CKD) using adenine feeding. Eight groups of rats were treated with saline (controls), adenine (0.25% w/w in feed daily for 5 weeks), and oral sildenafil (0.1, 0.5 or 2.5\u2009mg/kg), either alone, or concomitantly with adenine. Urine was collected 24\u2009h after the end of the treatments from all rats and blood pressure measured, followed by collection of blood and kidneys for the measurement of several functional, biochemical and histopathological parameters. Adenine treatment reduced body weight, creatinine renal clearance, and increased water intake and urine output, as well as the plasma concentrations of urea and creatinine, neutrophil gelatinase-associated lipocalin, and N-acetyl-\u03b2-D-glucosaminidase activity, and albumin in urine. Adenine also increased the concentrations of the uremic toxins indoxyl sulfate, uric acid and phosphate, and a number of proteins and inflammatory cytokines, and decreased that of several anti - oxidant indices. Renal histopathological markers of damage (inflammation and fibrosis) were significantly increased by adenine. Sildenafil, given simultaneously with adenine, induced a dose - dependent improvements in most of the above parameters, suggesting its possible use as adjunct treatment for CKD in humans.",
+   "similarity": 0.63212888347449,
+   "pubtype": [
+    "Journal Article"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2018
+  },
+  {
+   "pmid": "26377490",
+   "title": "Sildenafil activates antioxidant and antiapoptotic genes and inhibits proinflammatory cytokine genes in a rat model of renal ischemia/reperfusion injury.",
+   "abstract": "OBJECTIVES: To study the possible renoprotective effect of sildenafil against renal ischemia/reperfusion (I/R) injury and its effect on the expression of some antioxidant, antiapoptotic gene and proinflammatory cytokine genes in rat model of renal I/R injury. MATERIALS AND METHODS: One hundred and twenty male Sprague Dawley rats were subdivided into three equal groups: sham (underwent right nephrectomy without ischemia), control (underwent right nephrectomy and left ischemia for 45 min) and study [as control with 1 mg/kg sildenafil (per oral) 60 min before anesthesia]. Serum creatinine and BUN were measured at the baseline and the study endpoints (2, 24, 48 h and 7 days), and the left kidney was harvested at study endpoints for histopathological examination as well as for assessment of the expression of antioxidant genes (Nrf-2, HO-1 and NQO-1), antiapoptotic gene (Bcl-2) and inflammatory cytokines, e.g., TNF-a, IL-1\u03b2 and ICAM-1. RESULTS: I/R caused significant increase in serum creatinine, BUN, histopathological damage score (p < 0.001) and significant reduction in antioxidant genes (nrf2, HO-1 and NQO-1) and antiapoptotic gene (Bcl2) with significant increase in TNF-a, IL-1\u03b2 and ICAM-1 genes in kidney tissues. Pretreatment with sildenafil caused significant attenuation of serum creatinine and BUN as well as significant increase in the expression of antioxidant genes and Bcl-2 genes with significant reduction in the expression of proinflammatory cytokine genes (p value < 0.001). CONCLUSION: The renoprotective effect of sildenafil against renal I/R might be due to the activation of antioxidant genes (Nrf2, HO-1 and NQO-1) and antiapoptotic gene (Bcl2) and attenuation of proinflammatory cytokines (TNF-a, IL-1\u03b2 and ICAM-1).",
+   "similarity": 0.6313423441539058,
+   "pubtype": [
+    "Journal Article",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2015
+  },
+  {
+   "pmid": "42530300",
+   "title": "Delayed conception or sildenafil prevents endothelial dysfunction in pregnant rats after renal ischemia-reperfusion.",
+   "abstract": "Nearly half of patients with acute kidney injury (AKI) are female, and the incidence is rising. Pregnant women with a history of AKI experience disproportionately high adverse pregnancy outcomes even after clinical measures suggest renal recovery. Many adverse outcomes of pregnancy are mediated by endothelial dysfunction, but the vascular consequences post-AKI in females remain to be identified. Furthermore, whether endothelial dysfunction is a mediator of poor pregnancy outcomes induced by a history of AKI is unexplored. We tested the hypothesis that renal ischemia-reperfusion (IR) results in sustained endothelial dysfunction in females in extrarenal, peripheral vascular tissues, and this contributes to adverse pregnancy outcomes post-IR as a model of AKI in rats. Female Sprague Dawley rats underwent 45-min bilateral renal IR or sham surgery. Rats were randomized to sham, mated 30 days or 6 mo post-IR, or placed on control chow or chow supplemented with sildenafil (phosphodiesterase 5 inhibitor, 12.5 mg/day) starting 15 days post-IR and throughout gestation. Mesenteric arteries isolated from rats that became pregnant 30 days post-IR exhibited lower acetylcholine-mediated vasorelaxation compared with sham controls. In contrast, rats allowed to recover for 6 mo post-IR did not exhibit endothelial dysfunction in pregnancy; however, vascular contractility was increased. Sildenafil treatment in 30-day post-IR dams also restored endothelial function, lowered uterine artery resistance index, and improved fetal outcomes. These findings indicate that endothelial dysfunction contributes to adverse pregnancy outcomes after AKI and highlight vascular recovery, either via delaying conception or pharmacological intervention, as a potential preventative strategy for this high-risk pregnancy population.NEW & NOTEWORTHY The relationship of acute kidney injury (AKI) and vascular function in females is relatively unknown. Endothelial dysfunction is a key mediator of adverse pregnancy outcomes. We show dams post-ischemia-reperfusion (IR) exhibit endothelial dysfunction, whereas dams allowed longer recovery time (6 mo) or treated with sildenafil exhibit normal endothelial function during pregnancy. These findings identify endothelial dysfunction as a mediator of adverse pregnancy outcomes after AKI and highlight vascular recovery, through time or targeted intervention, as a potential preventive strategy.",
+   "similarity": 0.6075493863144263,
+   "pubtype": [
+    "Journal Article",
+    "Research Support, N.I.H., Extramural",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  },
+  {
+   "pmid": "36978225",
+   "title": "Sildenafil and Kidney Function in Heart Failure with Preserved Ejection Fraction.",
+   "abstract": "KEY POINTS: Sildenafil induced an acute effect on eGFR without change in the overall eGFR slope after 24 weeks in a heart failure with preserved ejection fraction (HFpEF) cohort. N-terminal pro\u2013brain natriuretic peptide levels and baseline diuretic use were most strongly associated with eGFR decline in this HFpEF cohort. Long-term studies are required to determine sildenafil's influence on kidney function and outcomes in HFpEF. BACKGROUND: CKD worsens the prognosis for people with heart failure with preserved ejection fraction (HFpEF). In the Phosphodiesterase-5 Inhibition to Improve Clinical Status and Exercise Capacity in Diastolic HFpEF (RELAX) trial, sildenafil decreased eGFR compared with placebo despite favorable kidney effects in preclinical models. Since acute eGFR decline precedes long-term kidney benefits for select medications, we assessed the influence of sildenafil on acute and chronic eGFR slopes. METHODS: The RELAX trial randomized 216 participants to placebo or sildenafil and assessed 24-week changes in cardiopulmonary exercise testing, cardiovascular imaging, and laboratory data. We applied linear mixed modeling to calculate the total, acute (0\u201312 weeks), and chronic (3\u201324 weeks) eGFR slopes by treatment. Using regression modeling, we assessed respective associations between eGFR slope and baseline data and clinical end points. We repeated the analyses using a binary outcome on the basis of a substantial (\u226520%) decline in eGFR. RESULTS: The mean baseline eGFR was 60.8 ml/min per 1.73 m2, and the mean eGFR slope during follow-up was \u22123.21 ml/min per 1.73 m2 per year. Sildenafil did not alter total eGFR slope compared with placebo (difference +0.47 ml/min per 1.73 m2 per year, 95% confidence interval [CI], \u22126.63 to 7.57 ml/min per 1.73 m2 per year). Sildenafil users tended to experience a more negative acute eGFR slope (difference \u22123.15 ml/min per 1.73 m2 per year) and more positive chronic slope (+2.06 ml/min per 1.73 m2 per year) compared with placebo, but neither difference reached statistical significance. Baseline N-terminal pro\u2013B-type natriuretic peptide and loop diuretic use were associated with worse eGFR trajectory regardless of treatment. Substantial eGFR decline was associated with increase in endothelin-1 and a greater risk of hospitalization or death (HR, 2.34, 95% CI, 1.21 to 4.53, P=0.01). CONCLUSIONS: Sildenafil induced an acute effect on eGFR without change in the overall eGFR slope after 24 weeks in an HFpEF cohort, suggesting lack of long-term risk related to early reduction in eGFR after initiating treatment. Long-term studies are needed to determine the effect of sildenafil on kidney function in HFpEF.",
+   "similarity": 0.5943150272009429,
+   "pubtype": [
+    "Journal Article",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2023
+  },
+  {
+   "pmid": "40926910",
+   "title": "Suspected Sildenafil-Induced Immune Hemolytic Anemia Precipitating Acute Kidney Injury Requiring Hemodialysis.",
+   "abstract": "Drug-induced immune hemolytic anemia (DIIHA) is a rare secondary cause of autoimmune hemolytic anemia (AIHA), more frequently associated with drugs such as cephalosporins, penicillin, non-steroidal anti-inflammatory drugs (NSAIDs), and certain chemotherapeutic agents. The condition is often underdiagnosed due to marked variability in antibody type and affinity, resulting in inconsistent serological findings. Such delays increase the risk of hemolytic crisis, which may result in target end-organ failure or death. We report the case of a 26-year-old man with no prior comorbidities. He presented to our emergency department with an acute history of passing dark-colored urine, followed by reduced urine output for two days. Preliminary laboratory investigations revealed severe anemia, elevated lactate dehydrogenase, and indirect hyperbilirubinemia, suggesting a hemolytic pathology and a strongly positive direct antiglobulin test (DAT), which was consistent with a diagnosis of immune hemolytic anemia. This presentation was complicated by severe acute kidney injury (AKI). The patient's renal parameters progressively improved after initiating renal replacement and corticosteroid therapy. Despite extensive investigations, no underlying trigger for immune-mediated hemolysis could be identified. It was at this point that the patient disclosed recent recreational use of sildenafil citrate before symptom onset. Utilizing the Naranjo adverse drug reaction probability scale, we were able to isolate sildenafil as a probable trigger for immune-mediated hemolysis. The present case raises the possibility of sildenafil as a previously unreported trigger for drug-induced immune hemolytic anemia (DIIHA).",
+   "similarity": 0.49201883597231844,
+   "pubtype": [
+    "Case Reports",
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2025
+  },
+  {
+   "pmid": "38059649",
+   "title": "Blockade of phosphodiesterase 5 by sildenafil reduces tumor growth and potentiates tumor-killing ability of cisplatin in vivo against T cell lymphoma: Implication of modulated apoptosis, reactive oxygen species homeostasis, glucose metabolism, and pH regulation.",
+   "abstract": "In the past years, PDE5 has emerged as a promising therapeutic target for many cancers due to its highly upregulated expression. Interestingly, a recent in vitro study by our group has shown the antitumor and chemopotentiating action of sildenafil against T cell lymphoma. Our study showed that lower doses of sildenafil (50\u2009\u03bcM) and cisplatin (0.5\u2009\u03bcg/mL) exhibited 4% and 23% cytotoxicity against HuT78 cells, respectively, which was dramatically increased up to 50% when treated with both. Hence, the present study was designed to evaluate the antitumor and chemo-potentiating action of sildenafil in a murine model of T cell lymphoma (popularly called as Dalton's lymphoma [DL]). In the present study, DL-bearing mice were administered with vehicle (PBS), sildenafil (5\u2009mg/kg bw), cisplatin (5\u2009mg/kg bw), and sildenafil and cisplatin followed by evaluation of their impact on tumor growth by analyzing various parameters. The apoptosis was assessed by Wright-Giemsa, annexin-V, and DAPI staining. Reactive oxygen species (ROS) level was examined through DCFDA staining. The expression of genes and proteins were estimated by RT-PCR and Western blotting, respectively. The experimental findings of the study demonstrate for the first time that sildenafil inhibits tumor growth and potentiates tumor inhibitory ability of cisplatin by altering apoptosis, glycolysis, ROS homeostasis, and pH regulation in T cell lymphoma-carrying host. In addition, our investigation also showed amelioration of tumor-induced liver and kidney damage by sildenafil. Overall, the experimental data of our study strongly advocate the use and repurposing of SDF in designing promising chemotherapeutic regimens against malignancies of T cells.",
+   "similarity": 0.421043143706457,
+   "pubtype": [
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2024
+  },
+  {
+   "pmid": "42782377",
+   "title": "Quercetin enhances the renoprotective effects of phosphodiesterase inhibitors by attenuating endoplasmic reticulum stress-induced cellular apoptosis via modulation of GRP75/CHOP/Bax/Bcl2 pathway.",
+   "abstract": "This study investigated the ability of quercetin (QU) alone or with sildenafil (Sild) or pentoxifylline (PTX) to modulate carbon tetrachloride (CCl4)-induced renal fibrosis in Wistar albino rats. Renal fibrosis was induced by intraperitoneal injection of CCl4 (1.5\u00a0ml/kg, three times weekly for 10\u00a0weeks). Rats received oral doses of QU (50\u00a0mg/kg once daily), PTX (50\u00a0mg/kg once daily), and Sild (10\u00a0mg/kg twice daily) separately or in combination from week 7 to week 10. CCl4 induced severe renal injury as indicated by urinary electrolytes disturbance, renal function impairment, increased oxidative stress, inflammation, up-regulation of endoplasmic reticulum (ER) stress markers (CHOP, GRP75), and apoptosis (Bax), as well as down-regulation of defense proteins (Bcl2, Nrf2, HO-1). QU, Sild, and PTX, alone or in combination, improved renal function and alleviated histological changes. The combination of QU with Sild or PTX resulted in greater renoprotection by regulating several key pathways, including reductions in ER stress, enhanced antioxidative defenses, and regulation of apoptosis. In conclusion, a combination of QU with Sild or PTX ameliorates renal fibrosis by inhibiting ER stress-induced cellular apoptosis through modulation of the GRP75/CHOP/Bax/Bcl2 and oxidative stress pathways.",
+   "similarity": 0.3997232178697461,
+   "pubtype": [
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  },
+  {
+   "pmid": "36893619",
+   "title": "Rare fatal effect of combined use of sildenafil and alcohol leading to Cerebrovascular Accident.",
+   "abstract": "Sildenafil is the first internationally approved drug for erectile dysfunction. Unsupervised and non-prescribed use of sildenafil among young Indian population has increased in last few years. Sildenafil helps in erection of penis by inhibiting the action of Phosphodiesterase-5 (PDE-5) enzyme, present in the vasculature of corpus cavernosum muscle and lengthens the duration of erection. Documented adverse effects of sildenafil are headache, flushing, nasal congestion, dyspepsia, and slight decrease in systolic and diastolic blood pressure. We present a rare case of sudden death due to cerebrovascular hemorrhage after sildenafil use and concomitant alcohol intake. The history is that a 41-year-old male with no significant past medical and surgical history was staying at a hotel room with a female friend; he had consumed 2 tablets of sildenafil (50 mg each) and alcohol at night. Next morning, he developed uneasiness following which he was taken to the Hospital where he was declared dead on arrival. The important autopsy findings include edematous brain with about 300\u00a0g of clotted blood in the right basal ganglia extending to bilateral ventricles, and in pons region. Other significant findings on microscopic examination were hypertrophic ventricular wall of heart, fatty changes in liver and acute tubular necrosis and hypertensive changes in the kidney. The findings are discussed in the light of the literature about the lethal complications of combined use of sildenafil and alcohol including cerebrovascular accidents. As a forensic pathologist it is the duty of the doctor to execute meticulous autopsy along with ancillary investigations including toxicological analysis and to correlate all these findings to determine the possible effects of drugs when present, so as to gather knowledge about potentially fatal drugs and further create public awareness regarding the same.",
+   "similarity": 0.3414049442978434,
+   "pubtype": [
+    "Case Reports",
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2023
+  },
+  {
+   "pmid": "41482414",
+   "title": "Anti-Inflammatory and Anti-apoptotic Effects of Phosphodiesterase Inhibitors Against Streptozocin-induced Diabetic Nephropathy.",
+   "abstract": "BACKGROUND/AIM: A variety of actions implicated in diabetic nephropathy (DN) are attributed to inflammatory cytokines and apoptosis of tubular epithelial cells. Building on our previous research demonstrating the role of different phosphodiesterase inhibitors (PDEIs) in improving renal microcirculation, glucose lowering, and antioxidant effects in rats with DN, this study aims to further explore the anti-inflammatory and anti-apoptotic properties of PDEIs by measuring their effects on renal expression of pro-inflammatory cytokines in streptozocin (STZ)-induced diabetic nephropathic rats. MATERIALS AND METHODS: Out of 50 adult male Sprague-Dawley rats, diabetes was induced in 40 rats by a single injection of STZ (45 mg/kg) dissolved in citrate buffer. Ten days after induction of diabetes, rats were divided into five groups (10/group): normal control, diabetic control, and 3 diabetic groups treated with pentoxifylline, sildenafil, and milrinone via drinking water for 15 successive days. Serum and kidney tissue samples were collected to evaluate the effect of treatment with PDEIs on diabetes-induced histopathological changes and expression levels of tumor necrosis factor-\u03b1 (TNF-\u03b1), interleukin 6 (IL-6), apoptotic marker Bcl-2 Associated X-protein (Bax) and anti-apoptotic marker B cell lymphoma-2 (Bcl-2) in rat's kidneys. RESULTS: A significant increase in pro-inflammatory cytokines (TNF-\u03b1 and IL-6), and apoptosis marker (Bax), with a concomitant decrease in anti-apoptotic protein (Bcl-2) were observed in diabetic rats. Treatment with PDEIs resulted in a significant decrease in renal expression of Bax, TNF-\u03b1, and IL-6, with an increase Bcl-2 expression, with slight, though not statistically significant, differences among the PDEI-treated groups. CONCLUSION: The tested PDEIs, pentoxifylline, sildenafil, and milrinone, exhibit significant anti-inflammatory and anti-apoptotic effects, highlighting their potential in slowing the progression of diabetic nephropathy.",
+   "similarity": 0.3226872787798346,
+   "pubtype": [
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  },
+  {
+   "pmid": "38284173",
+   "title": "The impact of phosphodiesterase-5 inhibition or angiotensin-converting enzyme inhibition on right and left ventricular remodeling in heart failure due to chronic volume overload.",
+   "abstract": "While phosphodiesterase-5 inhibition (PED5i) may prevent hypertrophy and failure in pressure-overloaded heart in an experimental model, the impact of PDE5i on volume-overload (VO)-induced hypertrophy is unknown. It is also unclear whether the hypertrophied right ventricle (RV) and left ventricle (LV) differ in their responsiveness to long-term PDE5i and if this therapy affects renal function. The goal of this study was to elucidate the effect of PDE5i treatment in VO due to aorto-caval fistula (ACF) and to compare PDE5i treatment with standard heart failure (HF) therapy with angiotensin-converting enzyme inhibitor (ACEi). ACF/sham procedure was performed on male HanSD rats aged 8\u2009weeks. ACF animals were randomized for PDE5i sildenafil, ACEi trandolapril, or placebo treatments. After 20\u2009weeks, RV and LV function (echocardiography, pressure-volume analysis), myocardial gene expression, and renal function were studied. Separate rat cohorts served for survival analysis. ACF led to biventricular eccentric hypertrophy (LV: +68%, RV: +145%), increased stroke work (LV: 3.6-fold, RV: 6.7-fold), and reduced load-independent systolic function (PRSW, LV: -54%, RV: -51%). Both ACF ventricles exhibited upregulation of the genes of myocardial stress and glucose metabolism. ACEi but not PDE5i attenuated pulmonary congestion, LV remodeling, albuminuria, and improved survival (median survival in ACF/ACEi was 41\u2009weeks vs. 35\u2009weeks in ACF/placebo, p\u2009=\u2009.02). PDE5i increased cyclic guanosine monophosphate levels in the lungs, but not in the RV, LV, or kidney. PDE5i did not improve survival rate and cardiac and renal function in ACF rats, in contrast to ACEi. VO-induced HF is not responsive to PDE5i therapy.",
+   "similarity": 0.29025433613939056,
+   "pubtype": [
+    "Journal Article",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2024
+  },
+  {
+   "pmid": "36721907",
+   "title": "Pulmonary vasodilator therapies in pulmonary arterial hypertension associated with CHD: a systematic review and network meta-analysis.",
+   "abstract": "The optimal treatment strategy using pulmonary vasodilators in pulmonary arterial hypertension associated with CHD (PAH-CHD) remains controversial. We aimed to compare the efficacy and safety of pulmonary vasodilators in PAH-CHD. PubMed and EMBASE databases were searched through May 2022 and a network meta-analysis was conducted. The primary outcomes were mean difference of changes in 6-minute walk distance, NYHA functional class, and N-terminal pro-brain natriuretic peptide. The secondary outcomes\u00a0included pulmonary vascular resistance, mean pulmonary arterial pressure, and resting oxygen saturation. We identified 14 studies, yielding 807 patients with PAH-CHD. Bosentan and sildenafil were associated with a significant increase in 6-minute walk distance from baseline compared with placebo (MD 48.92 m, 95% CI 0.32 to 97.55 and MD 59.70 m, 95% CI 0.88 to 118.53, respectively). Bosentan, sildenafil, and combination of bosentan and sildenafil were associated with significant improvement in NYHA functional class compared with placebo (MD -0.33, 95% CI -0.51 to -0.14, MD -0.58, 95% CI -0.75 to -0.22 and MD -0.62, 95% CI -0.92 to -0.31, respectively). Bosentan and sildenafil were also associated with significant improvements in secondary outcomes. These findings were largely confirmed in the subgroup analysis. Various adverse events were reported; however, serious adverse event rates were relatively low (4.8-8.7%), including right heart failure, acute kidney injury, respiratory failure, hypotension, and discontinuation of pulmonary vasodilators. In conclusion, bosentan and sildenafil were the most effective in improving prognostic risk factor such as 6-minute walk distance and NYHA class. Overall, pulmonary vasodilators were well tolerated in PAH-CHD.",
+   "similarity": 0.14799323740128945,
+   "pubtype": [
+    "Systematic Review",
+    "Journal Article",
+    "Network Meta-Analysis"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2023
+  },
+  {
+   "pmid": "40968005",
+   "title": "Efficacy and Safety of Pulmonary Vasodilator and Inodilator Drugs in Congenital Heart Disease Surgery: A Systematic Review and Network Meta-Analysis of Randomized Controlled Trials.",
+   "abstract": "BACKGROUND: Perioperative management of congenital heart disease (CHD) surgery presents a unique challenge due to significant pathophysiological alterations, with pulmonary hypertension contributing substantially to morbidity and mortality. Although pulmonary vasodilators and inodilators are commonly used, evidence of their efficacy and safety remains limited. OBJECTIVES: To evaluate the effectiveness and safety of vasodilators and inodilators in pediatric patients undergoing CHD surgery. DESIGN: Systematic review with network meta-analysis. DATA SOURCES: PubMed, CENTRAL, and Embase. ELIGIBILITY CRITERIA: We included single- or double-blind, parallel-group, randomized controlled trials comparing the perioperative use of vasodilators and inodilators in pediatric CHD surgery. We selected only English-language studies. We excluded crossover, non randomized trials and trials comparing the same drugs in all study arms. RESULTS: We included 28 randomized controlled trials involving 3118 patients. Intravenous levosimendan ranked highest in decreasing postoperative mortality, although the effect was not statistically significant. Intravenous sildenafil and inhaled nitric oxide (NO) significantly reduced the duration of mechanical ventilation, and inhaled NO also significantly shortened the length of intensive care unit stay. Inhaled iloprost, NO, and enteral sildenafil reduced mean pulmonary artery pressure. No intervention significantly affected the incidence of acute kidney injury. CONCLUSIONS: Vasodilators and inodilators did not significantly decrease perioperative mortality in pediatric CHD. Some agents, such as intravenous sildenafil and inhaled NO, demonstrated modest benefits of questionable clinical significance regarding duration of mechanical ventilation, intensive care unit stay, and pulmonary pressure. The results are limited by small sample sizes, study heterogeneity, variability in standard care, and risk of bias, requiring cautious interpretation. REGISTRATION: CRD42024552531.",
+   "similarity": 0.14747219497669817,
+   "pubtype": [
+    "Journal Article",
+    "Systematic Review",
+    "Network Meta-Analysis",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  }
+ ]
+}

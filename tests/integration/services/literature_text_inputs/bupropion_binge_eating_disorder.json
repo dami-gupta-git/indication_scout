@@ -1,0 +1,375 @@
+{
+ "source_run": "test_reports/bupropion_2026-11-26_13-00-42.json",
+ "drug": "bupropion",
+ "chembl_id": "CHEMBL894",
+ "disease": "binge eating disorder",
+ "approved_indications": [
+  "major depressive disorder",
+  "nicotine dependence",
+  "seasonal affective disorder",
+  "smoking cessation"
+ ],
+ "abstracts": [
+  {
+   "pmid": "23656848",
+   "title": "Bupropion for overweight women with binge-eating disorder: a randomized, double-blind, placebo-controlled trial.",
+   "abstract": "BACKGROUND: Binge-eating disorder (BED) is defined by recurrent binge eating (eating unusually large quantities of food during which a subjective loss of control is experienced), marked distress about the binge eating, and the absence of inappropriate weight compensatory behaviors. BED is strongly associated with excess weight, and many available psychological and pharmacologic approaches fail to produce much weight loss. The objective of this study was to perform a randomized placebo-controlled trial to evaluate the short-term efficacy of bupropion for the treatment of BED in overweight and obese women. METHOD: Sixty-one overweight and obese (mean body mass index [BMI] = 35.8) women who met DSM-IV-TR research criteria for BED were randomly assigned to receive bupropion (300 mg/d) or placebo for 8 weeks. Participants were enrolled from November 2006 to December 2010. No dietary or lifestyle intervention was given. Primary outcome measures were binge-eating frequency and percent BMI loss. Secondary outcome measures were dimensional measures of eating disorder psychopathology, food craving, and depression levels. RESULTS: Eighty-nine percent (n = 54) of randomized participants completed the trial, without differential dropout between the bupropion and placebo groups. Mixed-effects analyses revealed significant time effects for all outcomes but no significant differences between bupropion and placebo on any outcome measure except for weight loss. Participants taking bupropion lost significantly more weight (1.8% vs 0.6% BMI loss; F = 10.57, P = .002). CONCLUSIONS: Bupropion was well tolerated and produced significantly greater-albeit quite modest-short-term weight loss in overweight and obese women with BED. Bupropion did not improve binge eating, food craving, or associated eating disorder features or depression relative to placebo. Our findings do not support bupropion as a stand-alone treatment for BED. The preliminary findings regarding short-term weight losses suggest the need for larger and longer-term trials to evaluate the potential utility of bupropion for enhancing outcomes of psychological interventions that have demonstrated effectiveness for BED but fail to produce weight loss. TRIAL REGISTRATION: ClinicalTrials.gov identifier: NCT00414167",
+   "similarity": 0.8143817072008699,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, N.I.H., Extramural"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2013
+  },
+  {
+   "pmid": "37751990",
+   "title": "Naltrexone/bupropion for binge-eating disorder: A randomized, double-blind, placebo-controlled trial.",
+   "abstract": "OBJECTIVE: Binge-eating disorder (BED) is a prevalent psychiatric disorder associated with obesity. Few evidence-based treatments exist for BED, particularly pharmacological options. This study tested the efficacy of naltrexone/bupropion for BED. METHODS: A randomized, double-blind, placebo-controlled, 12-week trial tested naltrexone/bupropion for BED with and without obesity. Eighty-nine patients (70.8% women, 69.7% White, mean age 45.7 y, mean BMI 35.1\u2009kg/m2 , 77.5% with BMI\u2009\u2265\u200930\u2009kg/m2 ) were randomized to placebo (n\u2009=\u200946) or naltrexone/bupropion (n\u2009=\u200943), with randomization stratified by obesity status and gender; 92.1% completed post-treatment assessments. RESULTS: Mixed models of binge-eating frequency revealed significant reductions that did not differ significantly between naltrexone/bupropion and placebo. Logistic regression of binge-eating remission rates revealed that naltrexone/bupropion and placebo did not differ significantly. Obesity status did not predict, or moderate, binge-eating outcomes considered either continuously or categorically. Mixed models revealed that naltrexone/bupropion was associated with significantly greater percentage weight loss than placebo. Logistic regression revealed that naltrexone/bupropion had significantly higher rates of attaining \u22655% weight loss than placebo (27.9% vs. 6.5%). Obesity status did not predict or moderate weight-loss outcomes. CONCLUSIONS: Naltrexone/bupropion did not demonstrate effectiveness for reducing binge eating relative to placebo but showed effectiveness for weight reduction in patients with BED. Obesity status did not predict or moderate medication outcomes.",
+   "similarity": 0.8044300976728884,
+   "pubtype": [
+    "Randomized Controlled Trial",
+    "Journal Article",
+    "Research Support, N.I.H., Extramural"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2023
+  },
+  {
+   "pmid": "37366017",
+   "title": "Naltrexone plus bupropion combination medication maintenance treatment for binge-eating disorder following successful acute treatments: randomized double-blind placebo-controlled trial.",
+   "abstract": "BACKGROUND: Certain treatments have demonstrated acute efficacy for binge-eating disorder (BED) but there is a dearth of controlled research examining pharmacotherapies as maintenance treatments for responders to initial interventions. This gap in the literature is particularly critical for pharmacotherapy for BED which is associated with relapse following discontinuation. The current study tested the efficacy of naltrexone/bupropion maintenance treatment amongst responders to acute treatments for BED. METHODS: Prospective randomized double-blind placebo-controlled single-site trial, conducted August 2017-December 2021, tested naltrexone/bupropion as maintenance treatment for responders to acute treatments with naltrexone/bupropion and/or behavioral weight-loss therapy for BED with comorbid obesity. Sixty-six patients (84.8% women, mean age 46.9, mean BMI 34.9 kg/m2) who responded to acute treatments were re-randomized to placebo (N = 34) or naltrexone/bupropion (N = 32) for 16 weeks; 86.3% completed posttreatment assessments. Mixed models and generalized estimating equations comparing maintenance treatments (naltrexone/bupropion v. placebo) included main and interactive effects of acute treatments. RESULTS: Intention-to-treat binge-eating remission rates following maintenance treatments were 50.0% (N = 17/34) for placebo and 68.8% (N = 22/32) for naltrexone/bupropion. Placebo following response to acute treatment with naltrexone/bupropion was associated with significantly decreased probability of binge-eating remission, increased binge-eating frequency, and no weight loss. Naltrexone/bupropion following response to acute treatment with naltrexone/bupropion was associated with good maintenance of binge-eating remission, low binge-eating frequency, and significant additional weight loss. CONCLUSIONS: Adult patients with BED with co-occurring obesity who have good responses to acute treatment with naltrexone/bupropion should be offered maintenance treatment with naltrexone/bupropion.",
+   "similarity": 0.7490483500880158,
+   "pubtype": [
+    "Randomized Controlled Trial",
+    "Journal Article",
+    "Research Support, N.I.H., Extramural"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2023
+  },
+  {
+   "pmid": "33218742",
+   "title": "Naltrexone\u00a0+ Bupropion Combination for the Treatment of Binge-eating Disorder with Obesity: A\u00a0Randomized, Controlled Pilot Study.",
+   "abstract": "PURPOSE: Binge-eating disorder (BED), the most prevalent eating disorder, is associated strongly with obesity and functional impairments. Few evidence-based treatments for BED exist; a pharmacotherapy effective in reducing both binge eating and weight needs to be identified. This placebo-controlled double-blind pilot RCT evaluated the acute effects of naltrexone\u00a0+\u00a0bupropion (NB) on BED with obesity and examined the longer-term effects through 6-month follow-up after the discontinuation of medication. METHODS: Twenty-two adult patients with BED were randomized to receive 12 weeks of double-blind treatment with fixed-dose NB (naltrexone\u00a0+\u00a0bupropion XL 50/300\u00a0mg) or placebo. Independent (blinded) researcher-clinicians evaluated patients at major outcome time points (baseline, posttreatment, and 6-month follow-up after the treatment period); patients were also evaluated for the tracking of course/tolerability throughout treatments and at 3-month follow-up. Primary outcomes were changes from baseline in binge-eating frequency and percentage weight. Secondary outcomes were changes in eating-disorder psychopathology and depression. FINDINGS: A total of 22 patients were enrolled (86.4% women; mean age, 50.4 years), with 77.3% of patients completing treatments; completion rates (NB, 83.3%; placebo, 70.0%) and adverse events did not differ significantly between NB and placebo. Analyses revealed significant reductions from baseline in binge-eating, eating-disorder psychopathology, depression, and weight during treatment, but these changes with NB did not differ significantly from those with placebo. The percentage of patients who attained 3% weight loss was significantly greater with NB than with placebo (45.5% vs 0%); weight-loss and binge-eating reductions were significantly correlated in the group that received NB. At 6-month follow-up, outcomes remained improved relative to baseline, with no significant differences between NB and placebo. IMPLICATIONS: The findings from this pilot RCT suggest that NB was well-tolerated in these patients with BED and comorbid obesity. Most outcomes were not statistically different between NB and placebo. A larger-scale, adequately powered RCT is needed for determining the efficacy of NB in the treatment of BED. ClinicalTrials.gov identifier: NCT02317744.",
+   "similarity": 0.715051359174538,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, N.I.H., Extramural"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2021
+  },
+  {
+   "pmid": "36285406",
+   "title": "Naltrexone-Bupropion and Behavior Therapy, Alone and Combined, for Binge-Eating Disorder: Randomized Double-Blind Placebo-Controlled Trial.",
+   "abstract": "OBJECTIVE: Binge-eating disorder, the most prevalent eating disorder, is a serious public health problem associated with obesity, psychiatric and medical comorbidities, and functional impairments. Binge-eating disorder remains underrecognized and infrequently treated, and few evidence-based treatments exist. The authors tested the effectiveness of naltrexone-bupropion and behavioral weight loss therapy (BWL), alone and combined, for binge-eating disorder comorbid with obesity. METHODS: In a randomized double-blind placebo-controlled trial conducted from February 2017 to February 2021, using a 2\u00d72 balanced factorial design, 136 patients with binge-eating disorder (81.6% women; mean age, 46.5 years; mean BMI, 37.1) were randomized to one of four 16-week treatments: placebo (N=34), naltrexone-bupropion (N=32), BWL+placebo (N=35), or BWL+naltrexone-bupropion (N=35). Overall, 81.7% of participants completed independent posttreatment assessments. RESULTS: Intention-to-treat binge-eating remission rates were 17.7% in the placebo group, 31.3% in the naltrexone-bupropion group, 37.1% in the BWL+placebo group, and 57.1% in the BWL+naltrexone-bupropion group. Logistic regression of binge-eating remission revealed that BWL was significantly superior to no BWL, and that naltrexone-bupropion was significantly superior to placebo, but there was no significant interaction between BWL and medication. Mixed models of complementary measures of binge-eating frequency also indicated that BWL was significantly superior to no BWL. The rates of participants attaining 5% weight loss were 11.8% in the placebo group, 18.8% in the naltrexone-bupropion group, 31.4% in the BWL+placebo group, and 38.2% in the BWL+naltrexone-bupropion group. Logistic regression of 5% weight loss and mixed models of percent weight loss both revealed that BWL was significantly superior to no BWL. Mixed models revealed significantly greater improvements for BWL than no BWL on secondary measures (eating disorder psychopathology, depression, eating behaviors, and cholesterol and HbA1c levels). CONCLUSIONS: BWL and naltrexone-bupropion were associated with significant improvements in binge-eating disorder, with a consistent pattern of BWL being superior to no BWL.",
+   "similarity": 0.6894949009031573,
+   "pubtype": [
+    "Randomized Controlled Trial",
+    "Journal Article",
+    "Research Support, N.I.H., Extramural"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2022
+  },
+  {
+   "pmid": "37144325",
+   "title": "Cognitive-behavioral therapy for binge-eating disorder for non-responders to initial acute treatments: Randomized controlled trial.",
+   "abstract": "OBJECTIVE: Certain treatments have demonstrated acute efficacy for binge-eating disorder (BED) but many patients who receive \"evidence-based\" interventions do not derive sufficient benefit. Given the dearth of controlled research examining treatments for patients who fail to respond to initial interventions, this study tested the efficacy of cognitive-behavioral therapy (CBT) for patients with BED who do not respond to initial acute treatments. METHODS: Prospective randomized double-blind placebo-controlled single-site trial, conducted August 2017-December 2021, tested 16-weeks of therapist-led CBT for non-responders to initial treatment (naltrexone/bupropion and/or behavioral therapy) for BED with obesity. Thirty-one patients (mean age 46.3\u2009years, 77.4% women, 80.6% White, mean BMI 38.99\u2009kg/m2 ) who were non-responders to initial acute treatments were randomized to CBT (N\u2009=\u200918) or no-CBT (N\u2009=\u200913), in addition to continuing double-blinded pharmacotherapy. Independent assessments were performed at baseline, throughout treatment, and posttreatment; 83.9% completed posttreatment assessments. RESULTS: Intention-to-treat remission rates were significantly higher for CBT (61.1%; N\u2009=\u200911/18) than no-CBT (7.7%; N\u2009=\u20091/13). Mixed models of binge-eating frequency (assessed using complementary methods) converged revealing a significant interaction between CBT and time and a significant main effect of CBT. Binge-eating frequency decreased significantly with CBT but did not change significantly with no-CBT. Since only four patients received behavioral treatment during the acute treatments, we performed \"sensitivity-type\" analyses restricted to the 27 patients who received pharmacotherapy during the acute treatment and found the same pattern of findings for CBT versus no-CBT. CONCLUSIONS: Adult patients with BED who fail to respond to initial pharmacological treatments should be offered CBT. PUBLIC SIGNIFICANCE: Even with leading evidence-based treatments for binge-eating disorder, many patients do not derive sufficient benefit. Almost no controlled research has examined treatments for patients who fail to respond to initial interventions. This study found that that cognitive-behavioral therapy was effective for patients with binge-eating disorder who did not respond to initial interventions, with 61% achieving abstinence.",
+   "similarity": 0.6683355081307805,
+   "pubtype": [
+    "Randomized Controlled Trial",
+    "Journal Article",
+    "Research Support, N.I.H., Extramural"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2023
+  },
+  {
+   "pmid": "40265670",
+   "title": "Rapid response to behavioral/pharmacological obesity treatments for binge-eating disorder predicts better clinical outcomes.",
+   "abstract": "OBJECTIVE: The objective of this study was to examine rapid response and its prognostic significance in participants with binge-eating disorder (BED) and obesity in a randomized clinical trial testing behavioral and pharmacological obesity treatments for BED. METHODS: A total of 136 participants were randomly assigned (balanced 2\u2009\u00d7\u20092 factorial) to 16-week behavioral and/or pharmacological (naltrexone/bupropion) obesity interventions. Masked assessments occurred monthly throughout treatment and at posttreatment. RESULTS: Rapid response (\u226565% reduction in frequency of binge-eating episodes after 1\u2009month of treatment), observed in 55% (n\u2009=\u200975/136) of participants, was unrelated to baseline sociodemographic and clinical characteristics. Rapid response was more common in behavioral therapy than not and in naltrexone/bupropion than placebo. Rapid response was associated with binge-eating remission. Mixed models revealed that rapid response was associated with greater reductions in binge-eating frequency, eating-disorder psychopathology, percent weight loss, and metabolic variables (total cholesterol, glycated hemoglobin A1c) at posttreatment. Rapid response effects on outcomes did not vary by treatment. CONCLUSIONS: In a randomized clinical trial testing behavioral and pharmacological obesity treatments for BED with co-occurring obesity, rapid response was a robust prognostic indicator of binge-eating remission and significantly better behavioral, psychological, and metabolic outcomes. Non-rapid response to behavioral and pharmacological obesity treatments could signal a need to switch to alternative treatments.",
+   "similarity": 0.6144110928058997,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2025
+  },
+  {
+   "pmid": "32356145",
+   "title": "An open-label trial on the efficacy and tolerability of naltrexone/bupropion SR for treating altered eating behaviours and weight loss in binge eating disorder.",
+   "abstract": "PURPOSE: Binge eating disorder (BED) has a considerable clinical relevance by virtue of its high numerous psychiatric and medical comorbidities; among the latter, the most frequent is obesity. Available treatments for BED have shown frequent relapse of binges or weight regain in the long term. The new combination of naltrexone and bupropion sustained release (NB) has proved to be effective for weight loss among obese patients. As NB acts on hypothalamic and reward circuits, that seem involved in the pathogenesis and maintenance of BED symptoms, this study aims to evaluate the efficacy of NB in improving pathological eating behavior and losing weight in BED patients. METHODS: In this preliminary study, 23 obese-BED patients and a control group of 20 obese non-BED patients (respectively, Groups 1 and 2) who had previously undergone at least 5 unsuccessful weight-loss programs were treated with NB in addition to modified life style. Evaluation at t0 and after 16\u00a0weeks of treatment (t1) included anthropometric measurement, eating behavior assessment and psychopathological questionnaires (EDE-Q, BES, YFAS, BDI and STAI). RESULTS: A significant and similar weight loss (\u0394BMI%\u2009\u2248\u20098%) was evident for both groups. Pathological eating behavior (i.e., binge, grazing, emotional eating, craving for carbohydrates, and post-dinner eating), BES score and YFAS severity significantly improved, especially among BED. NB was well tolerated and drop-out rate was low. CONCLUSION: Treatment with NB, in addition to a reduced-calorie diet and increased physical activity, seems an effective and well-tolerated option for improving pathological eating behavior and losing weight in obese-BED patients. LEVEL OF EVIDENCE: Level III case-control study.",
+   "similarity": 0.7938277972241123,
+   "pubtype": [
+    "Clinical Trial",
+    "Journal Article"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2021
+  },
+  {
+   "pmid": "21927936",
+   "title": "Bupropion versus sertraline in the treatment of depressive patients with binge eating disorder: retrospective cohort study.",
+   "abstract": "This study sought to compare Bupropion versus Sertraline in the treatment of depressed patients with Binge Eating Disorder (BED) prescribed off-label. Medical records of outpatients with diagnosis of BED and Depression (DSM-IV-TR criteria) were selected: 15 patients were treated with bupropion 150 mg/per day, and 15 with sertraline 200 mg/per day. During the screening and control visits (2\u00b0-6\u00b0-14\u00b0-24\u00b0 week), the selected patients were first weighed and then evaluated using the following questionnaires: Binge Eating Disorder-Clinical Interview (BEDCI), Beck Depression Inventory (BDI), State-Trait Anxiety Inventory X (STAI-X) and Arizona Sexual Experience Scale (ASEX). Both drugs reduced anxious-depressive symptoms and binge frequency: Bupropion showed a better effectiveness in reducing weight and improving sexual performances; weight loss related to it was proportional to the body mass index. Bupropion may be associated with more weight loss in BED, depressed patients than sertraline.",
+   "similarity": 0.756811427991507,
+   "pubtype": [
+    "Clinical Trial",
+    "Comparative Study",
+    "Journal Article"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2012
+  },
+  {
+   "pmid": "14583971",
+   "title": "Antidepressants versus placebo for people with bulimia nervosa.",
+   "abstract": "BACKGROUND: Bulimia Nervosa (BN) represents an important public health problem and is related to serious morbidity and even mortality. This review attempted to systematically evaluate the use of antidepressant medications compared with placebo for the treatment of bulimia nervosa. OBJECTIVES: The primary objective of this review was to determine whether using antidepressant medications was clinically effective for the treatment of bulimia nervosa. The secondary objectives were:(i) to examine whether there was a differential effect for the various classes/types of antidepressants with regard to effectiveness and tolerability(ii) to test the hypothesis that the effect of antidepressants on bulimic symptoms was independent of its effect on depressive symptoms SEARCH STRATEGY: (1) electronic searches of MEDLINE (1966 to December 2002), EMBASE (1980-December 2002), PsycINFO (to December 2002), LILACS & SCISEARCH (to 2002)(2) the Cochrane Register of Controlled Trials and the Cochrane Depression, Anxiety and Neurosis Group Register - ongoing(3) inspection of the references of all identified trials(4) contact with the pharmaceutical companies and the principal investigator of included trials(5) inspection of the International Journal of Eating Disorders - ongoing INCLUSION CRITERIA: every randomised, placebo-controlled trial in which antidepressant medications were compared to placebo to reduce the symptoms of bulimia nervosa in patients of any age or gender.Quality criteria: reports were considered adequate if they were classified as A or B according to the Cochrane Manual. The Jadad scale, with a cut off of 2 points, was applied to check the validity of the above referred criterion but was not used as an inclusion criterion. DATA COLLECTION AND ANALYSIS: Data were extracted independently by two reviewers for each included trial. Dichotomous data were evaluated by the relative risk with 95% confidence intervals (CI) around this measure, based on the random effects model; continuous data were evaluated by the standardised mean difference with the 95% CI. NNT was calculated using the inverse of the absolute risk reduction. MAIN RESULTS: Currently the review includes 19 trials comparing antidepressants with placebo: 6 trials with TCAs (imipramine, desipramine and amitriptyline), 5 with SSRIs (fluoxetine), 5 with MAOIs (phenelzine, isocarboxazid, moclobemide and brofaromine) and 3 with other classes of drugs (mianserin, trazodone and bupropion). Similar results were obtained in terms of efficacy for these different groups of drugs. The pooled RR for remission of binge episodes was 0.87 (95% CI 0.81-0.93; p<0,001) favouring drugs. The NNT for a mean treatment duration of 8 weeks, taking the non-remission rate in the placebo controls of 92% as a measure of the baseline risk was 9 (95% CI 6 - 16). The RR for clinical improvement, defined as a reduction of 50% or more in binge episodes was 0.63 (95% CI 0.55-0.74) and the NNT for a mean treatment duration of 9 weeks was 4 (95% CI 3 - 6), with a non-improvement rate of 67% in the placebo group. Patients treated with antidepressants were more likely to interrupt prematurely the treatment due to adverse events. Patients treated with TCAs dropped out due to any cause more frequently that patients treated with placebo. The opposite was found for those treated with fluoxetine, suggesting it may be a more acceptable treatment. Independence between antidepressant and anti-bulimic effects could not be evaluated due to incomplete published data. REVIEWER'S CONCLUSIONS: The use of a single antidepressant agent was clinically effective for the treatment of bulimia nervosa when compared to placebo, with an overall greater remission rate but a higher rate of dropouts. No differential effect regarding efficacy and tolerability among the various classes of antidepressants could be demonstrated.",
+   "similarity": 0.7726658822859473,
+   "pubtype": [
+    "Journal Article",
+    "Meta-Analysis",
+    "Systematic Review"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2003
+  },
+  {
+   "pmid": "41003943",
+   "title": "Efficacy of naltrexone and bupropion combination in patients with binge eating disorder: a systematic review and meta-analysis.",
+   "abstract": "PURPOSE: Binge Eating Disorder (BED) is a prevalent condition with limited evidence-based treatments. Naltrexone and Bupropion Combination (NB) targets neurobiological pathways implicated in BED. The Objective of this paper is to evaluate the efficacy of NB for BED in adults through a systematic review and meta-analysis. METHODS: Following PRISMA guidelines, we searched major databases and trial registries (up to Feb 2025) for randomized controlled trials (RCTs) comparing NB to placebo or usual care in adults with BED. The primary outcome was binge eating frequency; secondary outcomes included weight loss and BMI. Risk of bias (ROB2) and certainty of evidence (GRADE) were assessed. A fixed-effects meta-analysis was performed. RESULTS: Four RCTs (n\u2009=\u2009444 participants) met inclusion criteria. Meta-analysis of three studies indicated NB did not significantly reduce binge eating frequency compared to controls (Mean Difference [MD] -\u00a01.49, 95% CI -\u00a03.63 to 0.64, p\u2009=\u20090.17). However, NB significantly reduced weight (MD -3.57\u00a0kg, 95% CI -\u00a04.86 to -\u00a02.27, p\u2009<\u20090.001) and BMI (MD -\u00a01.24\u00a0kg/m2, 95% CI -\u00a01.79 to -\u00a00.70, p\u2009<\u20090.001). The certainty of evidence was assessed as moderate for binge frequency and low for weight and BMI outcomes. CONCLUSION: NB aids weight reduction in adults with BED, but current evidence is insufficient to confirm its efficacy for reducing binge eating frequency. Further high-quality RCTs are warranted. LEVEL OF EVIDENCE: Level I, systematic reviews and meta-analyses.",
+   "similarity": 0.7602145270447384,
+   "pubtype": [
+    "Journal Article",
+    "Systematic Review",
+    "Meta-Analysis"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2025
+  },
+  {
+   "pmid": "40096901",
+   "title": "Efficacy of opioid antagonist in patients with binge eating behavior: A systemic review and meta-analysis.",
+   "abstract": "BACKGROUND: Binge eating (BE) involves consuming unusually large amounts of food within a short period and feeling a loss of control. Neurobiological mechanisms underlying BE involve dysregulation of reward and inhibitory control systems, with the endogenous opioid system playing a key role. Opioid antagonists and the combination therapies with bupropion may have potential to reduce BE by affecting the reward system, but evidence regarding their effectiveness remains inconclusive. This meta-analysis reviewed randomized controlled trials (RCTs) exploring the effects of opioid antagonists on BE frequency, BE severity, body weight, and mood. METHODS: We systematically searched PubMed, Embase, Cochrane CENTRAL, Web of Science, and ClinicalTrials.gov to identify RCTs published before May 14, 2023,. The primary outcomes were BE severity and frequency. The secondary outcomes were percentage change in body weight and depressive symptoms. RESULTS: Eight RCTs were included in our analysis. Opioid antagonists significantly reduced BE frequency (standard difference in means [SMD] = -0.624, 95\u202f% confidence interval [CI] = -1.181 to -0.067, p\u202f=\u202f0.028) and changes in body weight percentage (SMD = -0.981, 95\u202f% CI = -1.657 to -0.305, p\u202f=\u202f0.004), with a moderate-to-large effect size. Conversely, opioid antagonists didn't significantly improve BE severity (Hedges' g = -0.210, 95\u202f% CI = -0.431 to 0.011, p\u202f=\u202f0.063) or depressive symptoms (Hedges' g = -0.190, 95\u202f% CI = -0.434 to 0.053, p\u202f=\u202f0.125). Meta-regression analysis revealed that the dosage of naltrexone served as a moderator in reducing BE frequency and body weight percentage. CONCLUSION: The present meta-analysis indicated that opioid antagonists effectively alleviate BE frequency and reduce percentage loss in body weight.",
+   "similarity": 0.7497339942001104,
+   "pubtype": [
+    "Journal Article",
+    "Meta-Analysis",
+    "Systematic Review"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2025
+  },
+  {
+   "pmid": "11687198",
+   "title": "Antidepressants versus placebo for people with bulimia nervosa.",
+   "abstract": "BACKGROUND: Bulimia Nervosa (BN) represents an important public health problem and is related to serious morbidity and even mortality. This review attempted to systematically evaluate the use of antidepressant medications compared with placebo for the treatment of bulimia nervosa. OBJECTIVES: The primary objective of this review was to determine whether using antidepressant medications was clinically effective for the treatment of bulimia nervosa. The secondary objectives were: (i) to examine whether there was a differential effect for the various classes/types of antidepressants with regard to effectiveness and tolerability (ii) to test the hypothesis that the effect of antidepressants on bulimic symptoms was independent of its effect on depressive symptoms SEARCH STRATEGY: (1) electronic searches of MEDLINE (1966 to December 2000), EMBASE (1980-December 2000), PsycLIT (to December 2000), LILACS & SCISEARCH (to 1997) (2) the Cochrane Register of Controlled Trials and the Cochrane Depression, Anxiety and Neurosis Group Register - ongoing (3) inspection of the references of all identified trials (4) contact with the pharmaceutical companies and the principal investigator of each included trial (5) inspection of the International Journal of Eating Disorders - ongoing INCLUSION CRITERIA: every randomized, placebo-controlled trial in which antidepressant medications were compared to placebo to reduce the symptoms of bulimia nervosa in patients of any age or gender. Quality criteria: reports were considered adequate if they were classified as A or B according to the Cochrane Manual. The Jadad scale, with a cut off of 2 points, was applied to check the validity of the above referred criterion but was not used as an inclusion criterion. DATA COLLECTION AND ANALYSIS: Data were extracted independently by two reviewers for each included trial. Dichotomous data were evaluated by the relative risk with 95% confidence intervals (CI) around this measure, based on the random effects model; continuous data were evaluated by the standardised mean difference with the 95% CI. NNT was calculated using the inverse of the absolute risk reduction. MAIN RESULTS: Currently the review includes 16 trials comparing antidepressants with placebo: 6 trials with TCAs (imipramine, desipramine and amitryptiline), 3 with SSRIs (fluoxetine), 4 with MAOIs (phenelzine, isocarboxazid and brofaromine) and 3 with other classes of drugs (mianserine, trazodone and bupropion). Similar results were obtained in terms of efficacy for these different groups of drugs. The pooled RR for remission of binge episodes was 0.88 (95% CI 0.83-0.93; p<0,001) favoring drugs. The NNT for a mean treatment duration of 8 weeks, taking the non-remission rate in the placebo controls of 92% as a measure of the baseline risk was 9 (95% CI 6 - 16). The RR for clinical improvement, defined as a reduction of 50% or more in binge episodes was 0.63 (95% CI 0.55-0.74) and the NNT for a mean treatment duration of 9 weeks was 4 (95% CI 3 - 6), with a non-improvement rate of 67% in the placebo group. Patients treated with antidepressants were more likely to interrupt prematurely the treatment due to adverse events. Patients treated with TCAs dropped-out due to any cause more frequently that patients treated with placebo. The opposite was found for those treated with fluoxetine, suggesting it may be a more acceptable treatment. Independence between antidepressant and antibulimic effects could not be evaluated due to incomplete published data. REVIEWER'S CONCLUSIONS: The use of a single antidepressant agent was clinically effective for the treatment of bulimia nervosa when compared to placebo, with an overall greater remission rate but a higher rate of dropouts. No differential effect regarding efficacy and tolerability among the various classes of antidepressants could be demonstrated.",
+   "similarity": 0.7726658822859473,
+   "pubtype": [
+    "Journal Article",
+    "Systematic Review"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2001
+  },
+  {
+   "pmid": "41022489",
+   "title": "Naltrexone-bupropion for the treatment of binge eating disorder: a systematic review and meta-analysis.",
+   "abstract": "OBJECTIVE: This meta-analysis aimed to evaluate the efficacy of naltrexone-bupropion in binge eating disorder patients. METHODS: We searched MEDLINE, Embase, and Cochrane databases up to February 2025 for randomized controlled trials comparing naltrexone-bupropion to placebo. The primary outcome was binge eating frequency. Secondary outcomes included body mass index, body weight, depression, lipid profile, and glycated hemoglobin levels. Mean differences (MD) with 95%CI were pooled using appropriate methods. RESULTS: Three trials were included with a total of 177 patients, of whom 49% received the intervention. There was no significant difference between groups for binge eating (MD -1.25; 95%CI -5.61 to 3.11; 0 = 0.57), body mass index (MD -2.24; 95%CI -8.01 to 3.53; p = 0.45), depression (MD -0.81; 95%CI -3.48 to 1.87; p = 0.55), or total cholesterol (MD -9.98; 95%CI -21.31 to 3.34; p = 0.15). A potential benefit was observed in glycated hemoglobin levels (MD -0.10; 95%CI -0.28 to 0.08; p = 0.26). CONCLUSION: This meta-analysis found that naltrexone-bupropion has no significant benefits over placebo in reducing binge eating episodes or in improving metabolic or psychological outcomes. The possible effect on glycated hemoglobin levels warrants further investigation.",
+   "similarity": 0.6926267336542528,
+   "pubtype": [
+    "Journal Article",
+    "Systematic Review",
+    "Meta-Analysis"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2025
+  },
+  {
+   "pmid": "37302642",
+   "title": "Psychological and medical treatments for binge-eating disorder: A research update.",
+   "abstract": "Binge-eating disorder (BED), characterized by recurrent binge eating in the absence of regular weight-compensatory behaviors, is the most common eating disorder, associated with pronounced mental and physical sequelae. An increasing body of research documents the efficacy of diverse approaches to the treatment of this disorder, summarized in meta-analyses. This research update narratively reviewed randomized-controlled trials (RCTs) on the psychological and medical treatment of BED published between January 2018 and November 2022, identified through a systematic literature search. A total of 16 new RCTs and 3 studies on previous RCTs providing efficacy- and safety-related data were included. Regarding psychotherapy, confirmatory evidence supported the use of integrative-cognitive therapy and, with lower effects, brief emotion regulation skills training for binge eating and associated psychopathology. Behavioral weight loss treatment was revealed to be efficacious for binge eating, weight loss, and psychopathology, but its combination with naltrexone-bupropion did not augment efficacy. New treatment approaches were explored, including e-mental-health and brain-directed treatments, mostly targeting emotion and self-regulation. Additionally, different therapeutic approaches were evaluated in complex stepped-care models. In light of these advances, future research is necessary to further optimize effects of evidence-based treatments for BED, through improvement of existing or development of new treatments, based on mechanistic and/or interventional research, and/or tailoring treatments to personal characteristics in a precision medicine approach.",
+   "similarity": 0.7317076432206512,
+   "pubtype": [
+    "Journal Article",
+    "Systematic Review"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2023
+  },
+  {
+   "pmid": "40984657",
+   "title": "Efficacy and Safety of Lisdexamfetamine Versus Topiramate Versus Naltrexone/Bupropion in Individuals With Binge Eating Disorder: A Network Meta-Analysis.",
+   "abstract": "OBJECTIVE: To compare the efficacy and safety of lisdexamfetamine, topiramate, and naltrexone/bupropion for treating binge eating disorder (BED) using network meta-analysis. METHOD: We systematically searched PubMed, Scopus, ClinicalTrials.gov, and Cochrane Central up to February 2025 for randomized controlled trials evaluating these medications versus placebo in adults with BED. Primary outcomes were changes in binge eating frequency and body weight; secondary outcomes included serious adverse events, discontinuation rates, and common side effects. A frequentist random-effects network meta-analysis was performed. RESULTS: Twelve trials (n\u00a0=\u00a01988) met inclusion criteria. Both lisdexamfetamine (MD -1.61, 95% CI: -2.41 to -0.81) and topiramate (MD -1.63, 95% CI: -2.53 to -0.74) significantly reduced binge eating frequency versus placebo, with comparable efficacy. Topiramate produced the greatest weight loss (MD -5.5\u00a0kg), followed by lisdexamfetamine (-4.6\u00a0kg). Naltrexone/bupropion did not significantly reduce binge frequency (MD -2.07, 95% CI: -4.45 to 0.31). Lisdexamfetamine was associated with higher risks of dry mouth and gastrointestinal events. No significant increase in serious adverse events was observed for any medication. CONCLUSIONS: Topiramate and lisdexamfetamine are effective for reducing binge episodes and weight in BED. Naltrexone/bupropion showed modest weight effects but lacked clear efficacy for binge reduction. These findings support topiramate and lisdexamfetamine as primary pharmacologic options for BED.",
+   "similarity": 0.6090363051698606,
+   "pubtype": [
+    "Journal Article",
+    "Meta-Analysis",
+    "Systematic Review"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  },
+  {
+   "pmid": "39148594",
+   "title": "Anti-obesity Drugs for the Treatment of Binge Eating Disorder: Opportunities and Challenges.",
+   "abstract": "Binge eating disorder (BED) is the most prevalent form of disordered eating, frequently associated with obesity. Both these conditions along with sharing overeating behaviour features can lead to substantial burden of disease and premature mortality. With limited specific evidence available on pharmacotherapy, since lisdexamfetamine is approved only in some countries, new drugs are urgently needed to provide physicians with efficacious prescribing choices when treating BED. Although unique mechanisms underlie psychopathological features of binge eating, including impulsivity, compulsivity, and emotional reactivity, anti-obesity drugs might represent an option for both weight management and symptom reduction in people with BED. The aim of this review is thus to provide a summary of available evidence on the efficacy of anti-obesity drugs for BED. After comprehensively searching for relevant studies in PubMed and the Cochrane Library, as well as for unpublished results in ClinicalTrials.gov, we included 14 clinical trials. Despite the limited sample size and the methodological variability, evidence from available studies suggests that most anti-obesity drugs, namely phentermine/topiramate, naltrexone/bupropion, liraglutide and semaglutide, though not orlistat, might variously achieve improvements for both body weight and severity and frequency of binge episodes. Findings from ongoing clinical trials are likely to provide further insight into the possible role of anti-obesity drugs for treating BED. Since these agents can hold the potential to be misused potentiating dietary restriction and pathological weight loss, it is crucial to promote responsible prescribing practices.",
+   "similarity": 0.761830731875608,
+   "pubtype": [
+    "Journal Article",
+    "Review"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2024
+  },
+  {
+   "pmid": "41867954",
+   "title": "Naltrexone/bupropion for binge-eating disorder: A human laboratory investigation of mechanisms.",
+   "abstract": "BACKGROUND: Binge-eating disorder (BED) is a prevalent, refractory, and serious health issue associated with broad morbidities and psychosocial impairments. There is a pressing need to identify effective therapeutics for BED. Naltrexone/bupropion (NB) targets brain reward systems, suggesting that it may be an effective treatment for both obesity and BED. This is the first human laboratory study to examine potential mechanisms underlying NB effects on eating behaviors in those with BED. METHODS: Fifty participants with BED (72% with obesity) completed a human laboratory study to examine effects of NB on their (1) ability to resist eating preferred high-caloric snack food, (2) calories consumed, and (3) food craving at baseline and following +\u20096 weeks and +\u200912 weeks of NB treatment while enrolled in a 12-week randomized clinical trial (RCT). Hunger, mood, and trough plasma levels of NB were evaluated as secondary outcomes. RESULTS: NB did not influence decisions to eat but did significantly reduce the number of calories consumed, which were negatively associated with 6beta-naltrexol and bupropion levels. NB also reduced craving for preferred high-caloric sweet snacks and reduced hunger ratings at +\u20096 but not +\u200912 weeks. CONCLUSIONS: This human laboratory investigation support and extend the findings of the RCT. NB may reduce weight in patients with BED by reducing calories consumed during eating episodes of highly preferred high-caloric food. Further, results identified reduced craving and hunger ratings as potential markers of early treatment response.",
+   "similarity": 0.7475201468582962,
+   "pubtype": [
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  },
+  {
+   "pmid": "39568427",
+   "title": "Can we effectively manage binge eating disorder with pharmacotherapy?",
+   "abstract": "INTRODUCTION: Pharmacological and other treatments for binge eating disorder (BED) predate its inclusion as the third main eating disorder in the 2013 DSM-5. Currently, second in line to psychological therapy are psychotropics such as antidepressants, anticonvulsants and stimulants. AREAS COVERED: This review summarizes the evidence and emerging evidence on the pharmacotherapies for BED and their potential for wider use. EXPERT OPINION: Pharmacotherapy has utility as an alternative or adjunctive treatment for those exhibiting insufficient response to, or not preferencing, psychological interventions. Medications may also benefit individuals with BED and other co-occurring mental health conditions, such as depression and attention deficit hyperactivity disorder. In addition, there are several agents (e.g. glucagon like peptide-1 receptor agonists and the combination of naltrexone-bupropion) displaying promise for weight and binge eating reduction in people with BED and high BMI. Future research should extend the understanding of the role of medication in BED, focusing on their sustained effects over time, when and if they may be ceased, their effectiveness in people with adequate weight, and the risks associated with weight loss in those with BED and high weight.",
+   "similarity": 0.7438726938425358,
+   "pubtype": [
+    "Journal Article",
+    "Review"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2024
+  },
+  {
+   "pmid": "40955703",
+   "title": "Psychological and medical treatments for binge-eating disorder: state-of-the-art.",
+   "abstract": "PURPOSE OF REVIEW: Various psychological and medical treatments have demonstrated efficacy for binge-eating disorder (BED), but further improvement is warranted. This narrative research synthesis reviews randomized controlled trials (RCTs) published between November 16, 2022, and May 15, 2025, identified via systematic literature search. RECENT FINDINGS: Fourteen new RCTs were included. Cognitive-behavioral therapy (CBT) showed consistent efficacy for binge eating, abstinence, and eating disorder psychopathology; augmentation with lisdexamfetamine dimesylate (LDX) improved eating disorder psychopathology and weight loss, but not binge-eating outcome. Web-based self-help treatment reduced binge eating, eating disorder psychopathology, and impairment. Sequential designs suggested LDX and naltrexone/bupropion as maintenance options for responders, with CBT beneficial for nonresponders. Brain-based interventions showed initial evidence. Exploratory pharmacotherapy with nivasorexant was ineffective. No RCTs targeted youth. SUMMARY: Recent RCTs support digital CBT-based self-help treatment for improving psychological symptoms, and augmentation of CBT with LDX for improving psychopathology and weight loss in BED. Sequential designs suggest CBT's role for nonresponders to behavioral and/or pharmacological weight loss treatment, while for responders continued medication may be helpful. Brain-directed treatments need further validation. Future research should elucidate mechanisms and short-term and/or long-term efficacy, and overcome the lack of evidence in younger populations.",
+   "similarity": 0.7236412565966944,
+   "pubtype": [
+    "Journal Article",
+    "Review"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2025
+  },
+  {
+   "pmid": "41513086",
+   "title": "Weight Loss Medications for Adult Patients With Obesity and Binge Eating-A Systematic Review and Meta-analysis.",
+   "abstract": "OBJECTIVE: To evaluate the effect of approved weight loss medications on binge eating (BE) episodes in individuals with obesity. METHODS: We systematically searched databases for randomized clinical trials and prospective interventional studies assessing BE episodes in patients with obesity treated with weight loss medications. Eligibility, data extraction, and risk of bias assessment were performed independently and in duplicate. Extracted data included baseline characteristics, therapy, BE scales, and study duration. RESULTS: Eight randomized controlled trials (870 participants) were included. Most participants were women (>63%), mean age 45 years, body mass index 35 to 40 kg/m2. Liraglutide (n = 231) showed a greater weight loss (-4.95 kg [-7.12, -2.77]) and a reduction in BE episodes in most individual studies but did not reach statistical significance in the meta-analysis. Naltrexone/bupropion (n = 378) reduced BE episodes in individual studies, but inconsistent reporting limited pooled analysis. Orlistat (n = 448) showed no significant effect on BE episodes or weight loss. CONCLUSION: Liraglutide was an effective intervention for weight loss in patients with obesity who experience BE. The use of liraglutide and naltrexone/bupropion as seen in individual studies may be an effective intervention to improve BE severity in this population; however, meta-analysis was not feasible due to the heterogeneous assessment tools used to measure response in BE episodes. Larger randomized and prospective studies with a longer follow-up are needed to evaluate the consistency of the data presented in this review.",
+   "similarity": 0.5562235231580318,
+   "pubtype": [
+    "Journal Article",
+    "Systematic Review",
+    "Meta-Analysis"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  },
+  {
+   "pmid": "39096466",
+   "title": "Pharmacological Treatment of Binge Eating Disorder and Frequent Comorbid Diseases.",
+   "abstract": "Binge eating disorder (BED) is the most common specific eating disorder (ED). It is frequently associated with attention deficit hyperactivity disorder (ADHD), depression, bipolar disorder (BD), anxiety disorders, alcohol and nicotine use disorder, and obesity. The aim of this narrative review was to summarize the evidence for the pharmacological treatment of BED and its comorbid disorders. We recommend the ADHD medication lisdexamfetamine (LDX) and the antiepileptic and antimigraine drug topiramate for the pharmacological treatment of BED. However, only LDX is approved for the treatment of BED in some countries. Medications to treat diseases frequently comorbid with BED include atomoxetine and LDX for ADHD; citalopram, fluoxetine, sertraline, duloxetine, and venlafaxine for anxiety disorders and depression; aripiprazole for manic episodes of BD; lamotrigine, lirasidone and lumateperone for depressive episodes of BD; naltrexone for alcohol use disorder; bupropion for nicotine use disorder; and liraglutide, semaglutide, and the combination of bupropion and naltrexone for obesity. As obesity is a frequent health consequence of BED, weight gain-inducing medications, such as the atypical antipsychotics olanzapine or clozapine, the novel antidepressant mirtazapine and tricyclic antidepressants, and the mood stabilizer valproate should be avoided where possible. It is currently unclear whether the novel and promising glucagon, glucose-dependent insulinotropic polypeptide (GIP), and glucagon-like peptide 1 (GLP-1) receptor agonists like tirzepatide and retatrutide help with BED and its comorbidities. However, these compounds have been reported to reduce binge eating in individuals with obesity or overweight.",
+   "similarity": 0.7000053601246394,
+   "pubtype": [
+    "Journal Article",
+    "Review",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2024
+  },
+  {
+   "pmid": "38371436",
+   "title": "Managing Binge Eating Disorder in a Young Adolescent Female: Barriers to Treatment and Recommendations.",
+   "abstract": "Binge eating disorder (BED) is a behavioral disorder characterized by chronic and compulsive overeating. It is the most prevalent eating disorder in the USA, affecting almost 3% of the US population. In this study, we describe a case of BED in an adolescent Caucasian female who could not obtain specialized treatment because of financial constraints and saw a child and adolescent psychiatrist for medication management. Her treatment plan combined bupropion with family therapy and resulted in successful alleviation of her symptoms, allowing her to achieve a better quality of life. This case shows how pragmatism by PCPs can help manage patients who cannot obtain specialized care for their BED.",
+   "similarity": 0.6265691141058045,
+   "pubtype": [
+    "Case Reports",
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2024
+  },
+  {
+   "pmid": "41679557",
+   "title": "Pharmacological manipulation of binge-like eating in male and female rats.",
+   "abstract": "Binge Eating is characterized by recurrent episodes of eating large amounts of food in short periods of time. Animal models of binge-like eating (BLE) are essential for interrogating the brain systems underlying binge eating. Intermittent and limited access to highly palatable food in rats promotes a binge-like escalation of food intake. The first experiment focused on the development of BLE in non-food restricted male and female rats induced by brief, random exposure to different food types (chocolate, high carbohydrate pellets, grain pellets). Male and female rats showed significant induction of chocolate intake compared to high carbohydrate and grain pellets over 12 exposure sessions, with females eating more food than males in the BLE sessions, especially the chocolate, despite having a lower body weight. The amphetamine prodrug lisdexamfetamine (0.1875-1.5\u00a0mg/kg IP), which is used to treat binge eating disorder in humans, suppressed intake of all foods in both sexes, with the greatest effects on chocolate. Co-administration of dopamine receptor antagonists with varying selectivity profiles (ecopipam, haloperidol, flupenthixol) reversed the suppressive effects of LDX on binge-like intake of chocolate, with haloperidol and flupenthixol producing more robust effects. The final group of studies characterized the effects of two commonly prescribed drugs for weight-loss that have been suggested as treatment options for binge eating disorder (bupropion and naltrexone). These drugs, alone and in combination, suppressed binge-like intake of chocolate. Taken together, these findings contribute to the development of animal models of BLE, which can potentially foster the development of treatments for binge eating disorder.",
+   "similarity": 0.5462503648375229,
+   "pubtype": [
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  },
+  {
+   "pmid": "38398053",
+   "title": "Influence of ",
+   "abstract": "Background and Objectives: The NUCB2 gene and its polymorphisms were identified as novel players in the regulation of food intake, potentially leading to obesity (OBE) and altered eating behaviors. Naltrexone/bupropion SR (NB) showed good efficacy and tolerability for treating OBE and altered eating behaviors associated with binge eating disorder (BED). This prospective study investigates the influence of NUCB2 gene polymorphism on NB treatment response in OBE and BED. Materials and Methods: Body mass index (BMI), eating (EDE-Q, BES, NEQ, GQ, Y-FAS 2.0) and general psychopathology (BDI, STAI-S) were evaluated at baseline (t0) and after 16 weeks (t1) of NB treatment in patients with OBE and BED (Group 1; N = 22) vs. patients with OBE without BED (Group 2; N = 20). Differences were evaluated according to the rs757081 NUCB2 gene polymorphism. Results: NUCB2 polymorphism was equally distributed between groups. Although weight at t0 was higher in Group 1, weight loss was similar at t1 in both groups. BMI was not influenced by NUCB2 polymorphism. In Group 1, the CG-genotype reported significant improvement in eating psychopathology while the GG-genotype reported improvement only for FA. No differences were observed in Group 2. Conclusions: Patients diagnosed with BED and treated with NB exhibited a more favorable treatment response within the CG-genotype of the NUCB2 polymorphism.",
+   "similarity": 0.4789913487860864,
+   "pubtype": [
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2024
+  }
+ ]
+}
