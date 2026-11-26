@@ -338,7 +338,7 @@ class DrugSafetyService:
             "chembl_id": chembl_id,
             "disease": disease,
             "pmid": abstract.pmid,
-            "logic_version": "per_paper_harm_v2",
+            "logic_version": "per_paper_harm_v3",
             "llm_model": _settings.llm_model,
         }
         cached = cache_get("indication_harm_verdict", cache_params, self.cache_dir)

@@ -41,6 +41,15 @@ This raises the bar for a harm flag, so apply it only to attribution. A harm the
 to {drug} stays "confirmed_harm" even when the abstract also reports the drug was generally well
 tolerated — a tolerability statement does not cancel an attributed event.
 
+An event that begins after {drug} is stopped, interrupted or withdrawn (a rebound or withdrawal
+effect) is not a harm of {drug} -> "safety_assessed_only".
+
+A known, mild side effect of {drug} is not an indication-specific harm, even when it is more frequent
+than with the comparator or leads some patients to stop: headache, flushing, nausea, dyspepsia or
+other gastrointestinal upset -> "safety_assessed_only". "confirmed_harm" needs a harm that is serious
+or specific to "{disease}": worsening of "{disease}" itself, a serious or grade 3 or higher adverse
+event, hospitalisation, death, harm to a fetus or offspring, or a trial stopped for safety.
+
 "{disease}" merely naming WHICH PATIENTS were studied is not enough. When {drug} was given for a
 different condition, mark the paper "irrelevant" unless the abstract explicitly says {disease}
 increased, triggered, or worsened the attributable harm from {drug}.
