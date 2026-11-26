@@ -108,6 +108,12 @@ def _fmt_literature(lit: LiteratureOutput) -> str:
                 for pmid in es.contradicting_pmids
             )
             lines.append(f"\n**Contradicting PMIDs:** {pmid_links}")
+        if es.paper_check_failures:
+            lines.append("\n**Papers excluded because a check failed:**")
+            for pmid, check in sorted(es.paper_check_failures.items()):
+                lines.append(
+                    f"- [{pmid}](https://pubmed.ncbi.nlm.nih.gov/{pmid}/) — {check}"
+                )
         # Context (non-efficacy) PMIDs: relevant PK/safety/mechanism studies that are cited as
         # context but carry no efficacy direction — shown so a reader does not see them as dropped.
         if es.neutral_pmids:
@@ -191,6 +197,12 @@ def _fmt_clinical_trials(
         # set aside, not because none exists.
         if ct.relevance_reasoning.strip():
             lines.append(f"\n_Why: {ct.relevance_reasoning.strip()}_")
+
+    if ct.disease_check_failed_nct_ids:
+        lines.append(
+            "\n_Trials excluded because the disease-treatment check failed: "
+            f"{', '.join(ct.disease_check_failed_nct_ids)}._"
+        )
 
     if ct.combination_nct_ids:
         lines.append(

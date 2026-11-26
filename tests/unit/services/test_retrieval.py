@@ -17,6 +17,7 @@ from indication_scout.constants import (
     LITERATURE_SHALLOW_DEPTH,
     SYNTHESIS_MAX_TOKENS,
 )
+from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.models.model_chembl import ATCDescription
 from indication_scout.models.model_clinical_trials import SearchTrialsResult, Trial
 from indication_scout.models.model_drug_profile import DrugProfile
@@ -78,7 +79,7 @@ async def test_paper_drug_identity_cache_contract(
         cached_value="studied",
         result={"1": "studied"},
         invalid_reply={"verdict": "unlisted"},
-        failure_result={"1": "not_studied"},
+        failure_result={"1": None},
         wrong_cache={"verdict": "not_studied"},
         scenario=scenario,
         tmp_path=tmp_path,
@@ -107,7 +108,7 @@ async def test_paper_treats_disease_cache_contract(
         cached_value="treats",
         result={"1": True},
         invalid_reply={"verdict": "unlisted"},
-        failure_result={"1": False},
+        failure_result={"1": None},
         wrong_cache={"verdict": "not_treats"},
         scenario=scenario,
         tmp_path=tmp_path,
@@ -1667,7 +1668,7 @@ async def test_semantic_search_follows_screening_settings(
     assert treats.await_count > 0 if gates_called else treats.await_count == 0
 
 
-@pytest.mark.parametrize("passes_disease_gate", [True, False])
+@pytest.mark.parametrize("passes_disease_gate", [True, False, None])
 async def test_semantic_search_trial_lane_requires_both_relevance_gates(
     svc, mock_pubtypes_empty, passes_disease_gate
 ):
@@ -1685,6 +1686,7 @@ async def test_semantic_search_trial_lane_requires_both_relevance_gates(
         for index in range(1, top_k + 3)
     ]
     mock_db = _make_db_with_rows(db_rows)
+    failures = {}
 
     with (
         patch(
@@ -1729,6 +1731,7 @@ async def test_semantic_search_trial_lane_requires_both_relevance_gates(
             "CHEMBL894",
             [str(index) for index in range(1, top_k + 3)],
             mock_db,
+            paper_check_failures=failures,
         )
 
     assert len(result) == top_k
@@ -1736,6 +1739,11 @@ async def test_semantic_search_trial_lane_requires_both_relevance_gates(
     assert result[-1].pmid == expected_last
     assert len({paper.pmid for paper in result}) == top_k
     assert str(top_k + 2) not in {paper.pmid for paper in result}
+    assert failures == (
+        {str(top_k + 1): "disease treatment", str(top_k + 2): "disease treatment"}
+        if passes_disease_gate is None
+        else {}
+    )
 
 
 @pytest.mark.parametrize(
@@ -2148,6 +2156,7 @@ async def test_synthesize_downgrades_unsupported_controlled_design_claim(svc):
         "contradicting_pmids": [],
         "relevant_pmids": ["6431314"],
         "contaminated_pmids": [],
+        "paper_check_failures": {},
         "neutral_pmids": [],
         "contradicting_trial_pmids": [],
         "secondary_report_pmids": {},
@@ -2710,6 +2719,7 @@ async def test_synthesize_drug_identity_gate_excludes_wrong_drug_before_batch(sv
         "contradicting_pmids": [],
         "relevant_pmids": ["11111111"],
         "contaminated_pmids": ["27113485"],
+        "paper_check_failures": {},
         "neutral_pmids": [],
         "contradicting_trial_pmids": [],
         "secondary_report_pmids": {},
@@ -2822,6 +2832,69 @@ async def test_pmid_grade_unusable_response_drops_paper_and_is_not_cached(
     assert first == {}
     assert second == {}
     assert llm.await_count == 2
+
+
+@pytest.mark.parametrize(
+    "failed_check,include_verified",
+    [
+        ("drug identity", False),
+        ("drug identity", True),
+        ("disease treatment", False),
+        ("disease treatment", True),
+    ],
+)
+async def test_synthesize_retries_failed_paper_checks(
+    failed_check: str,
+    include_verified: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    svc = RetrievalService(tmp_path)
+    paper = _SAMPLE_ABSTRACTS[0]
+    verified = paper.model_copy(update={"pmid": "22222222"})
+    abstracts = [paper, verified] if include_verified else [paper]
+    fail_once = True
+
+    async def small_model(prompt: str) -> str:
+        nonlocal fail_once
+        identity = "Accepted names for the same drug:" in prompt
+        check = "drug identity" if identity else "disease treatment"
+        if fail_once and check == failed_check and f"PMID: {paper.pmid}" in prompt:
+            fail_once = False
+            raise DataSourceError("llm", "empty response")
+        return json.dumps({"verdict": "studied" if identity else "treats"})
+
+    main_model = AsyncMock(return_value=_SAMPLE_LLM_RESPONSE)
+    monkeypatch.setattr("indication_scout.services.llm.query_small_llm", small_model)
+    monkeypatch.setattr(
+        retrieval, "get_all_drug_names", AsyncMock(return_value=["metformin"])
+    )
+    monkeypatch.setattr(retrieval, "query_llm", main_model)
+    monkeypatch.setattr(
+        retrieval,
+        "_judge_pmid_grades",
+        _grades(
+            (paper.pmid, "supporting", True, True),
+            (verified.pmid, "supporting", True, True),
+        ),
+    )
+
+    first = await svc.synthesize("CHEMBL1431", "colorectal cancer", abstracts)
+    assert first.paper_check_failures == {paper.pmid: failed_check}
+    assert first.relevant_pmids == ([verified.pmid] if include_verified else [])
+    assert first.contaminated_pmids == []
+    if include_verified:
+        assert f"PMID: {paper.pmid}" not in main_model.await_args.args[0]
+    else:
+        main_model.assert_not_awaited()
+    assert list((tmp_path / "synthesize").glob("*.json")) == []
+
+    recovered = await svc.synthesize("CHEMBL1431", "colorectal cancer", abstracts)
+    assert recovered.paper_check_failures == {}
+    assert recovered.relevant_pmids == [abstract.pmid for abstract in abstracts]
+    assert recovered.contaminated_pmids == []
+    assert f"PMID: {paper.pmid}" in main_model.await_args.args[0]
+    assert len(list((tmp_path / "synthesize").glob("*.json"))) == 1
 
 
 async def test_synthesize_drops_ungraded_paper_and_does_not_cache(svc):

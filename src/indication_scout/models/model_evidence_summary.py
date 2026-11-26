@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+PaperCheck = Literal["drug identity", "disease treatment"]
+
 
 class PmidJudgment(BaseModel):
     """One abstract's grade from the isolated per-paper call: its efficacy verdict for the pair, the design of the study
@@ -92,6 +94,7 @@ class EvidenceSummary(BaseModel):
     # grade over these); contaminated_pmids = the excluded ones. Renderers show an "N excluded" note.
     relevant_pmids: list[str] = []
     contaminated_pmids: list[str] = []
+    paper_check_failures: dict[str, PaperCheck] = {}
     # neutral_pmids = relevant abstracts with NO efficacy result (PK / safety-only / mechanism),
     # labeled "neutral" by the direction sub-call. They do not count toward study_count and may be cited in
     # the narrative as context, but are in NEITHER supporting nor contradicting. Surfaced so a reader

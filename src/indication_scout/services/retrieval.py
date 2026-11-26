@@ -45,6 +45,7 @@ from indication_scout.models.model_drug_profile import DrugProfile
 from indication_scout.models.model_evidence_summary import (
     EvidenceDirectionJudgment,
     EvidenceSummary,
+    PaperCheck,
     PmidJudgment,
 )
 from indication_scout.models.model_pubmed_abstract import PubmedAbstract
@@ -375,13 +376,12 @@ async def _judge_pmid_drug_identity(
     drug_names: list[str],
     abstracts: list["AbstractResult"],
     cache_dir: Path,
-) -> dict[str, str]:
+) -> dict[str, str | None]:
     """Return each PMID's drug-role verdict: "studied", "class_level" or "not_studied".
 
     Abstracts mentioning none of the accepted drug names are rejected deterministically. The rest are judged in isolated
     calls cached by ChEMBL ID and PMID, so the surrounding batch cannot affect a decision; the question is
-    disease-independent, so one entry serves every candidate. Missing or invalid responses fail closed as "not_studied"
-    and are not cached.
+    disease-independent, so one entry serves every candidate. Missing or invalid responses yield ``None`` and are not cached.
     """
     if not abstracts:
         return {}
@@ -390,7 +390,7 @@ async def _judge_pmid_drug_identity(
     formatted_names = "\n".join(f"- {name}" for name in names)
     semaphore = asyncio.Semaphore(_settings.rag_llm_concurrency)
 
-    async def judge_one(result: "AbstractResult") -> tuple[str, str]:
+    async def judge_one(result: "AbstractResult") -> tuple[str, str | None]:
         if not _mentions_exact_drug(names, result):
             # Logged because this branch excludes a paper without an LLM call; a name the corpus uses but ChEMBL lacks
             # would otherwise drop real evidence with no trace.
@@ -424,7 +424,13 @@ async def _judge_pmid_drug_identity(
             log_label=f"pmid_drug_identity: {chembl_id} / PMID {result.pmid}",
             semaphore=semaphore,
         )
-        return result.pmid, "not_studied" if verdict is None else verdict
+        if verdict is None:
+            logger.warning(
+                "pmid_drug_identity: %s / PMID %s: excluding paper after an unusable answer",
+                chembl_id,
+                result.pmid,
+            )
+        return result.pmid, verdict
 
     decisions = await asyncio.gather(*(judge_one(result) for result in abstracts))
     return dict(decisions)
@@ -436,20 +442,20 @@ async def _judge_pmid_treats_disease(
     disease: str,
     abstracts: list["AbstractResult"],
     cache_dir: Path,
-) -> dict[str, bool]:
+) -> dict[str, bool | None]:
     """Return whether each PMID gave the drug IN ORDER TO treat this disease.
 
     Isolated one-question-per-abstract calls, cached by ChEMBL ID, PMID and disease. This is the therapeutic-target gate:
     left in the combined synthesize prompt, a related condition could grade as the candidate (sildenafil for neonatal
-    hypoxic-ischemic brain injury read as evidence for ischemic stroke). Missing or invalid responses fail closed as
-    ``False`` and are not cached.
+    hypoxic-ischemic brain injury read as evidence for ischemic stroke). Missing or invalid responses yield
+    ``None`` and are not cached.
     """
     if not abstracts:
         return {}
 
     semaphore = asyncio.Semaphore(_settings.rag_llm_concurrency)
 
-    async def judge_one(result: "AbstractResult") -> tuple[str, bool]:
+    async def judge_one(result: "AbstractResult") -> tuple[str, bool | None]:
         cache_params = {
             "chembl_id": chembl_id,
             "pmid": result.pmid,
@@ -473,10 +479,33 @@ async def _judge_pmid_treats_disease(
             log_label=f"pmid_treats_disease: {chembl_id} x {disease} / PMID {result.pmid}",
             semaphore=semaphore,
         )
+        if verdict is None:
+            logger.warning(
+                "pmid_treats_disease: %s x %s / PMID %s: excluding paper after an unusable answer",
+                chembl_id,
+                disease,
+                result.pmid,
+            )
+            return result.pmid, None
         return result.pmid, verdict == "treats"
 
     decisions = await asyncio.gather(*(judge_one(result) for result in abstracts))
     return dict(decisions)
+
+
+def _record_paper_check_failures(
+    failures: dict[str, PaperCheck],
+    drug_identity: dict[str, str | None],
+    on_topic: dict[str, bool | None],
+) -> None:
+    """Record the failed check per PMID, clearing earlier failures when a paper is screened again."""
+    for pmid, identity in drug_identity.items():
+        if identity is None:
+            failures[pmid] = "drug identity"
+        elif pmid in on_topic and on_topic[pmid] is None:
+            failures[pmid] = "disease treatment"
+        else:
+            failures.pop(pmid, None)
 
 
 def _validate_pmid_grade(value: object) -> PmidJudgment | None:
@@ -1236,6 +1265,8 @@ class RetrievalService:
         target_passers: int = LITERATURE_SCREEN_TARGET_PASSERS,
         adaptive: bool | None = None,
         recent_pass: bool | None = None,
+        *,
+        paper_check_failures: dict[str, PaperCheck] | None = None,
     ) -> list[AbstractResult]:
         """For a given drug, disease, and list of PMIDs, return the screening window of drug-named abstracts.
 
@@ -1262,6 +1293,7 @@ class RetrievalService:
                 papers without running the gates (the depth sweep in scripts/validation/compare_literature_shortlist.py
                 uses that). None takes the literature_deep_screening setting.
             recent_pass: Append the recent pass. None takes the literature_recent_pass setting.
+            paper_check_failures: If supplied, collect unresolved screening checks by PMID for reporting.
 
         After the window, the recent pass appends up to LITERATURE_RECENT_BUDGET rerank candidates published in
         the last LITERATURE_RECENT_YEARS that the window missed.
@@ -1444,6 +1476,7 @@ class RetrievalService:
                 disease,
                 [item[0] for item in baseline_scored[:top_k]],
                 target_passers,
+                paper_check_failures=paper_check_failures,
             )
 
         # The recent pass ranks the full rerank set; the trial reserve below may truncate baseline_scored to the window.
@@ -1465,8 +1498,14 @@ class RetrievalService:
             on_topic = await _judge_pmid_treats_disease(
                 chembl_id, pref_name, disease, exact_drug, self.cache_dir
             )
+            if paper_check_failures is not None:
+                _record_paper_check_failures(
+                    paper_check_failures, drug_identity, on_topic
+                )
             eligible_pmids = {
-                result.pmid for result in exact_drug if on_topic.get(result.pmid, False)
+                result.pmid
+                for result in exact_drug
+                if on_topic.get(result.pmid) is True
             }
             reserved = [item for item in scored if item[0].pmid in eligible_pmids][
                 :LITERATURE_TRIAL_REFERENCE_RESERVE
@@ -1544,6 +1583,8 @@ class RetrievalService:
         disease: str,
         ranked: list[AbstractResult],
         target_passers: int,
+        *,
+        paper_check_failures: dict[str, PaperCheck] | None = None,
     ) -> int:
         """Return how many of `ranked` to keep: read LITERATURE_SCREEN_BATCH papers at a time through the exact-drug and
         disease-treatment gates and stop at the first batch boundary where `target_passers` have passed both, or at the
@@ -1560,7 +1601,11 @@ class RetrievalService:
             on_topic = await _judge_pmid_treats_disease(
                 chembl_id, drug_names[0], disease, studied, self.cache_dir
             )
-            passers += sum(1 for r in studied if on_topic.get(r.pmid, False))
+            if paper_check_failures is not None:
+                _record_paper_check_failures(
+                    paper_check_failures, drug_identity, on_topic
+                )
+            passers += sum(1 for r in studied if on_topic.get(r.pmid) is True)
             reached = start + len(batch)
             if passers >= target_passers:
                 break
@@ -1610,7 +1655,7 @@ class RetrievalService:
             "llm_model": _settings.llm_model,
             # Bump when the relevance prompt or derived fields (direction rollup, strength cap) change, so stale judgments
             # cannot preserve behavior the new rules reject.
-            "logic_version": "per_pmid_class_and_target_gates_v10_simplified_gate",
+            "logic_version": "per_pmid_class_and_target_gates_v11_report_failures",
             "paper_judgment_versions": [
                 _PMID_DRUG_IDENTITY_LOGIC_VERSION,
                 _PMID_TREATS_DISEASE_LOGIC_VERSION,
@@ -1643,11 +1688,13 @@ class RetrievalService:
             ],
             self.cache_dir,
         )
+        paper_check_failures: dict[str, PaperCheck] = {}
+        _record_paper_check_failures(paper_check_failures, drug_identity, on_topic)
         gated_abstracts = [
             result
             for result in top_abstracts
             if drug_identity.get(result.pmid) == "studied"
-            and on_topic.get(result.pmid, False)
+            and on_topic.get(result.pmid) is True
         ]
         # Every paper that passed both gates is graded on its own before synthesis; the grade is authoritative for its
         # direction and design. A paper the grader could not grade is dropped (fail closed), and the summary is then not
@@ -1658,7 +1705,9 @@ class RetrievalService:
         graded_abstracts = [
             result for result in gated_abstracts if result.pmid in pmid_grades
         ]
-        grading_complete = len(graded_abstracts) == len(gated_abstracts)
+        checks_complete = not paper_check_failures and len(graded_abstracts) == len(
+            gated_abstracts
+        )
         # Same-trial reports in one direction count once; past the cap, code samples the rest by direction. Secondary
         # reports and unselected passers are evidence that exists but was not read, so neither is listed as contaminated.
         merged_abstracts, secondary_reports = merge_same_trial(
@@ -1691,7 +1740,7 @@ class RetrievalService:
             result.pmid
             for result in top_abstracts
             if drug_identity.get(result.pmid) == "class_level"
-            and on_topic.get(result.pmid, False)
+            and on_topic.get(result.pmid) is True
         ]
         if not synthesis_abstracts:
             summary = EvidenceSummary(
@@ -1706,10 +1755,15 @@ class RetrievalService:
                 supporting_pmids=[],
                 contradicting_pmids=[],
                 relevant_pmids=[],
-                contaminated_pmids=[result.pmid for result in top_abstracts],
+                contaminated_pmids=[
+                    result.pmid
+                    for result in top_abstracts
+                    if result.pmid not in paper_check_failures
+                ],
+                paper_check_failures=paper_check_failures,
                 neutral_pmids=[],
             )
-            if grading_complete:
+            if checks_complete:
                 cache_set(
                     "synthesize",
                     cache_params,
@@ -1814,7 +1868,11 @@ class RetrievalService:
         # are built here from this map, not emitted by the LLM, which removed a bucketing error that mis-placed a positive
         # trial as contradicting (BRAVE-I).
         verdicts = data.get("verdicts")
-        input_pmids = [r.pmid for r in top_abstracts if r.pmid not in unread_pmids]
+        input_pmids = [
+            r.pmid
+            for r in top_abstracts
+            if r.pmid not in unread_pmids and r.pmid not in paper_check_failures
+        ]
         synthesis_pmids = {r.pmid for r in synthesis_abstracts}
         # Relevant = anything not contaminated. "neutral" (PK/safety/mechanism, set by the per-paper grade) is relevant
         # but is excluded from study_count and from supporting AND contradicting below. synthesize never emits it.
@@ -1885,6 +1943,7 @@ class RetrievalService:
 
         data["relevant_pmids"] = relevant_pmids
         data["contaminated_pmids"] = contaminated_pmids
+        data["paper_check_failures"] = paper_check_failures
         data["supporting_pmids"] = supporting_pmids
         data["contradicting_pmids"] = contradicting_pmids
         data["neutral_pmids"] = neutral_pmids
@@ -2007,7 +2066,7 @@ class RetrievalService:
             summary.strength = "none"
             summary.direction = "none"
 
-        if grading_complete and synthesis_parsed:
+        if checks_complete and synthesis_parsed:
             cache_set(
                 "synthesize",
                 cache_params,

@@ -33,6 +33,7 @@ from indication_scout.services.trial_target import judge_trials_treat_disease
 logger = logging.getLogger(__name__)
 
 TrialRelevanceVerdict = Literal["relevant", "excluded", "combination"]
+TRIAL_DISEASE_CHECK_FAILED = "treats the disease (no usable answer)"
 
 
 class TrialRelevance(BaseModel):
@@ -72,7 +73,14 @@ async def classify_trials(
     remaining = [t for t in unique if t.nct_id not in result.verdicts]
 
     treats = await judge_trials_treat_disease(drug, disease, remaining, cache_dir)
-    exclude([t.nct_id for t in remaining if not treats.get(t.nct_id, False)], "treats the disease")
+    exclude(
+        [t.nct_id for t in remaining if treats.get(t.nct_id) is False],
+        "treats the disease",
+    )
+    exclude(
+        [t.nct_id for t in remaining if treats.get(t.nct_id) is None],
+        TRIAL_DISEASE_CHECK_FAILED,
+    )
     remaining = [t for t in remaining if t.nct_id not in result.verdicts]
 
     subtype = await judge_trials_approved_subtype(drug, remaining, approved_indications, cache_dir)

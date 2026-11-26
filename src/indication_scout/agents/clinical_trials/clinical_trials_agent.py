@@ -38,7 +38,10 @@ from indication_scout.models.model_clinical_trials import (
 from indication_scout.services.approval_check import ApprovalLabel
 from indication_scout.services.clinical_trials_summary import judge_ct_summary
 from indication_scout.services.dev_stage import dev_stage_phrase, judge_dev_stage
-from indication_scout.services.trial_relevance import classify_trials
+from indication_scout.services.trial_relevance import (
+    TRIAL_DISEASE_CHECK_FAILED,
+    classify_trials,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -252,7 +255,14 @@ async def run_clinical_trials_agent(
             drug_name, disease_name, all_trials, approved_indications or [], cache_dir
         )
         output.relevant_nct_ids = relevance.ncts("relevant")
-        output.contaminated_nct_ids = relevance.ncts("excluded")
+        excluded = relevance.ncts("excluded")
+        failed_ids = {
+            nct
+            for nct in excluded
+            if relevance.excluded_by.get(nct) == TRIAL_DISEASE_CHECK_FAILED
+        }
+        output.disease_check_failed_nct_ids = sorted(failed_ids)
+        output.contaminated_nct_ids = [nct for nct in excluded if nct not in failed_ids]
         output.combination_nct_ids = relevance.ncts("combination")
 
         # Collapse sibling registrations of one protocol (EU per-site/per-indication registrations) before anything
@@ -305,7 +315,7 @@ async def run_clinical_trials_agent(
         output.signals = derive_trial_signals(
             output,
             relevant_nct_ids=relevant_ids,
-            contaminated_nct_ids=contaminated_ids,
+            contaminated_nct_ids=contaminated_ids | failed_ids,
         )
         output.signals.superseded_registrations = superseded
         # dev_stage is an LLM judgment over nct/phase/status, cached per trial set; the deterministic dev_stage is

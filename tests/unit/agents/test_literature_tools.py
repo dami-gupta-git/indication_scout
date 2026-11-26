@@ -555,6 +555,13 @@ async def test_synthesize_reads_abstracts_from_store_and_returns_evidence():
     """synthesize reads abstracts written by semantic_search, merges in safety_search's result
     (called first in the chain), and returns one EvidenceSummary carrying both."""
     svc = _make_svc()
+    async def screened(*args, paper_check_failures, **kwargs):
+        paper_check_failures.update(
+            {"111": "drug identity", "333": "disease treatment"}
+        )
+        return SEMANTIC_RESULTS
+
+    svc.semantic_search.side_effect = screened
     safety_svc = _make_safety_svc()
     tools = build_literature_tools(svc=svc, db=MagicMock(), safety_svc=safety_svc)
     tool_map = {t.name: t for t in tools}
@@ -610,6 +617,7 @@ async def test_synthesize_reads_abstracts_from_store_and_returns_evidence():
     assert msg.artifact.study_count == 2
     assert msg.artifact.key_findings == ["Metformin reduces tumor growth"]
     assert msg.artifact.supporting_pmids == ["111", "222"]
+    assert msg.artifact.paper_check_failures == {"333": "disease treatment"}
     assert (
         msg.artifact.summary
         == "Moderate evidence supports metformin in colorectal cancer based on 2 RCTs."

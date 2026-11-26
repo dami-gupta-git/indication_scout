@@ -15,6 +15,7 @@ depend on which other trials shared its batch. Mirrors the per-paper gate the li
 from __future__ import annotations
 
 import asyncio
+import logging
 from pathlib import Path
 
 from indication_scout.config import get_settings
@@ -26,6 +27,8 @@ from indication_scout.services.trial_formatting import (
     format_arms_inline,
     format_primary_outcomes,
 )
+
+logger = logging.getLogger(__name__)
 
 _settings = get_settings()
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
@@ -40,18 +43,17 @@ async def judge_trials_treat_disease(
     disease: str,
     trials: list[Trial],
     cache_dir: Path = DEFAULT_CACHE_DIR,
-) -> dict[str, bool]:
+) -> dict[str, bool | None]:
     """Return {nct_id: whether the trial set out to treat this disease with this drug}.
 
-    Missing or invalid responses fail closed as ``False`` and are not cached, so a trial is dropped
-    rather than counted on an answer that could not be read.
+    Missing or invalid responses yield ``None`` and are not cached.
     """
     if not trials:
         return {}
 
     semaphore = asyncio.Semaphore(_settings.rag_llm_concurrency)
 
-    async def judge_one(trial: Trial) -> tuple[str, bool]:
+    async def judge_one(trial: Trial) -> tuple[str, bool | None]:
         cache_params = {
             "nct": trial.nct_id,
             "disease": disease,
@@ -77,6 +79,14 @@ async def judge_trials_treat_disease(
             log_label=f"trial_target: {drug} x {disease} / {trial.nct_id}",
             semaphore=semaphore,
         )
+        if verdict is None:
+            logger.warning(
+                "trial_target: %s x %s / %s: excluding trial after an unusable answer",
+                drug,
+                disease,
+                trial.nct_id,
+            )
+            return trial.nct_id, None
         return trial.nct_id, verdict == "treats"
 
     decisions = await asyncio.gather(*(judge_one(trial) for trial in trials))

@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.models.model_clinical_trials import Trial
 from indication_scout.services.trial_approved_subtype import (
     judge_trials_approved_subtype,
@@ -15,6 +16,36 @@ from indication_scout.services.trial_drug_role import judge_trial_drug_roles
 from indication_scout.services.trial_relevance import TrialRelevance, classify_trials
 
 TRIAL = Trial(nct_id="NCT00000001", title="Metformin in prediabetes")
+
+
+async def test_failed_disease_check_excludes_trial_until_retry(tmp_path):
+    llm = AsyncMock(
+        side_effect=[
+            json.dumps({"drug_role": "studied"}),
+            DataSourceError("llm", "empty response"),
+            json.dumps({"verdict": "treats"}),
+        ]
+    )
+    with (
+        patch("indication_scout.services.llm.query_small_llm", new=llm),
+        patch(
+            "indication_scout.services.trial_relevance.find_combination_only_trials",
+            new=AsyncMock(return_value=set()),
+        ),
+    ):
+        failed = await classify_trials(
+            "metformin", "prediabetes", [TRIAL], [], tmp_path
+        )
+        assert failed == TrialRelevance(
+            verdicts={TRIAL.nct_id: "excluded"},
+            excluded_by={TRIAL.nct_id: "treats the disease (no usable answer)"},
+        )
+        assert list((tmp_path / "trial_treats_disease").glob("*.json")) == []
+        recovered = await classify_trials(
+            "metformin", "prediabetes", [TRIAL], [], tmp_path
+        )
+        assert recovered == TrialRelevance(verdicts={TRIAL.nct_id: "relevant"})
+    assert llm.await_count == 3
 
 
 # --- drug role ---------------------------------------------------------------------------------------------------

@@ -152,6 +152,11 @@ class ClinicalTrialsOutput(BaseModel):
         ),
     )
 
+    disease_check_failed_nct_ids: list[str] = Field(
+        default_factory=list,
+        description="Trials excluded because the disease-treatment check gave no usable answer.",
+    )
+
     combination_nct_ids: list[str] = Field(
         default_factory=list,
         description=(

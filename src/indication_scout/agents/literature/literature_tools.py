@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from indication_scout.config import get_settings
 from indication_scout.data_sources.chembl import resolve_drug_name
 from indication_scout.models.model_drug_profile import DrugProfile
-from indication_scout.models.model_evidence_summary import EvidenceSummary
+from indication_scout.models.model_evidence_summary import EvidenceSummary, PaperCheck
 from indication_scout.services.drug_safety import DrugSafetyService
 from indication_scout.services.retrieval import AbstractResult, RetrievalService
 
@@ -128,10 +128,17 @@ def build_literature_tools(
             return "No PMIDs — call fetch_and_cache first.", []
         _t0 = time.perf_counter()
         chembl_id = await _get_chembl(drug_name)
+        failures: dict[str, PaperCheck] = {}
         results = await svc.semantic_search(
-            disease_name, chembl_id, pmids, db, date_before=date_before
+            disease_name,
+            chembl_id,
+            pmids,
+            db,
+            date_before=date_before,
+            paper_check_failures=failures,
         )
         store["abstracts"] = results
+        store["paper_check_failures"] = failures
         logger.info(
             "[LIT] semantic_search %s: %d abstracts", disease_name, len(results)
         )
@@ -212,6 +219,20 @@ def build_literature_tools(
             abstracts,
             approved_indications=approved_indications,
         )
+        # Synthesis rechecks its own inputs. Keep unresolved screening failures from outside that window.
+        synthesis_pmids = {abstract.pmid for abstract in abstracts}
+        screening_failures = {
+            pmid: check
+            for pmid, check in store.get("paper_check_failures", {}).items()
+            if pmid not in synthesis_pmids
+        }
+        if screening_failures:
+            evidence = evidence.model_copy(
+                update={
+                    "paper_check_failures": screening_failures
+                    | evidence.paper_check_failures
+                }
+            )
         # Merge the safety pass's result only if safety_search has already run: the LLM controls ordering, and
         # overwriting with defaults would drop a real withdrawn/harm signal. "safety_summary" in store is the
         # presence marker (set even when "" for a no-signal drug).

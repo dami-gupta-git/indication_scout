@@ -15,7 +15,10 @@ from tests.unit.services.cached_llm_contract import (
 
 @pytest.mark.parametrize("scenario", CACHED_CHECK_SCENARIOS)
 async def test_trial_target_cache_contract(
-    scenario: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    scenario: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     trial = Trial(nct_id="NCT00000001", title="Synthetic trial")
     await assert_cached_check(
@@ -34,9 +37,14 @@ async def test_trial_target_cache_contract(
         cached_value="treats",
         result={trial.nct_id: True},
         invalid_reply={"verdict": "unlisted"},
-        failure_result={trial.nct_id: False},
+        failure_result={trial.nct_id: None},
         wrong_cache={"verdict": "not_treats"},
         scenario=scenario,
         tmp_path=tmp_path,
         monkeypatch=monkeypatch,
     )
+    if scenario in {"invalid_reply", "data_source_error"}:
+        assert (
+            "trial_target: metformin x Alzheimer disease / NCT00000001: "
+            "excluding trial after an unusable answer"
+        ) in caplog.text

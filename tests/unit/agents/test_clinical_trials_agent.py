@@ -229,7 +229,9 @@ def _stub_post_loop_judgments(monkeypatch):
     _set_relevance(monkeypatch, {})
 
 
-def _set_relevance(monkeypatch, verdicts: dict[str, str]) -> list[dict]:
+def _set_relevance(
+    monkeypatch, verdicts: dict[str, str], *, excluded_by: dict[str, str] | None = None
+) -> list[dict]:
     """Stub the per-trial classification with fixed verdicts; returns the list of recorded calls."""
     from indication_scout.agents.clinical_trials import clinical_trials_agent as cta
     from indication_scout.services.trial_relevance import TrialRelevance
@@ -238,9 +240,14 @@ def _set_relevance(monkeypatch, verdicts: dict[str, str]) -> list[dict]:
 
     async def _classify(drug, disease, trials, approved, cache_dir):
         calls.append(
-            {"drug": drug, "disease": disease, "trials": [t.nct_id for t in trials], "approved": approved}
+            {
+                "drug": drug,
+                "disease": disease,
+                "trials": [t.nct_id for t in trials],
+                "approved": approved,
+            }
         )
-        return TrialRelevance(verdicts=verdicts)
+        return TrialRelevance(verdicts=verdicts, excluded_by=excluded_by or {})
 
     monkeypatch.setattr(cta, "classify_trials", _classify)
     return calls
@@ -719,11 +726,21 @@ async def test_relevance_fields_and_filtered_signals_assembled(monkeypatch):
             Trial(nct_id="NCT_CONTAM", phase="Phase 3", overall_status="COMPLETED"),
         ],
     )
-    calls = _set_relevance(monkeypatch, {"NCT_REL": "relevant", "NCT_CONTAM": "excluded"})
+    search = SearchTrialsResult(
+        total_count=1,
+        trials=[
+            Trial(nct_id="NCT_FAILED", phase="Phase 3", overall_status="RECRUITING")
+        ],
+    )
+    calls = _set_relevance(
+        monkeypatch,
+        {"NCT_REL": "relevant", "NCT_CONTAM": "excluded", "NCT_FAILED": "excluded"},
+        excluded_by={"NCT_FAILED": "treats the disease (no usable answer)"},
+    )
     finalize = FinalizeClinicalTrialsArtifact()
     messages = [
         HumanMessage(content="Analyze somedrug in somedisease"),
-        _tool_msg("search_trials", SEARCH),
+        _tool_msg("search_trials", search),
         _tool_msg("get_completed", completed),
         _tool_msg("get_landscape", LANDSCAPE),
         _tool_msg("finalize_analysis", finalize),
@@ -738,19 +755,28 @@ async def test_relevance_fields_and_filtered_signals_assembled(monkeypatch):
         {
             "drug": "somedrug",
             "disease": "somedisease",
-            "trials": ["NCT_REL", "NCT_CONTAM"],
+            "trials": ["NCT_REL", "NCT_CONTAM", "NCT_FAILED"],
             "approved": ["approved disease"],
         }
     ]
     assert output.relevant_nct_ids == ["NCT_REL"]
     assert output.contaminated_nct_ids == ["NCT_CONTAM"]
+    assert output.disease_check_failed_nct_ids == ["NCT_FAILED"]
     assert output.combination_nct_ids == []
-    assert output.relevance_reasoning == "Relevant trials: NCT_REL. Excluded trials: NCT_CONTAM."
+    assert (
+        output.relevance_reasoning
+        == "Relevant trials: NCT_REL. Excluded trials: NCT_CONTAM."
+    )
     # Signals computed from the RELEVANT set only: the contaminating Phase 3 is dropped.
     assert output.signals is not None
     assert output.signals.highest_completed_phase == "Phase 2"
     assert output.signals.has_completed_phase3 is False
     assert output.signals.completed_phase3_nct_ids == []
+    assert output.signals.active_phase3_nct_ids == []
+    assert output.search_coverage is not None
+    assert output.search_coverage.classified_records == 0
+    assert output.search_coverage.unreviewed_records == 1
+    assert output.search_coverage.coverage_complete is False
 
 
 async def test_first_approval_reaches_agent_task_message():
