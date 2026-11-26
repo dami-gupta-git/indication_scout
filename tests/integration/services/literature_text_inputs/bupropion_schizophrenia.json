@@ -1,0 +1,398 @@
+{
+ "source_run": "test_reports/bupropion_2026-11-26_13-00-42.json",
+ "drug": "bupropion",
+ "chembl_id": "CHEMBL894",
+ "disease": "schizophrenia",
+ "approved_indications": [
+  "major depressive disorder",
+  "nicotine dependence",
+  "seasonal affective disorder",
+  "smoking cessation"
+ ],
+ "abstracts": [
+  {
+   "pmid": "12826985",
+   "title": "Neurochemical and psychotropic effects of bupropion in healthy male subjects.",
+   "abstract": "Bupropion is a weak inhibitor of noradrenaline (NE) and dopamine (DA) reuptake and has no direct action on serotonin (5-HT) neuronal elements. In the rat brain, bupropion suppresses NE neuron firing activity via the activation of alpha(2)-adrenoceptors and increases that of 5-HT neurons through an indirect action on NE neurons. Twenty-five healthy young male volunteers, with no previous history of psychiatric disorders, were randomized to one of four 7-day regimens: placebo, bupropion (150 mg) once daily, bupropion (150 mg) twice a day, and methylphenidate SR (20 mg daily). To assess the activity of the NE reuptake process, the blood pressure response to intravenous tyramine was determined. A decrease in the systolic pressure response to tyramine was considered evidence of NE reuptake inhibition. Effects on 5-HT reuptake were assessed by measuring whole blood 5-HT concentration, with a decrease serving as an index of 5-HT reuptake blockade. The Profile of Mood States (POMS) scale was used to assess behavioral and psychological changes. Neither bupropion nor methylphenidate altered the tyramine pressor response, in contrast to previous data that demonstrated decreases were obtained with NE reuptake inhibitors. Neither drug modified 5-HT concentrations. However, POMS scores revealed that bupropion at a dosage of 150 mg/day increased composedness, agreeability, and energy, whereas 300 mg/day improved only attention. In contrast, methylphenidate improved only energy. These data provide no evidence that bupropion acts as an inhibitor of NE or 5-HT reuptake in healthy humans. Presumably it enhances synaptic availability of NE by increasing release. Yet, because its behavioral profile is different from that of methylphenidate, it may not share all the biochemical properties of psychostimulants.",
+   "similarity": 0.7115801213231356,
+   "pubtype": [
+    "Clinical Trial",
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2003
+  },
+  {
+   "pmid": "12079730",
+   "title": "A placebo controlled trial of bupropion for smoking cessation in schizophrenia.",
+   "abstract": "BACKGROUND: Schizophrenic patients have high rates of cigarette smoking compared with the general population. We compared sustained-release (SR) bupropion with placebo for smoking cessation in patients with schizophrenic disorders. We also examined how antipsychotic class predicts smoking cessation outcomes with bupropion. METHODS: Thirty-two subjects meeting DSM-IV criteria for schizophrenia or schizoaffective disorder and nicotine dependence were randomized to bupropion SR (BUP, 300 mg/day) or placebo (PLA). Outcomes included treatment retention, smoking abstinence rates, expired breath carbon monoxide (CO) levels, psychotic symptoms, and medication side effects. RESULTS: Bupropion significantly increased trial endpoint 7-day point prevalence smoking abstinence rates compared with placebo [BUP, 8/16 (50.0%), PLA, 2/16 (12.5%); chi(2) = 5.24, df = 1, p <.05], and reduced CO levels during the trial [Medication x Time interaction; Z = 3.09, p <.01]. Positive schizophrenia symptoms were not altered by BUP, but negative symptoms were significantly reduced. Atypical antipsychotic drug treatment enhanced smoking cessation responses to BUP. Major side effects were dry mouth, gastrointestinal symptoms, headache, and insomnia. CONCLUSIONS: Our results suggest that 1) BUP enhances smoking abstinence rates compared with PLA in nicotine-dependent schizophrenic smokers; 2) BUP is well-tolerated and safe for use in these patients; and 3) atypical antipsychotics may enhance smoking cessation outcomes with BUP.",
+   "similarity": 0.7000006778386391,
+   "pubtype": [
+    "Clinical Trial",
+    "Comparative Study",
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, Non-U.S. Gov't",
+    "Research Support, U.S. Gov't, Non-P.H.S.",
+    "Research Support, U.S. Gov't, P.H.S."
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2002
+  },
+  {
+   "pmid": "11694208",
+   "title": "A pilot trial of bupropion added to cognitive behavioral therapy for smoking cessation in schizophrenia.",
+   "abstract": "The purpose of this study was to investigate the effect of adding sustained-release (SR) bupropion to cognitive behavioral therapy (CBT) on smoking behavior and stability of psychiatric symptoms in patients with schizophrenia. We conducted a 3-month, double-blind, placebo-controlled trial of bupropion SR, 150 mg/day, added to a concurrent CBT program with 3-month follow-up in 19 stable outpatients with schizophrenia who wanted to quit smoking. Eighteen subjects completed the trial. Bupropion treatment was associated with significantly greater reduction in smoking, as measured by self-report verified by expired-air carbon monoxide (6/9 subjects, 66%), than placebo (1/9 subjects, 11%) during the 3-month active treatment period and the 3-month follow-up period. One subject in the bupropion group (11%) and no subjects in the placebo group achieved sustained tobacco abstinence for the 6-month trial. Bupropion treatment was associated with improvement in negative symptoms and greater stability of psychotic and depressive symptoms, compared with placebo, during the quit attempt. Subjects in the bupropion group experienced significant weight loss, compared with those on placebo during the smoking cessation attempt. These data suggest that bupropion SR, 150 mg/day, combined with CBT, may facilitate smoking reduction in patients with schizophrenia while stabilizing psychiatric symptoms during a quit attempt.",
+   "similarity": 0.6909878870939722,
+   "pubtype": [
+    "Clinical Trial",
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, Non-U.S. Gov't",
+    "Research Support, U.S. Gov't, P.H.S."
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2001
+  },
+  {
+   "pmid": "17632223",
+   "title": "A 12-week double-blind, placebo-controlled study of bupropion sr added to high-dose dual nicotine replacement therapy for smoking cessation or reduction in schizophrenia.",
+   "abstract": "The objective of this study was to examine whether there is a benefit of adding bupropion SR to high-dose combination nicotine replacement therapy (NRT) and weekly group cognitive behavioral therapy (CBT) for smoking reduction or cessation in schizophrenia. Fifty-one adult smokers with schizophrenia were randomly assigned to a 12-week trial of bupropion SR 300 mg/d or placebo added to transdermal nicotine patch, nicotine polacrilex gum, and CBT. The treatment goal was smoking cessation. The primary outcome measure was biochemically confirmed 7-day point-prevalence of 50% to 100% smoking reduction at week 12. Secondary outcomes were biochemically confirmed tobacco abstinence and change from baseline in expired air carbon monoxide (CO) and psychiatric symptoms. Subjects on bupropion + NRT had a greater rate of 50% to 100% smoking reduction at weeks 12 (60% vs. 31%; P = 0.036) and 24, a lower expired air CO in the treatment and follow-up periods, (F = 13.8; P < 0.001) and a greater continuous abstinence rate at week 8, before NRT taper, (52% vs. 19%; P = 0.014). However, relapse rates in subjects on bupropion + dual NRT were 31% during NRT taper (weeks 8-12) and 77% at the 12-month follow-up. Abstinence rates did not differ by treatment group at weeks 12 (36% vs. 19%), 24 (20% vs. 8%), or 52 (12% vs. 8%). Because abstinence rates were high during treatment with combination pharmacotherapy and relapse rates were very high during taper and after discontinuation of treatment, study of longer term treatment with combination pharmacotherapy and CBT for sustained abstinence is warranted in those who attain initial abstinence with this intervention.",
+   "similarity": 0.6584897211913244,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, N.I.H., Extramural",
+    "Research Support, U.S. Gov't, P.H.S."
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2007
+  },
+  {
+   "pmid": "15876899",
+   "title": "A double-blind placebo-controlled trial of bupropion sustained-release for smoking cessation in schizophrenia.",
+   "abstract": "The objective of this study was to examine the efficacy of bupropion for smoking cessation in patients with schizophrenia. Adults with schizophrenia who smoked more than 10 cigarettes per day and wished to try to quit smoking were recruited from community mental health centers, enrolled in a 12-week group cognitive behavioral therapy intervention, and randomly assigned to receive either bupropion sustained-release 300 mg/d or identical placebo. Fifty-three adults, 25 on bupropion and 28 on placebo, were randomized, completed at least 1 postbaseline assessment and were included in the analysis. The primary outcome measures were 7-day point prevalence abstinence in the week after the quit date (week 4) and at the end of the intervention (week 12). Subjects in the bupropion group were significantly more likely to be abstinent for the week after the quit date (36% [9/25] vs. 7% [2/28], P = 0.016) and at end of the intervention (16% [4/25] vs. 0%, P = 0.043). Subjects in the bupropion group also had a higher rate of 4-week continuous abstinence (weeks 8-12) (16% [4/25] vs. 0%, P = 0.043) and a longer duration of abstinence (4.2 [3.2] weeks vs. 1.8 [0.96] weeks, t = 2.30, P = 0.037). The effect of bupropion did not persist after discontinuation of treatment. Subjects in the bupropion group had no worsening of clinical symptoms and had a trend toward improvement in depressive and negative symptoms. We conclude that bupropion does not worsen clinical symptoms of schizophrenia and is modestly effective for smoking cessation in patients with schizophrenia. The relapse rate is high after treatment discontinuation.",
+   "similarity": 0.6566646433165448,
+   "pubtype": [
+    "Clinical Trial",
+    "Comparative Study",
+    "Journal Article",
+    "Multicenter Study",
+    "Randomized Controlled Trial",
+    "Research Support, N.I.H., Extramural",
+    "Research Support, Non-U.S. Gov't",
+    "Research Support, U.S. Gov't, P.H.S."
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2005
+  },
+  {
+   "pmid": "34735098",
+   "title": "A Double-Blind, Placebo-Controlled Trial of Bupropion Add-on to Olanzapine or Risperidone in Overweight Individuals With Schizophrenia.",
+   "abstract": "BACKGROUND: Weight gain due to antipsychotics is a challenging clinical problem because, to date, no effective pharmacological strategies have been found. Bupropion is often used in people with schizophrenia for smoking cessation and is well tolerated. However, studies on its use as weight loss treatment are scarce. The aim of the study was to examine the effectiveness of bupropion as a single weight loss treatment in overweight individuals maintained on long-term olanzapine or risperidone. METHODS: This randomized, double-blind, placebo-controlled, 8-week study included 26 overweight (body mass index \u226527 kg/m2) individuals with schizophrenia maintained on olanzapine (10-20 mg/d) or risperidone (2-4 mg/d). Participants were randomly allocated to a study group that received bupropion (150-300 mg/d) or to a placebo group. The positive and Negative Syndrome Scale and the Clinical Global Impression-Severity Scale were used to assess severity of psychosis at baseline and end of study (8 weeks). RESULTS: Bupropion addition, but not placebo, was associated with a significant reduction in body weight. Severity of psychotic symptoms was not altered in either group. CONCLUSIONS: The results demonstrate the efficacy of bupropion, compared with placebo, in patients maintained on chronic treatment with olanzapine or risperidone, both known to be major contributors to significant weight gain.",
+   "similarity": 0.6456208231343886,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": null
+  },
+  {
+   "pmid": "18096137",
+   "title": "A placebo-controlled trial of bupropion combined with nicotine patch for smoking cessation in schizophrenia.",
+   "abstract": "BACKGROUND: Individuals with schizophrenia smoke at higher rates (58%-88%) than the general population (approximately 22%), and have difficulty quitting. We determined whether the combination of sustained-release (SR) bupropion (BUP) with the transdermal nicotine patch (TNP) was well-tolerated and superior to placebo (PLO)+TNP for smoking cessation in schizophrenia. METHODS: A 10-week, double-blind, placebo-controlled trial of BUP (300 mg/day) in combination with TNP (21 mg/24h) for 58 outpatient smokers with schizophrenia was conducted. Primary outcome measures were continuous smoking abstinence in the last 4 weeks of the trial (Days 43-70) and 7-day point prevalence abstinence at 6 months post-target quit date (TQD) (week 26). RESULTS: Smokers assigned to the BUP+TNP group (n = 29) were more likely to achieve continuous smoking abstinence (8/29, 27.6%) than the PLO+TNP group (n = 29, 1/29, 3.4%) [Fisher's Exact Test, p < .05]; at 6-months post-TQD, 4/29 (13.8%) versus 0/29 (0.0%) achieved 7-day point prevalence smoking abstinence (p = .11). Neither bupropion SR nor smoking abstinence significantly altered the positive or negative symptoms of schizophrenia. The combination was well-tolerated in smokers with schizophrenia. CONCLUSIONS: Combination therapy with bupropion SR+TNP versus placebo+TNP is well-tolerated and significantly improved short-term smoking abstinence in smokers with schizophrenia.",
+   "similarity": 0.6439044772737845,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, N.I.H., Extramural",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2008
+  },
+  {
+   "pmid": "21475970",
+   "title": "Effects of contingency management and bupropion on cigarette smoking in smokers with schizophrenia.",
+   "abstract": "RATIONALE: Individuals with schizophrenia have high smoking-related morbidity and mortality rates and need powerful and innovative smoking cessation interventions. OBJECTIVES: This proof-of-concept study investigated the feasibility and initial efficacy of combining a contingency management intervention with bupropion to reduce smoking in people with schizophrenia. METHODS: Using a double-blind, placebo-controlled, between-groups design, 57 non-treatment-seeking participants were randomized to receive 300\u00a0mg/day bupropion or placebo. One week later, participants were randomized to a contingency management (CM) intervention in which reductions in urinary cotinine levels were reinforced, or a non-contingent reinforcement (NR) condition in which session attendance was reinforced, regardless of cotinine level. Over the 22-day study period, participants visited the laboratory approximately three times per week to provide urine samples for analysis of cotinine levels, to give breath samples for analysis of carbon monoxide (CO) levels, and to report number of cigarettes smoked per day, nicotine withdrawal symptoms, cigarette craving, and psychiatric symptoms. RESULTS: Cotinine and CO levels significantly decreased during the study period in participants randomized to the CM condition, but not the NR condition. Bupropion did not reduce cotinine levels or increase the efficacy of CM. Cigarette craving and psychiatric symptom levels significantly decreased during the study in all groups. CONCLUSIONS: The results of this study indicate the efficacy and feasibility of this CM intervention for reducing smoking in individuals with schizophrenia.",
+   "similarity": 0.5896695430719945,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, N.I.H., Extramural"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2011
+  },
+  {
+   "pmid": "21535998",
+   "title": "Bupropion sustained release added to group support for smoking cessation in schizophrenia: a new randomized trial and a meta-analysis.",
+   "abstract": "OBJECTIVE: To clarify the efficacy and tolerability of bupropion sustained release (SR) for the treatment of cigarette smoking in people with schizophrenia. METHOD: The first study is a double-blind, placebo-controlled clinical trial with 32 outpatients from the Maryland Psychiatric Research Center. From May 2003 to July 2007, clinically stable people with a DSM-IV diagnosis of schizophrenia or schizoaffective disorder who smoked at least 10 cigarettes per day and who were interested in quitting smoking or cutting down were recruited for participation. All participated in a 9-week support group and were randomly assigned to receive 12 weeks of bupropion SR or placebo. The primary outcome measure was 4 weeks' sustained abstinence over the last 4 study weeks. Secondary outcome measures included decrease in smoking behavior and change in symptoms, neuropsychological performance, and side effects. In the second study, we performed an electronic literature search of MEDLINE in September 2008. Articles in English published between 2003 and 2008 were searched for the terms schizophrenia, bupropion SR, and smoking. Bibliographies of studies identified through the MEDLINE search were also examined. Case reports, open-label studies, crossover studies, and studies using nonstandard dosing of bupropion SR were excluded. In this way, 4 studies similar in methodology to the currently presented clinical trial were identified and the individual data combined in a meta-analysis. A random effects meta-analysis using Comprehensive Meta-Analysis software was used to obtain a pooled estimate of the odds ratio for 4-week smoking abstinence between bupropion SR and placebo. RESULTS: There were no significant results on the primary or secondary smoking measures for the clinical trial, although a numeric advantage favored the bupropion SR group. There were no significant findings for secondary symptom or side effect measures and no significant change in neuropsychological performance. For the meta-analysis totaling 226 subjects, there were significant findings in favor of bupropion SR. The pooled estimate of the odds ratio for 4-week abstinence was 2.7 (95% CI, 1.3 to 5.7; P = .009), and clinically significant greater smoking reduction in the bupropion SR group, with pooled difference estimates increasing over time between groups, became statistically significant by week 5 of study medication (P < .02). CONCLUSIONS: New clinical trial data and a meta-analysis strongly support the tolerability and efficacy of bupropion SR for the treatment of cigarette smoking in people with schizophrenia TRIAL REGISTRATION: clinicaltrials.gov Identifier: NCT00176449.",
+   "similarity": 0.5585249809095363,
+   "pubtype": [
+    "Journal Article",
+    "Meta-Analysis",
+    "Randomized Controlled Trial",
+    "Research Support, N.I.H., Extramural",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2012
+  },
+  {
+   "pmid": "21112185",
+   "title": "Smoking history and motivation to quit in smokers with schizophrenia in a smoking cessation program.",
+   "abstract": "OBJECTIVE: The present study sought to better understand the relationships among smoking history, motivation to change, and smoking cessation outcomes in people with schizophrenia who smoke. METHOD: We examined smoking and quit history, negative consequences due to smoking, readiness to change, smoking temptation, and confidence to quit in a sample of people diagnosed with schizophrenia or schizoaffective disorder according to DSM-IV criteria who were participating in a larger randomized trial of bupropion SR and a psychoeducational intervention for smoking cessation. Data were collected from June 2003 to May 2005. RESULTS: At baseline, participants reported high levels of nicotine dependence and daily smoking, as well as multiple recent and lifetime quit attempts that were generally brief in nature. Participants were most concerned about the health effects of smoking and endorsed reasons for smoking related to coping with negative affect and boredom. Most participants reported wanting to quit smoking, but the sample generally reported low levels of confidence in their ability to quit. During the course of participation in the intervention, self-efficacy to quit increased while temptation to smoke decreased; however readiness to quit remained unchanged. CONCLUSION: Smoking cessation programs for people with schizophrenia should focus on teaching coping skills for negative affect, boredom, and specific \"high risk situations\" for smoking in addition to education, medication, or nicotine replacement therapy. Further, cessation efforts may benefit from directly addressing low self-efficacy for quitting, rather than readiness for change alone, among people with schizophrenia.",
+   "similarity": 0.5379537870550791,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, U.S. Gov't, Non-P.H.S."
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2011
+  },
+  {
+   "pmid": "16187778",
+   "title": "Independent effects of tobacco abstinence and bupropion on cognitive function in schizophrenia.",
+   "abstract": "OBJECTIVE: The objective of this study was to examine the effects of tobacco abstinence and bupropion treatment on cognitive functioning in adult smokers with schizophrenia in the setting of a randomized, double-blind, placebo-controlled clinical trial of bupropion for smoking cessation. METHOD: Fifty-three adults with schizophrenia (DSM-IV) took part in a trial of bupropion for smoking cessation. Subjects were enrolled in the study from August 1999 to March 2003. Forty-five subjects remained in the trial at week 4; 41 subjects, 19 taking bupropion and 22 taking placebo, completed the baseline and week 4 cognitive assessments and were included in the analysis of adjusted effects of abstinence and bupropion treatment on cognitive function. RESULTS: Controlling for bupropion treatment and baseline performance, 7 days of tobacco abstinence was associated with slowed motor speed (finger tapping) but was not associated with worsening of performance on tests of attention (AX Continuous Performance Test [AX-CPT]), verbal learning and memory (California Verbal Learning Test [CVLT]), working memory (digit span), or executive function/inhibition (Stroop) and was not associated with worsening of any clinical measures. Controlling for abstinence status, bupropion was associated with reduction (improvement) in reaction time variability on the AX-CPT and with reduction in perseverative errors on the CVLT. CONCLUSION: We conclude that 1 week of tobacco abstinence is associated with slowed motor speed but is not associated with detectable worsening in performance on a range of neuropsychological tests or clinical symptoms in the subset of patients who were able to quit smoking. We also conclude that bupropion treatment may be associated with improvement in variability of attention.",
+   "similarity": 0.5356864166608856,
+   "pubtype": [
+    "Comparative Study",
+    "Journal Article",
+    "Randomized Controlled Trial"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2005
+  },
+  {
+   "pmid": "19995670",
+   "title": "Preliminary effects of bupropion and the promoter region (HTTLPR) serotonin transporter (SLC6A4) polymorphism on smoking behavior in schizophrenia.",
+   "abstract": "In the current study, we investigated how individual variants in the serotonin promoter gene, previously associated with smoking cessation and linked to anxiety-related personality traits, were associated with individual differences in responsiveness to bupropion and cognitive behavioral therapy (CBT) in a clinical population. We hypothesize that subjects with the long allele may be less responsive to treatment. Altogether 61 schizophrenic patients (46 M, 15 F) on stable neuroleptic medication were initially enrolled in a smoking reduction program (prospective, double-blind, placebo-controlled) including cognitive behavioral therapy plus placebo or CBT plus bupropion. Additionally, subjects were genotyped for a polymorphism in the serotonin transporter (SLC6A4). Thirty-two subjects (23 M, 9 F) completed a 14-week course of treatment. While both groups of subjects demonstrated significant reductions in smoking behavior due to CBT, subjects receiving bupropion did not show significant differences in smoking behavior when compared to placebo. In addition, analysis by SPSS repeated measures multivariate showed a significant sex by SLC6A4 genotype interaction on the number of cigarettes smoked. Only male subjects with at least one short promoter region allele (short/short and short/long combined) showed a reduction in cigarette consumption as a result of treatment. This study provides preliminary evidence of how polymorphisms in the serotonin transporter can be informative in predicting individual responses to smoking reduction therapy.",
+   "similarity": 0.5321439710060211,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2010
+  },
+  {
+   "pmid": "24201231",
+   "title": "Risks and benefits of bupropion treatment in schizophrenia: a systematic review of the current literature.",
+   "abstract": "BACKGROUND: Bupropion inhibits the reuptake of norepinephrine and dopamine, which are involved in the pathogenesis of affective, cognitive, and psychomotor impairment in schizophrenia. Because of reports on bupropion-associated psychoses, it is reluctantly used in schizophrenic patients. Risks and benefits, however, have never been comprehensively reviewed. OBJECTIVE: The objectives of this study were to evaluate the efficacy of bupropion on depression, negative symptoms, cognition, and smoking habits in schizophrenia and to appraise safety aspects. METHODS: MEDLINE OVID/PubMed, scholar.google.com and the Cochrane Database were screened for the keywords (\"bupropion\"/\"wellbutrin\"/\"elontril\"/\"zyban\") and (\"psychosis\"/\"schizophrenia\"/\"psychotic disorder\"). STUDY SELECTION: A total of 13 randomized controlled trials (28 publications), 3 open prospective evaluations, 5 multiple case reports, 22 single case reports, and 6 review articles were incorporated in the final analysis. DATA EXTRACTION: Information on patient population, age, diagnosis, bupropion dose and formulation, antipsychotic and concomitant medication, adverse events and treatment outcomes regarding psychosis, affective and negative symptoms, cognition, and smoking habits were collected from the published reports. RESULTS: A total of 30 cases of bupropion-induced psychoses have been published, 17 (57%) of which were associated with the immediate-release drug formulation and 28 (93%) of which occurred without concomitant antipsychotic medication. In comparison, 229 schizophrenic patients on stable antipsychotic regimens were successfully treated with bupropion and experienced marked clinical improvement without developing psychosis. Pharmacokinetic interactions with antipsychotics were rare, whereas electroencephalographic abnormalities occurred frequently. CONCLUSIONS: In schizophrenic patients treated with bupropion in addition to antipsychotics, the risk for bupropion-induced psychoses seems negligible. The efficacy of a combined dopamine and norepinephrine agonist in schizophrenia is biologically plausible. Further trials involving bupropion should integrate neurobiological methods and focus on negative symptoms and cognitive deficits in schizophrenia.",
+   "similarity": 0.8191804225554875,
+   "pubtype": [
+    "Case Reports",
+    "Journal Article",
+    "Research Support, Non-U.S. Gov't",
+    "Systematic Review"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2013
+  },
+  {
+   "pmid": "26310877",
+   "title": "Predictors of smoking reduction outcomes in a sample of 287 patients with schizophrenia spectrum disorders.",
+   "abstract": "Many studies have investigated whether a type of antipsychotics or type of adjuvant is associated with smoking reduction in patients with schizophrenia. However, there has been no study exploring a comprehensive range of factors related to smoking reduction in schizophrenia patients. We analyzed a dataset of 287 smoking patients with schizophrenia who participated in an 8-week open-label study with high- (n\u00a0=\u00a090) or low-dose nicotine dermal patches (n\u00a0=\u00a0132) or bupropion (n\u00a0=\u00a065). A logistic regression model and a linear mixed model were used to explore factors associated with the outcomes of smoking cessation and reduction, i.e., the number of cigarettes smoked and the level of nicotine dependence. The total cessation rate was 6.3\u00a0% (18/287). There were no significant predictors of cessation. The time effect of reduction was significant during the program (p\u00a0=\u00a00.001). Type of antipsychotics (p\u00a0=\u00a00.018), readiness to quit (p\u00a0=\u00a00.014), baseline number of cigarettes smoked per day (p\u00a0=\u00a00.001), and nicotine dependence level (p\u00a0=\u00a00.001) were significantly associated with smoking reduction. Patients on first-generation antipsychotics (n\u00a0=\u00a0129) or clozapine (n\u00a0=\u00a070) reduced their smoking more than those on non-clozapine second-generation antipsychotics (n\u00a0=\u00a074). Patients in the preparation stage (n\u00a0=\u00a097) or in the contemplation (n\u00a0=\u00a070) reduced their smoking more than those in the precontemplation stage (n\u00a0=\u00a0120). The mechanisms of tobacco addiction need to be better understood for further development of effective cessation programs in patients with schizophrenia.",
+   "similarity": 0.48593431423519096,
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2017
+  },
+  {
+   "pmid": "33213541",
+   "title": "Exploration of baseline and early changes in neurocognitive characteristics as predictors of treatment response to bupropion, sertraline, and placebo in the EMBARC clinical trial.",
+   "abstract": "BACKGROUND: Treatment for major depressive disorder (MDD) is imprecise and often involves trial-and-error to determine the most effective approach. To facilitate optimal treatment selection and inform timely adjustment, the current study investigated whether neurocognitive variables could predict an antidepressant response in a treatment-specific manner. METHODS: In the two-stage Establishing Moderators and Biosignatures of Antidepressant Response for Clinical Care (EMBARC) trial, outpatients with non-psychotic recurrent MDD were first randomized to an 8-week course of sertraline selective serotonin reuptake inhibitor or placebo. Behavioral measures of reward responsiveness, cognitive control, verbal fluency, psychomotor, and cognitive processing speeds were collected at baseline and week 1. Treatment responders then continued on another 8-week course of the same medication, whereas non-responders to sertraline or placebo were crossed-over under double-blinded conditions to bupropion noradrenaline/dopamine reuptake inhibitor or sertraline, respectively. Hamilton Rating for Depression scores were also assessed at baseline, weeks 8, and 16. RESULTS: Greater improvements in psychomotor and cognitive processing speeds within the first week, as well as better pretreatment performance in these domains, were specifically associated with higher likelihood of response to placebo. Moreover, better reward responsiveness, poorer cognitive control and greater verbal fluency were associated with greater likelihood of response to bupropion in patients who previously failed to respond to sertraline. CONCLUSION: These exploratory results warrant further scrutiny, but demonstrate that quick and non-invasive behavioral tests may have substantial clinical value in predicting antidepressant treatment response.",
+   "similarity": 0.4640056658654299,
+   "pubtype": [
+    "Randomized Controlled Trial",
+    "Journal Article",
+    "Research Support, N.I.H., Extramural",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "relevance"
+   ],
+   "pub_year": 2022
+  },
+  {
+   "pmid": "38433530",
+   "title": "Efficacy and safety of established and off-label ADHD drug therapies for cognitive impairment or attention-deficit hyperactivity disorder symptoms in bipolar disorder: A systematic review by the ISBD Targeting Cognition Task Force.",
+   "abstract": "BACKGROUND: Abnormalities in dopamine and norepinephrine signaling are implicated in cognitive impairments in bipolar disorder (BD) and attention-deficit hyperactivity disorder (ADHD). This systematic review by the ISBD Targeting Cognition Task Force therefore aimed to investigate the possible benefits on cognition and/or ADHD symptoms and safety of established and off-label ADHD therapies in BD. METHODS: We included studies of ADHD medications in BD patients, which involved cognitive and/or safety measures. We followed the procedures of the Preferred Reporting Items for Systematic Reviews and Meta-Analysis (PRISMA) 2020 statement. Searches were conducted on PubMed, Embase and PsycINFO from inception until June 2023. Two authors reviewed the studies independently using the Revised Cochrane Collaboration's Risk of Bias tool for Randomized trials. RESULTS: Seventeen studies were identified (N\u2009=\u20092136), investigating armodafinil (k\u2009=\u20094, N\u2009=\u20091581), methylphenidate (k\u2009=\u20094, N\u2009=\u200984), bupropion (k\u2009=\u20094, n\u2009=\u2009249), clonidine (k\u2009=\u20091, n\u2009=\u200970), lisdexamphetamine (k\u2009=\u20091, n\u2009=\u200925), mixed amphetamine salts (k\u2009=\u20091, n\u2009=\u200930), or modafinil (k\u2009=\u20092, n\u2009=\u200997). Three studies investigated cognition, four ADHD symptoms, and 10 the safety. Three studies found treatment-related ADHD symptom reduction: two\u00a0involved methylphenidate and one amphetamine salts. One study found a trend towards pro-cognitive effects of modafinil on some cognitive domains. No increased risk of (hypo)mania was observed. Five studies had low risk of bias, eleven a moderate risk, and one\u00a0a serious risk of bias. CONCLUSIONS: Methylphenidate or mixed amphetamine salts may improve ADHD symptoms in BD. However, there is limited evidence regarding the effectiveness on cognition. The medications produced no increased mania risk when used alongside mood stabilizers. Further robust studies are needed to assess cognition in BD patients receiving psychostimulant treatment alongside mood stabilizers.",
+   "similarity": 0.5774665342778635,
+   "pubtype": [
+    "Systematic Review",
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2024
+  },
+  {
+   "pmid": "38993656",
+   "title": "The Black Book of Psychotropic Dosing and Monitoring.",
+   "abstract": "Introduction Since the last edition of the Black Book, several innovative agents have been approved or are poised to be approved in the coming year. These include novel antidepressants, the first muscarine agonist for the treatment of schizophrenia, the first psychedelic which may be approved for the treatment of PTSD (Post Traumatic Stress Disorder), and the first disease modifying drug for the treatment of Alzheimer's disease. Three new antidepressants have come to the market in the past 18 months. The first of those, Auvelity, the combination of bupropion and dextromethorphan, takes advantage of a pharmacokinetic and pharmacodynamic synergism between the two drugs.85 Dextromethorphan has several pharmacodynamic properties including actions on the NMDA receptor and the Sigma 1 receptor, adding to the indirect norepinephrine agonist properties of bupropion. How Dextromethorphan is rapidly metabolized via the CYP2D6 isoenzyme to dextrophan that may have mu opioid agonist properties. The combination with bupropion, a CYP2D6 inhibitor, inhibits the metabolism of dextromethorphan allowing for more consistent therapeutic levels. The combination of dextromethorphan 45 mg twice per day and bupropion SR 105 mg twice daily appears to be more effective than an equivalent dose of bupropion alone both in speeding up antidepressant response and achieving remission. However, it's not clear at this time how the combination would compare with a more typical dose of bupropion of 300-450 milligrams a day range. The phase III program for Auvelity, showed that the drug was well tolerated with the most common side effects being dizziness, headache, and dry mouth.86 Another novel antidepressant agent approved in 2023 is zuranolone (Zurzuvae). Zuranolone is an oral analog of IV brexanalone, and like brexanolone, was approved for the treatment of post-partum depression.83 The advantages of zuranolone over brexanalone are many. While brexanolone is a 60-hour intravenous infusion that must be administered in a health care facility, zuranolone is a once/day oral medication that is usually taken at home. Like brexanolone, and unlike most antidepressants, zuranolone has a short course of treatment, lasting just 14 days. Zuranolone's, as does brexanolone, is thought to act primarily as allosteric modulator of the GABA-a receptors. Despite only 14 days of treatment, zuranolone produced in depression in post-partum patients a clinically and significantly meaningful improvement at day 15 and continued to day 45 or 1 month past the end of treatment. Zuranolone is a schedule IV drug. The most common side effect in clinical trials was somnolence with 36% of participants reporting this side effect vs only 6% of those on placebo.84 Other common side effects included dizziness, diarrhea and fatigue. While the FDA declined to approve zuranolone as monotherapy or as an adjunctive treatment to standard antidepressants in major depression itself, there are positive studies in non-post-partum major depression albeit with smaller effect sizes and less consistent duration of activity. It is likely that zuranolone will continue to be studied in other depressive syndromes such as depression with anxious distress. The third \"new\" antidepressant approved late 2023 was gepirone (Exxua). Gepirone is not exactly a new or novel antidepressant and originally sought approval in the US about 20 years ago.88 There had been two positive studies of gepirone during the original NDA application but also a number of failed, negative, or non-informative studies as well. Thus, the FDA declined to originally approve the drug. However, failed and negative trials are common with antidepressants and after much internal debate, the FDA ultimately agreed to approve the drug based on the positive trials and a relatively favorable side effect profile. Gepirone, like buspirone, is a partial agonist of the 5HT1a receptor and a 5HT2 antagonist. As such, gepirone does not tend to be associated with sexual side effects, weight gain, or sedation. The most common side effects are dizziness, nausea, and insomnia which tend to improve in many patients over time. Second generation antipsychotics (SGAs) continue to be the only class of agents [other than esketamine (Spravato)] approved in adjunctive treatment of resistant major depression. In addition to olanzapine (combined with fluoxetine; Symbyax), aripiprazole (Abilify), quetiapine (Seroquel), brexpiprazole (Rexulti), cariprazine (Vraylar) became the latest SGA to be approved in 2022.90 Adjunctive cariprazine at 1.5 mg daily was significantly more effective than adjunctive placebo in patients with MDD who had failed to achieve an adequate response with an antidepressant alone after 6 weeks of treatment. Interestingly, a 3 mg dose of cariprazine was less consistently effective.91 The major advantage of cariprazine over some of the other approved adjunctive SGA's is easy dosing, with the starting 1.5 mg dose being the optimal therapeutic dose for most people, and a lower metabolic side effect burden with most subjects having limited or no weight gain in short term trials. The most common side effect were akathisia/restlessness, fatigue, and nausea. Lumateperone (Caplyta) is also has positive phase III data in the adjunctive treatment of major depression and is expective file for approval in late 2024. Another recent major development in psychopharmacology is the reemergence of psychedelics in the treatment of psychiatric disorders. The first of these is MDMA (phenethylamine 3,4-methylenedioxymethamphetamine) assisted psychotherapy for the treatment of PTSD. A New Drug Application (NDA) was accepted by the FDA for MDMA in the treatment of PTSD in late 2023.87 Because the drug is being fast tracked as a \"breakthrough\" treatment by the FDA, it was expected to see approval in the summer of 2024. The phase II and III data for MDMA assisted psychotherapy in the treatment of PTSD have been quite consistent and impressive. However, independent reviews have pointed to significant deficiencies in these studies including the bias introduced because of functional unblinding; virtually all patients in psychedelic studies can guess whether they got the active drug or placebo. The functional unblinding, the lack of standardization of adjunctive psychotherapy as well as the abuse potential of MDMA, may delay an FDA approval. The typical regimen in these trials included 3 preparatory psychotherapy sessions followed by once/month dosing sessions (lasting about 8 hours) and using doses of 120-160 mg in a split dose. There were typically 3 monthly dosing sessions, each followed by 3 integrative psychotherapy sessions to help subjects process and understand their experiences during the dosing sessions. In the most recent phase 3 trials, over 70% of subjects no longer met criteria for PTDS compared to 46% of those treated with psychotherapy and placebo alone.89 The only approved medications for treating PTSD are two SSRIs, paroxetine and sertraline. These drugs effect only some dimensions of PTSD with only 20-30% achieving a remission level response with these drugs. Thus, MDMA assisted psychotherapy appears to achieve much higher levels of remission and response than has been true for the SSRIs. Since MDMA is not taken continuously, side effects from MDMA tend to be short lived. Side effects have included muscle tightness, nausea, diminished appetite, excessive sweating, feeling cold and dizziness among others. Since MDMA is currently a schedule I drug, it is likely that a rigorous Risk Evaluation Mitigation (REMs) program will be put in place and a limited number of centers and clinicians will be designated to perform MDMA assisted psychotherapy for PTSD. In addition to MDMA, psilocybin-assisted psychotherapy is in phase 3 trials for treating resistant depression but unlikely to be available before late 2025 at the earliest. An argument can be made that there has not been a truly novel antipsychotic since the introduction of clozapine in the US in 1990. All first-generation antipsychotics have been dopamine 2 antagonists and second-generation drugs have involved some ratio of 5HT2 antagonism to D2 blockade. In 2023, the FDA accepted the application of xenomaline/tropsium (KarXT) which may become the first muscarinic M1M4 agonist approved for the treatment of schizophrenia.82,83 Tropsium is added as a muscarine antagonist to block the peripheral cholinergic effects of a muscarine agonist. Xenomaline/tropsium appears to be effective in treating both positive and negative symptoms of schizophrenia. In a phase 3 study of 407 patients with schizophrenia, xenomaline/tropsium at doses of xenomaline/50 mg/tropsium 20 mg twice daily up to 125 mg/30 mg twice daily was significantly more effective than placebo in treating both and negative symptoms over 5 weeks of treatment. As would be expected, the side effect profile of xenomaline/tropsium is very different that all currently available antipsychotics. There is no risk of EPS as it is not a dopamine antagonist, and xenomaline/tropsium is not associated with significant metabolic effects. The side effects are cholinergic in nature and include constipation, dry mouth, and nausea. A decision is expected in September of 2024. The year 2023 also saw the approval of the first disease modifying drug in the treatment of Alzheimer's disease, lecanemab (Lequembi). While acetylcholinesterase inhibitors and memantine have been available for decades, these drugs modestly improve cognition in Alzheimer's disease patients and do not alter the progressive course of the illness. Lecanemab is an IV monoclonal antibody that targets the removal of beta-amyloid in the brain as well proto-fibrils that are also known to be toxic to neuronal tissue. When given early in the course of the illness, patients treated with Lecanemab showed 27% less decline on some measures of cognition and function than did patients treated with a placebo over 18 months (about 1 and a half years). It is not known whether treatment for longer than 18 months would show lesser or greater decline over time. However, there are simulation studies that suggest that Lecanemab may modestly reduce the number of patients who progress to severe Alzheimer's disease and require institutional care. The standard dose is 10 mg/kg given via IV over one hour every 2 weeks for 18 months. Lecanemab is typically administered in an infusion center so that side effects can be monitored. The most serious side effects of Lecanemab are amyloid related imaging abnormalities (ARIA) that are associated with brain edema and microhemorrhages. ARIA can occur in up to 15% of patients. More common side effects are headache and nausea. While it remains to be seen how useful these new agents will be in clinical practice, they do represent an approach to treating neuropsychiatric disorders that are a notable departure from the pharmacotherapy of the past half century. It seems likely that some patients who have not been able to respond to or tolerate traditional pharmacotherapy will find hope in these new medications.",
+   "similarity": 0.653965367837169,
+   "pubtype": [
+    "Journal Article",
+    "Review"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2024
+  },
+  {
+   "pmid": "40496003",
+   "title": "Clozapine plasma level toxicity induced by a pharmacokinetic interaction with bupropion: A case report.",
+   "abstract": "INTRODUCTION: Clozapine is the gold-standard antipsychotic treatment for patients with treatment-resistant schizophrenia. Prescribers must be vigilant in ensuring that all risk evaluation mitigation strategies requirements and routine cardiac and metabolic monitoring are maintained. Clozapine therapeutic drug monitoring is not a routine part of patient care; however, it can be clinically valuable to confirm the achievement of therapeutic dosages, address tolerability concerns, assess the impact of smoking habit changes, and identify concerning drug-drug interactions. CASE REPORT: A 52-year-old patient with a diagnosis of schizoaffective disorder was co-prescribed clozapine, bupropion, escitalopram, buspirone, and haloperidol since at least 2019. Clozapine/norclozapine levels were drawn in 2024 due to patient reports of daytime sedation. It was determined that the bupropion should be discontinued, and it was reduced from 300 mg to 150 mg daily for 1 week and then completely stopped. A final documented clozapine/norclozapine plasma level was obtained 4 weeks later, demonstrating a significant decrease in levels. The experience of daytime sedation was reported to be mildly improved by the patient. DISCUSSION: There are multiple published reports of established pharmacokinetic and pharmacodynamic drug-drug interactions with clozapine. In this case report, there was a direct correlation between clozapine (CYP2D6 substrate) plasma levels decreasing and the discontinuation of bupropion (CYP2D6 inhibitor). CONCLUSION: This case demonstrates a low-patient harm example of how a pharmacokinetic drug interaction with clozapine can unexpectedly impact patient care. Clozapine plasma level or concentration monitoring can serve as one of the tools necessary to guide the identification of drug-drug interactions.",
+   "similarity": 0.627139421134013,
+   "pubtype": [
+    "Case Reports",
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2025
+  },
+  {
+   "pmid": "41132044",
+   "title": "Efficacy of adjunctive antidepressants in treating negative symptoms of schizophrenia: a systematic review and network meta-analysis.",
+   "abstract": "BACKGROUND: The treatment response for the negative symptoms of schizophrenia is not ideal, and the efficacy of antidepressant treatment remains a matter of considerable controversy. This systematic review and meta-analysis aimed to assess the efficacy of adjunctive antidepressant treatment for negative symptoms of schizophrenia under strict inclusion criteria. METHODS: A systematic literature search (PubMed/Web of Science) was conducted to identify randomized, double-blind, effect-focused trials comparing adjuvant antidepressants with placebo for the treatment of negative symptoms of schizophrenia from database establishment to April 16, 2025. Negative symptoms were examined as the primary outcome. Data were extracted from published research reports, and the overall effect size was calculated using standardized mean differences (SMD). RESULTS: A total of 15 articles, involving 655 patients, were included in this review. Mirtazapine (N\u00a0=\u00a02, n\u00a0=\u00a048, SMD -1.73, CI -2.60, -0.87) and duloxetine (N\u00a0=\u00a01, n\u00a0=\u00a064, SMD -1.19, CI -2.17, -0.21) showed significantly better efficacy for negative symptoms compared to placebo. In direct comparisons between antidepressants, mirtazapine showed significant differences compared to reboxetine, escitalopram, and bupropion, but there were no significant differences between other antidepressants or between antidepressants and placebo. No publication bias for the prevalence of this condition was observed. CONCLUSIONS: These findings suggest that adjunctive use of mirtazapine and duloxetine can effectively improve the negative symptoms of schizophrenia in patients who are stably receiving antipsychotic treatment. Therefore, incorporating antidepressants into future treatment plans for negative symptoms of schizophrenia is a promising strategy that warrants further exploration.",
+   "similarity": 0.522189365679989,
+   "pubtype": [
+    "Journal Article",
+    "Network Meta-Analysis",
+    "Systematic Review",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2025
+  },
+  {
+   "pmid": "40430486",
+   "title": "New Agents in the Treatment of Psychiatric Disorders: What Innovations and in What Areas of Psychopathology?",
+   "abstract": "Psychiatric disorders are a major cause of illness in the world. Unfortunately, many patients are resistant to treatment and present serious complications. Schizophrenia is refractory to treatment in about one-third of patients. Antidepressants are effective in about half of patients. Suicidal ideation is an increasing issue in patients with mixed features in bipolar disorder (BD). Therefore, there is a need to develop and test new drugs or new indications of available medications for the treatment of psychiatric disorders through evidence-based investigations. This narrative review aims to present the molecules approved by the main drug agencies, the Food and Drug Administration (FDA) and the European Medicines Agency (EMA), from 2018 to date, along with new indications and new formulations of existing medications. We searched PubMed for new drugs approved for schizophrenia, BD, major depressive disorder (MDD), anxiety disorders, and obsessive-compulsive disorder (OCD). We evaluated their clinical benefits, safety, and tolerability profiles. Finally, we considered studies on the main molecules that have shown initial evidence of efficacy and are in the process of obtaining approval. Our search suggested that a new antipsychotic, lumateperone, and two drug combinations, olanzapine/samidorphan (OLZ/SAM) and xanomeline/trospium (KarXT), were approved for schizophrenia. In addition, some new methods of administration-monthly risperidone administration, subcutaneous risperidone administration, and transdermal asenapine administration-obtained approval from the main drug agencies. Lumateperone and OLZ/SAM were also approved in BD. Esketamine, a compound that modulates glutamatergic transmission, was approved to treat treatment-resistant depression and acute suicidal ideation. The dextromethorphan/bupropion combination was approved for MDD. Two new agents, brexanolone and zuranolone, were approved for treatment of postpartum depression. On the other hand, no new drugs received approval for anxiety disorders or OCD. In summary, some new psychotropic medications have been developed, in particular with the aim to improve the symptoms of resistant patients and to decrease the incidence of adverse effects. It is necessary to continue testing the effectiveness of new compounds in methodologically rigorous studies.",
+   "similarity": 0.6072015438241974,
+   "pubtype": [
+    "Journal Article",
+    "Review"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2025
+  },
+  {
+   "pmid": "42389948",
+   "title": "Interventions for smoking cessation in inpatient psychiatry settings.",
+   "abstract": "RATIONALE: Tobacco smoking is a leading preventable cause of premature morbidity and mortality in people living with severe mental illness. Smoking rates are disproportionately high and abstinence rates low in people with severe mental illness, despite their reported interest in quitting being comparable to that of the general population. Inpatient psychiatry settings have been identified as opportune places to promote and support tobacco cessation amongst people with severe mental illness who smoke, particularly since many hospitals have implemented smoke-free policies. Evidence is needed to guide policy and practice for tobacco cessation interventions within inpatient psychiatry settings. OBJECTIVES: To assess the effects of smoking cessation interventions on tobacco smoking in adults receiving inpatient psychiatry treatment. SEARCH METHODS: We searched the following bibliographical databases and clinical trial registers from inception until 10 February 2026: Cochrane Central Register of Controlled Trials (CENTRAL), MEDLINE, Embase (Elsevier), PubMed, PsycINFO (EBSCOhost), CINAHL Complete (EBSCOhost), ProQuest Dissertations and Theses Global, ClinicalTrials.gov, World Health Organization International Clinical Trials Registry Platform (WHO ICTRP). We also handsearched the annual meeting abstracts for the Society for Research on Nicotine and Tobacco (SRNT) and screened reference lists of eligible studies. ELIGIBILITY CRITERIA: We included randomised controlled trials (RCTs) and cluster-RCTs that assessed interventions for tobacco cessation amongst people of 18 years and older who were inpatients in psychiatry settings. Interventions had to be initiated in the psychiatry inpatient setting and aimed at supporting smoking cessation. OUTCOMES: Our critical outcome was smoking abstinence at six months (biochemically verified) and our important outcomes included serious adverse events. RISK OF BIAS: We used the Cochrane risk of bias tool (RoB 2) to assess the outcomes of our review. SYNTHESIS METHODS: We synthesised results using meta-analysis where appropriate, calculating risk ratios using the inverse-variance random-effects model. Where this was not possible, we synthesised results following Synthesis Without Meta-analysis (SWiM) guidelines. We used GRADE to assess our level of certainty in the evidence for our two key outcomes. INCLUDED STUDIES: We included 10 studies that involved 2262 people in total. Three trials were conducted in the USA, two in Australia, two in Taiwan, two in Iran, and one in Israel. The studies took place in emergency or acute and long-stay psychiatric settings. In most studies, the participants had a mix of diagnoses (e.g. mood disorders, anxiety disorders, schizophrenia), and three studies involved only participants with schizophrenia or schizophrenia-type disorders. Five studies tested smoking cessation counselling plus nicotine replacement therapy with post-discharge follow-up support versus usual care; one study tested a group behavioural programme for smoking reduction versus waitlist control; and four studies tested pharmacotherapy interventions including smoking medications (bupropion versus placebo, cytisine versus nicotine replacement therapy) and nicotine replacement therapy (different types and doses). SYNTHESIS OF RESULTS: We found low-certainty evidence of increased smoking abstinence from interventions that provided counselling with nicotine replacement therapy and post-discharge support, compared to usual care, when measured six months after the start of the intervention or hospital discharge (RR 1.81, 95% CI 1.33 to 2.47; P < 0.001, I2 = 0%; 5 studies, 1611 participants; low-certainty evidence). Across studies, serious adverse events (SAEs) were low. We pooled four studies reporting deaths at 6 to 18 months after the start of the intervention or hospital discharge. We found that the intervention of smoking cessation counselling plus nicotine replacement therapy with post-discharge support may result in a slight reduction in deaths compared to usual care, but the results are very uncertain due to low event numbers (22), considerable imprecision, and some concerns about risk of bias (RR 0.81, 95% CI 0.34 to 1.96; P = 0.50, I2 = 0%; 4 studies, 1431 participants; very low certainty evidence). AUTHORS' CONCLUSIONS: People receiving inpatient psychiatry treatment may be more likely to have successfully stopped smoking six months after the inpatient intervention when offered smoking cessation counselling plus nicotine replacement therapy with continued post-discharge support, compared with usual care, but the certainty of the evidence is low. There was insufficient evidence to determine the effectiveness of other smoking cessation interventions initiated in the psychiatry inpatient setting. More randomised controlled trials, especially those evaluating pharmacological interventions, are needed to strengthen conclusions about treatment effects. FUNDING: This Cochrane review had no dedicated funding. REGISTRATION: Protocol (2024) DOI: 10.1002/14651858.CD015934.",
+   "similarity": 0.43961903219116927,
+   "pubtype": [
+    "Journal Article",
+    "Systematic Review",
+    "Meta-Analysis"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  },
+  {
+   "pmid": "43008763",
+   "title": "Comparative efficacy and acceptability of antidepressants in the long-term treatment of major depressive disorder: a systematic review and network meta-analysis.",
+   "abstract": "BACKGROUND: Major depressive disorder carries high risks of relapse and chronicity, necessitating treatments that achieve and maintain response (sustained response). This study aimed to compare antidepressants on their ability to achieve sustained response, and on acceptability, by synthesising data from randomised controlled trials. METHODS: For this systematic review and network meta-analysis, we searched the Cochrane Register, AMED, CINAHL, Embase, LILACS, MEDLINE, MEDLINE In-Progress, PsycINFO, the UK National Research Register, and regulatory agency websites from inception to March 27, 2026. We included double-blind randomised controlled trials that compared any of 21 antidepressants head-to-head or with placebo for long-term treatment (>12 weeks) of adult unipolar major depressive disorder. We included enrichment, non-enrichment, continuation, and continuation-extension designs, and extracted study-level data. We could not derive the sex or gender distribution of participants other than female and did not extract data on race or ethnicity. Primary outcomes were efficacy (sustained response rate) and acceptability (all-cause discontinuation). We synthesised data in random-effects pairwise and network meta-analyses to estimate pooled odds ratios (ORs), using fluoxetine as a reference in the ranked forest plots. The primary analysis included head-to-head continuation and continuation-extension design studies. Enrichment design studies were incorporated in the analysis using a chain-of-evidence approach. Risk-of-bias assessment was done using the Cochrane Risk of Bias 2 tool. No people with lived experience were involved in the design, conduct, or interpretation of this study. FINDINGS: From 54\u2008231 records, 115 studies (30\u2008428 participants; mean age 45\u00b73 years [SD 8\u00b75], 20\u2008066 [66%] female) were included. In head-to-head continuation and continuation-extension design studies (35 studies; n=9888), sustained response differed across antidepressants. Escitalopram (OR 1\u00b762, 95% CI 1\u00b721-2\u00b718), duloxetine (OR 1\u00b757, 1\u00b708-2\u00b726), and agomelatine (OR 1\u00b740, 1\u00b706-1\u00b785) showed higher sustained response rates than fluoxetine. Bupropion and reboxetine showed lower sustained response rates against four other antidepressants in the league table of pairwise comparisons. Escitalopram (OR 0\u00b760, 0\u00b743-0\u00b783) and duloxetine (OR 0\u00b764, 0\u00b744-0\u00b795) demonstrated lower all-cause discontinuation compared with fluoxetine, while reboxetine and milnacipran showed higher all-cause discontinuation against six and four other antidepressants, respectively, in the league table of pairwise comparisons. Sensitivity analyses incorporating enrichment-design studies corroborated these results. However, the certainty of evidence of the network meta-analysis results and the risk of bias in the included studies (19 [54%] of 35 had high risk of bias) might limit the reliability of the current findings. INTERPRETATION: Antidepressants can differ in their efficacy for achieving sustained response and in their acceptability. These findings can inform the shared decision making for patients, prescribers, and carers in real-world practice. However, more head-to-head comparative studies are needed to provide reliable information about long-term effects of all licensed antidepressants. FUNDING: None.",
+   "similarity": 0.42391547912180527,
+   "pubtype": [
+    "Journal Article",
+    "Systematic Review",
+    "Network Meta-Analysis",
+    "Comparative Study"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  },
+  {
+   "pmid": "42492718",
+   "title": "Transdiagnostic medication-associated weight gain across five effectiveness trials: a harmonized longitudinal cohort analysis of antipsychotics, antidepressants, and mood stabilizers.",
+   "abstract": "BACKGROUND: Psychotropic-associated weight gain contributes to non-adherence and cardiometabolic morbidity, but antipsychotics, antidepressants, and mood stabilizers are rarely compared in a common longitudinal framework. METHODS: We harmonized 4945 participants from five NIMH effectiveness trials: CATIE and ACLAIMS (schizophrenia; antipsychotics), CO-MED (major depression; three antidepressant regimens-escitalopram monotherapy, bupropion-escitalopram, and venlafaxine-mirtazapine), and STEP-BD and LiTMUS (bipolar disorder; mood stabilizers). Co-primary outcomes were cumulative clinically significant weight gain (\u22657%; restricted to the 4436 participants with \u22651 post-baseline weight) and the early weight-change slope (6\u00a0months); \u22657% gain within a common 6-month window was an additional, observation-time-matched comparison. Models adjusted for baseline weight, age, and sex where applicable. RESULTS: Cumulative \u22657% gain occurred in 41% of antipsychotic, 29% of mood-stabilizer, and 16% of antidepressant-treated participants with a post-baseline weight (antipsychotic vs antidepressant OR 3.67, 95% CI 2.74-4.91); the cumulative proportions were similar across the two antipsychotic and the two mood-stabilizer trials. This cumulative difference partly reflects the longer follow-up and more frequent weight measurement in the antipsychotic trials: early weight-gain slopes did not differ significantly between antipsychotics and antidepressants, and within a common 6-month window no statistically significant difference in clinically significant gain was detected between the antipsychotic and antidepressant cohorts (OR 1.29, 95% CI 0.91-1.81, p\u00a0=\u00a00.148). Lower baseline weight predicted cumulative gain (p\u00a0<\u00a00.001) but was null for absolute (kg) weight gain (OR 1.002 per kg, p\u00a0=\u00a00.161), indicating it partly reflects the mathematics of a percentage-based threshold; younger age and male sex predicted faster early gain. In exploratory secondary analyses the antipsychotic trials showed serum-glucose increases, with a waist increase in CATIE. CONCLUSION: In these trial-defined class/diagnosis-regimen cohorts, the apparent antipsychotic excess was largely cumulative and associated with longer observation duration and more frequent measurement; within a common 6-month window no statistically significant difference in early weight gain was detected between the antipsychotic and antidepressant cohorts. Because drug class, diagnosis, and trial are aligned in this design, these differences should not be interpreted as an isolated drug-class effect. Younger patients-and, for proportional gain, leaner patients-warrant early metabolic monitoring across diagnoses.",
+   "similarity": 0.5052288173418168,
+   "pubtype": [
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  },
+  {
+   "pmid": "41833047",
+   "title": "Targeting Dopaminergic Pathways: Current and Emerging Dopamine Inhibitors in Neurological and Psychiatric Disorders.",
+   "abstract": "Dopaminergic signaling plays a central role in regulating motor control, reward processing, and emotional balance. Dysregulation of dopamine pathways is implicated in multiple neuropsychiatric disorders. This review primarily focuses on current and emerging dopaminergic inhibitors, including dopamine receptor antagonists, dopamine transporter blockers, and indirect modulators, while also comparatively addressing pro-dopaminergic approaches. Emphasis is placed on their mechanisms, clinical applications, adverse effects, and future therapeutic directions in neurological and psychiatric disorders. We conducted a comprehensive review of preclinical and clinical studies on dopamine receptor antagonists, dopamine transporter blockers, indirect modulators, and novel dopaminergic drug-delivery approaches. Typical and atypical antipsychotics are essential in the treatment of schizophrenia, dopamine transporter inhibitors such as methylphenidate are firstline in ADHD, and monoamine oxidase inhibitors play a key role in Parkinson's disease. In addition, dopaminergic modulation provides adjunctive benefits through agents like bupropion. However, long-term use can result in extrapyramidal symptoms and metabolic disturbances. Recent advances include subtype-selective receptor modulators, nanotechnology-driven delivery systems, and combination therapies targeting complementary neurotransmitter systems. Although dopaminergic agents offer therapeutic benefits, limitations such as side effects and poor receptor selectivity persist. Emerging strategies, including targeted delivery and personalized treatment approaches, hold promise for improving efficacy and tolerability in dopaminergic therapy.",
+   "similarity": 0.5028438521334245,
+   "pubtype": [
+    "Journal Article"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  },
+  {
+   "pmid": "42740717",
+   "title": "The influence of pharmacogenetics on the treatment-related outcomes of antidepressants and antipsychotics in Brazil: a systematic review.",
+   "abstract": "INTRODUCTION: Pharmacogenetics investigates how genetic variability influences drug response, with particular relevance in psychiatry, where treatment often requires trial-and-error approaches. However, most pharmacogenetic evidence derives from predominantly European populations, limiting its applicability to admixed populations like Brazil's. This study aimed to synthesize evidence on genetic determinants of antidepressant and antipsychotic treatment outcomes in Brazilian populations. METHODS: PubMed, Embase, BVS/Bireme and Google Scholar were systematically searched up to January 2026. Two reviewers screened studies and assessed quality. Eligible studies were observational, conducted in Brazil, evaluating pharmacogenetic influences on adults using antidepressants or antipsychotics. RESULTS: 19 papers were included, comprising 2,590 participants; 46% females. In schizophrenia, variants in CYP2C19, DRD1, DRD2, and CYP1A2 were associated with clozapine safety and response. In bipolar disorder, GAD1 variants were linked to lower Glu/GABA ratio. In major depressive disorder, all CYP2C19 ultrarapid metabolizers required combination therapy to achieve remission. For smoking cessation, CYP2B6 rs2279343 AA showed greater success with bupropion. In obsessive-compulsive disorder, HTR2A and HTR1B variants were associated with differential treatment response. CONCLUSION: Brazilian studies report relevant gene-drug associations, but sample limitations reduce generalizability. Therefore, routine pharmacogenetic testing in Brazilian psychiatric practice remains premature. REGISTRATION NUMBER: PROSPERO CRD42024533782. Why was the study done? Doctors often prescribe antidepressants and antipsychotics based on trial and error, because people respond differently to the same medication. One reason for this variability is genetics. Pharmacogenetics studies how differences in genes can affect how well a drug works or whether it causes side effects. However, most research has been conducted in European populations, which may not reflect countries like Brazil, where people have mixed ancestry.What did the researchers do and find? We reviewed studies on how genetic differences influence responses to psychiatric medications in Brazilian adults. We analyzed 19 studies including 2,590 participants. We found that certain CYP variants were associated with differences in response to the antipsychotic clozapine and the antidepressant bupropion. Also, variants in brain-related genes, including DRD and HTR, were linked to differences in treatment response in schizophrenia and obsessive-compulsive disorder.What do the results mean? These findings suggest that genetics may help explain differences in treatment response and could support more personalized care. However, most studies were small and used different methods, limiting their reliability. Therefore, genetic testing is not yet ready for routine use in psychiatric care, and larger, more consistent studies are needed.",
+   "similarity": 0.410845658723588,
+   "pubtype": [
+    "Journal Article",
+    "Systematic Review"
+   ],
+   "selected_by": [
+    "recent"
+   ],
+   "pub_year": 2026
+  }
+ ]
+}

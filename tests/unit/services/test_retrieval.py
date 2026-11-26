@@ -2946,7 +2946,9 @@ async def test_synthesize_drops_ungraded_paper_and_does_not_cache(svc):
     assert first.supporting_pmids == ["11111111"]
     assert first.contaminated_pmids == []
     assert first.paper_check_failures == {"22222222": "evidence grade"}
-    assert len(captured) == 2
+    # Each uncached run makes the synthesis call and the text call for its one-sided verdict.
+    assert len(captured) == 4
+    assert "22222222" not in captured[1]
     assert grades.await_count == 2
 
 
@@ -3057,14 +3059,16 @@ async def test_synthesize_focuses_final_judgment_when_papers_disagree(svc):
 
 async def test_animal_support_does_not_offset_human_contradiction(svc):
     """One animal paper supports, one human trial contradicts: the human paper alone decides the
-    direction, so the pair reads "contradicts" without a second judgment call. The animal paper
+    direction, so the pair reads "contradicts" without a direction judgment. The animal paper
     stays in the supporting list (sildenafil x acute kidney injury read "mixed" on four rat studies
-    against two negative human RCTs)."""
+    against two negative human RCTs). The synthesis prose called the evidence mixed; the text is
+    rewritten for the decided verdict, with the human trial as the deciding paper and the rat study
+    as context."""
     main = json.dumps(
         {
             "verdicts": {"11111111": "supporting", "22222222": "contradicting"},
             "evidence_basis": "drug_specific",
-            "summary": "Rat data support, the human trial does not.",
+            "summary": "The evidence is mixed: rat data support, the human trial does not.",
             "strength": "moderate",
             "direction": "mixed",
             "is_observational": False,
@@ -3072,7 +3076,16 @@ async def test_animal_support_does_not_offset_human_contradiction(svc):
             "key_findings": [],
         }
     )
-    query_llm = AsyncMock(return_value=main)
+    text = json.dumps(
+        {
+            "summary": "The human trial found no benefit (PMID: 22222222).",
+            "key_findings": [
+                "No renal benefit versus placebo (PMID: 22222222).",
+                "Rat study, context only (PMID: 11111111).",
+            ],
+        }
+    )
+    query_llm = AsyncMock(side_effect=[main, text])
     with (
         patch(
             "indication_scout.services.retrieval.get_all_drug_names",
@@ -3096,10 +3109,20 @@ async def test_animal_support_does_not_offset_human_contradiction(svc):
         )
 
     assert result.direction == "contradicts"
+    assert result.strength == "moderate"
     assert result.is_animal_only is False
     assert result.supporting_pmids == ["11111111"]
     assert result.contradicting_pmids == ["22222222"]
-    assert query_llm.await_count == 1
+    assert result.summary == "The human trial found no benefit (PMID: 22222222)."
+    assert result.key_findings == [
+        "No renal benefit versus placebo (PMID: 22222222).",
+        "Rat study, context only (PMID: 11111111).",
+    ]
+    assert query_llm.await_count == 2
+    text_prompt = query_llm.await_args_list[1].args[0]
+    assert 'strength "moderate", direction "contradicts"' in text_prompt
+    assert "PMID: 22222222\nRole: DECIDING" in text_prompt
+    assert "PMID: 11111111\nRole: CONTEXT" in text_prompt
 
 
 async def test_all_neutral_abstracts_force_direction_none(svc):
@@ -3145,6 +3168,11 @@ async def test_all_neutral_abstracts_force_direction_none(svc):
     assert result.study_count == 0  # neutral papers are context, not studies
     assert result.direction == "none"  # overwrites the LLM's "supports"
     assert result.strength == "none"  # overwrites the LLM's "weak"
+    assert result.summary == (
+        "No relevant paper reports an efficacy result for metformin in prostate cancer; the papers listed are "
+        "context (pharmacokinetics, safety, mechanism or reviews)."
+    )
+    assert result.key_findings == []
 
 
 async def test_synthesize_pmid_grade_overrides_verdict(svc):

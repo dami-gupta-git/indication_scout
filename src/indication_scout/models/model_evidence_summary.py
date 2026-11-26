@@ -56,6 +56,21 @@ class EvidenceDirectionJudgment(BaseModel):
         return values
 
 
+class EvidenceText(BaseModel):
+    """The literature summary and key findings, written for an overall verdict that was decided before the text."""
+
+    summary: str = ""
+    key_findings: list[str] = []
+
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_nones(cls, values: dict[str, Any]) -> dict[str, Any]:
+        for field_name, field_info in cls.model_fields.items():
+            if values.get(field_name) is None and field_info.default is not None:
+                values[field_name] = field_info.default
+        return values
+
+
 class EvidenceSummary(BaseModel):
     summary: str = ""
     study_count: int = 0

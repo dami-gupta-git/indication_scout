@@ -8,7 +8,7 @@ import re
 import time
 from datetime import date
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import text
@@ -45,6 +45,7 @@ from indication_scout.models.model_drug_profile import DrugProfile
 from indication_scout.models.model_evidence_summary import (
     EvidenceDirectionJudgment,
     EvidenceSummary,
+    EvidenceText,
     PaperCheck,
     PmidJudgment,
 )
@@ -108,6 +109,7 @@ PUBTYPE_BOOST_DEFAULT: float = 1.0
 
 _PMID_GRADE_PROMPT = (_PROMPTS_DIR / "pmid_grade.txt").read_text()
 _EVIDENCE_DIRECTION_PROMPT = (_PROMPTS_DIR / "judge_evidence_direction.txt").read_text()
+_EVIDENCE_TEXT_PROMPT = (_PROMPTS_DIR / "write_evidence_summary.txt").read_text()
 _PMID_DRUG_IDENTITY_PROMPT = (_PROMPTS_DIR / "pmid_drug_identity.txt").read_text()
 # "class_level" = the abstract's result belongs to the drug's mechanistic class, not the drug alone (a pooled
 # sildenafil+tadalafil meta-analysis). It is judged per paper because evidence_basis is one verdict per candidate:
@@ -680,6 +682,91 @@ async def _judge_overall_evidence_direction(
         )
         return None
     return judgment
+
+
+async def _write_evidence_text(
+    drug: str,
+    disease: str,
+    strength: str,
+    direction: str,
+    deciding: list["AbstractResult"],
+    context_papers: list["AbstractResult"],
+    verdict_of: dict[str, str],
+    grades: dict[str, PmidJudgment],
+) -> EvidenceText | None:
+    """Write the summary and key findings for an overall verdict code has already decided.
+
+    The synthesis model writes its prose before code sets the direction from the per-paper grades, so a one-sided
+    verdict could sit above text written for a different conclusion (bupropion x binge eating disorder: "contradicts"
+    above "the evidence ... is mixed", counting a no-efficacy cohort study). None when no usable text was obtained.
+    """
+    formatted = "\n\n".join(
+        f"PMID: {result.pmid}\n"
+        f"Role: {role}\n"
+        f"Paper-level verdict: {verdict_of[result.pmid]}\n"
+        f"Design: {_design_label(grades[result.pmid])}\n"
+        f"Title: {result.title}\n"
+        f"Abstract: {result.abstract}"
+        for role, papers in (("DECIDING", deciding), ("CONTEXT", context_papers))
+        for result in papers
+    )
+    prompt = _EVIDENCE_TEXT_PROMPT.format(
+        drug=drug,
+        disease=disease,
+        strength=strength,
+        direction=direction,
+        abstracts=formatted,
+    )
+    allowed_pmids = {result.pmid for result in [*deciding, *context_papers]}
+    context = f"{drug} / {disease} evidence text"
+    text: EvidenceText | None = None
+    for attempt in (1, 2):
+        response = await query_llm(
+            prompt if attempt == 1 else prompt + _PMID_RETRY_NOTE
+        )
+        data = parse_last_json_object(response)
+        if not isinstance(data, dict):
+            logger.warning(
+                "evidence_text: unparseable response for %s: %s", context, response
+            )
+            return None
+        try:
+            text = EvidenceText(**data)
+        except ValidationError as exc:
+            logger.warning("evidence_text: invalid response for %s: %s", context, exc)
+            return None
+        if not text.summary.strip():
+            logger.warning(
+                "evidence_text: empty summary for %s: %s", context, response
+            )
+            return None
+        bad = unknown_pmids(text.summary, allowed_pmids)
+        for finding in text.key_findings:
+            bad.extend(unknown_pmids(finding, allowed_pmids))
+        if not bad:
+            return text
+        logger.error(
+            "evidence_text: cited PMID(s) %s not among the abstracts supplied for %s (attempt %d)",
+            ", ".join(bad),
+            context,
+            attempt,
+        )
+
+    # Both attempts produced a validated text (the None paths return above), so it is set here.
+    text = cast(EvidenceText, text)
+    text.summary = strip_sentences_with_unknown_pmids(
+        text.summary, allowed_pmids, context=context
+    )
+    text.key_findings = strip_findings_with_unknown_pmids(
+        text.key_findings, allowed_pmids, context=context
+    )
+    if not text.summary.strip():
+        logger.error(
+            "evidence_text: every sentence of the summary for %s cited an unknown PMID",
+            context,
+        )
+        return None
+    return text
 
 
 class AbstractResult(BaseModel):
@@ -1674,7 +1761,7 @@ class RetrievalService:
             "llm_model": _settings.llm_model,
             # Bump when the relevance prompt or derived fields (direction rollup, strength cap) change, so stale judgments
             # cannot preserve behavior the new rules reject.
-            "logic_version": "per_pmid_class_and_target_gates_v11_report_failures",
+            "logic_version": "per_pmid_class_and_target_gates_v12_text_after_label",
             "paper_judgment_versions": [
                 _PMID_DRUG_IDENTITY_LOGIC_VERSION,
                 _PMID_TREATS_DISEASE_LOGIC_VERSION,
@@ -2046,6 +2133,11 @@ class RetrievalService:
         has_against = any(
             verdict_of[p] in ("contradicting", "mixed") for p in direction_pmids
         )
+        # The synthesis model's prose was written before the direction below is set. A conflicting verdict gets its text
+        # from the direction judgment; a one-sided verdict gets text written for it; with no efficacy paper the text is a
+        # fixed statement. text_complete is False when the text could not be written, so the summary is not cached.
+        text_complete = True
+        one_sided_direction: Literal["supports", "contradicts"] | None = None
         if not relevant_pmids:
             summary.direction = "none"
         elif has_support and has_against and summary.evidence_basis == "drug_specific":
@@ -2067,8 +2159,10 @@ class RetrievalService:
                 summary.key_findings = judgment.key_findings
         elif has_support:
             summary.direction = "supports"
+            one_sided_direction = "supports"
         elif has_against:
             summary.direction = "contradicts"
+            one_sided_direction = "contradicts"
         else:
             # Every relevant abstract is "neutral" (PK / safety-only / mechanism), so there is no efficacy result to grade.
             # Without this branch the LLM's direction survived unchecked (sildenafil x astrocytoma read "weak, supports" on
@@ -2077,6 +2171,54 @@ class RetrievalService:
             # schizophrenia), and strength grades efficacy evidence, of which there is none.
             summary.direction = "none"
             summary.strength = "none"
+            if summary.evidence_basis == "drug_specific":
+                # The synthesis prose can describe a no-efficacy paper as a benefit (bupropion x schizophrenia: a review
+                # reporting "marked clinical improvement" above an evidence strength of none).
+                summary.summary = (
+                    f"No relevant paper reports an efficacy result for {pref_name} in {disease}; the papers listed are "
+                    "context (pharmacokinetics, safety, mechanism or reviews)."
+                )
+                summary.key_findings = []
+
+        if (
+            one_sided_direction is not None
+            and summary.evidence_basis == "drug_specific"
+        ):
+            deciding = [
+                result
+                for result in relevant_for_direction
+                if result.pmid in direction_pmids
+                and verdict_of[result.pmid] != "neutral"
+            ]
+            deciding_pmids = {result.pmid for result in deciding}
+            context_papers = [
+                result
+                for result in relevant_for_direction
+                if result.pmid not in deciding_pmids
+            ]
+            text = await _write_evidence_text(
+                pref_name,
+                disease,
+                summary.strength,
+                one_sided_direction,
+                deciding,
+                context_papers,
+                verdict_of,
+                pmid_grades,
+            )
+            if text is None:
+                logger.warning(
+                    "synthesize: no usable summary text for %s / %s (%s); leaving it empty",
+                    pref_name,
+                    disease,
+                    one_sided_direction,
+                )
+                summary.summary = ""
+                summary.key_findings = []
+                text_complete = False
+            else:
+                summary.summary = text.summary
+                summary.key_findings = text.key_findings
 
         # DETERMINISTIC strength cap, the one clinical-accuracy invariant not trusted to the prompt: strength/direction grade
         # DRUG-SPECIFIC evidence only, so when evidence_basis is not "drug_specific" (class_level / approved / none) they
@@ -2086,7 +2228,7 @@ class RetrievalService:
             summary.strength = "none"
             summary.direction = "none"
 
-        if checks_complete and synthesis_parsed:
+        if checks_complete and synthesis_parsed and text_complete:
             cache_set(
                 "synthesize",
                 cache_params,
