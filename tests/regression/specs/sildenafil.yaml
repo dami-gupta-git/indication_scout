@@ -2,7 +2,9 @@
 #
 # Authored against gold_standard/sildenafil_2026-09-10_14-56-21.json; re-pinned 2026-11-17 to
 # gold_standard/sildenafil_2026-11-17_22-07-06.json, then 2026-11-25 to gold_standard/sildenafil_2026-11-25_21-29-16.json
-# (approval prompt writes the reason first; animal papers no longer decide direction). Each assertion encodes a domain-meaningful invariant a
+# (approval prompt writes the reason first; animal papers no longer decide direction), then 2026-11-26 to
+# gold_standard/sildenafil_2026-11-26_16-54-28.json (strength capped by independent trials, trial exclusion reasons,
+# prompt-fingerprint caches, first report of parallel trials graded primary). Each assertion encodes a domain-meaningful invariant a
 # regression must NOT flip.
 #
 # Shift at the 2026-11-17 re-pin: Eisenmenger syndrome is no longer a candidate. The FDA approval mapping labels it
