@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from indication_scout.agents.clinical_trials.clinical_trials_output import (
     ClinicalTrialsOutput,
 )
@@ -24,11 +26,13 @@ from tests.regression.layer2_structural.assertions import (
     check_forbidden_in_ranked,
     check_forbidden_phrase,
     check_indication_harm,
+    check_max_strength,
     check_ranked_order,
     check_required_in_ranked,
     check_required_ncts,
     check_required_pmids,
     check_safety_severity,
+    check_trial_exclusion,
     run_spec,
 )
 from tests.regression.layer2_structural.spec import (
@@ -39,11 +43,13 @@ from tests.regression.layer2_structural.spec import (
     ForbiddenInRanked,
     ForbiddenPhrase,
     IndicationHarm,
+    MaxStrength,
     RankedOrder,
     RequiredInRanked,
     RequiredNCTs,
     RequiredPMIDs,
     SafetySeverity,
+    TrialExclusion,
 )
 
 
@@ -614,3 +620,70 @@ class TestAliasing:
             drug_safety=DrugSafety(summary_present=True),
         )
         assert run_spec(spec, r) == []
+
+
+@pytest.mark.parametrize(
+    "strength, at_most, failed",
+    [
+        ("weak", "weak", False),
+        ("none", "weak", False),
+        ("moderate", "weak", True),
+        ("strong", "moderate", True),
+    ],
+)
+def test_max_strength_is_a_ceiling(strength, at_most, failed):
+    f = _finding(disease="parkinson disease")
+    f.literature.evidence_summary.strength = strength
+    r = _report(findings=[f])
+
+    diffs = check_max_strength(r, MaxStrength(indication="Parkinson Disease", at_most=at_most))
+
+    assert diffs == (
+        [
+            BucketedDiff(
+                bucket=Bucket.FACTUAL_ACCURACY,
+                path="disease_findings['Parkinson Disease'].literature.evidence_summary.strength",
+                severity="error",
+                detail=f"strength {strength!r}, expected at most {at_most!r}",
+                spec_ref="max_strength",
+            )
+        ]
+        if failed
+        else []
+    )
+
+
+@pytest.mark.parametrize(
+    "recorded, failed",
+    [
+        ({"NCT02893371": "not an interventional trial"}, False),
+        ({"NCT02893371": "drug not given"}, True),
+        ({}, True),
+    ],
+)
+def test_trial_exclusion_matches_the_recorded_reason(recorded, failed):
+    f = _finding(disease="bipolar disorder")
+    f.clinical_trials.contaminated_nct_ids = list(recorded)
+    f.clinical_trials.exclusion_reasons = recorded
+    r = _report(findings=[f])
+    a = TrialExclusion(
+        indication="bipolar disorder",
+        nct="NCT02893371",
+        reason="not an interventional trial",
+    )
+
+    diffs = check_trial_exclusion(r, a)
+
+    assert diffs == (
+        [
+            BucketedDiff(
+                bucket=Bucket.FACTUAL_ACCURACY,
+                path="disease_findings['bipolar disorder'].clinical_trials.exclusion_reasons['NCT02893371']",
+                severity="error",
+                detail=f"exclusion reason {recorded.get('NCT02893371')!r}, expected 'not an interventional trial'",
+                spec_ref="trial_exclusions",
+            )
+        ]
+        if failed
+        else []
+    )

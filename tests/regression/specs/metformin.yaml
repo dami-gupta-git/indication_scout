@@ -2,7 +2,9 @@
 #
 # Authored against gold_standard/metformin_2026-09-10_15-01-58.json; re-pinned 2026-11-17 to
 # gold_standard/metformin_2026-11-17_22-06-12.json, then 2026-11-25 to gold_standard/metformin_2026-11-25_19-48-46.json (narrower
-# combination rule; Duchenne now has two relevant trials). Each assertion encodes a domain-meaningful invariant a
+# combination rule; Duchenne now has two relevant trials), then 2026-11-26 to
+# gold_standard/metformin_2026-11-26_15-28-48.json (strength capped by independent trials, trial exclusion reasons,
+# prompt-fingerprint caches, first report of parallel trials graded primary). Each assertion encodes a domain-meaningful invariant a
 # regression must NOT flip.
 #
 # Shift at the 2026-11-17 re-pin, all from Open Targets release 26.09 or the investigation cap, not from code:
@@ -127,3 +129,8 @@ safety_severity:
 # Drug-level collapsed safety signal must surface (empty = collapse regression).
 drug_safety:
   summary_present: true
+
+# Strength ceilings from the independent-trial cap (2026-11-26): sepsis rests on observational studies only.
+max_strength:
+  - indication: sepsis
+    at_most: weak

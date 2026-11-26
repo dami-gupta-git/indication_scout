@@ -170,3 +170,16 @@ indication_harm:
 # Drug-level collapsed safety signal must surface (empty = collapse regression).
 drug_safety:
   summary_present: true
+
+# Strength ceilings from the independent-trial cap (2026-11-26): the evidence cannot support more.
+# Parkinson disease rests on one uncontrolled 20-patient study (PMID 6431314).
+max_strength:
+  - indication: parkinson disease
+    at_most: weak
+
+# Exclusion reasons recorded by the trial relevance checks (2026-11-26). NCT02893371 is an observational record
+# covering ~30 drugs that the registry says was entered in error; it must stay out on its study type.
+trial_exclusions:
+  - indication: bipolar disorder
+    nct: NCT02893371
+    reason: not an interventional trial

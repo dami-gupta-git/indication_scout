@@ -125,7 +125,20 @@ safety_severity:
 indication_harm:
   - indication: chronic obstructive pulmonary disease
     expected: true
+  # Headache with sildenafil in women treated for infertility is a known mild side effect, not an indication-specific
+  # harm (harm check rules of 2026-11-26).
+  - indication: infertility
+    expected: false
 
 # Drug-level collapsed safety signal must surface (empty = collapse regression).
 drug_safety:
   summary_present: true
+
+# Strength ceilings from the independent-trial cap (2026-11-26): no controlled trial behind either pair.
+# Alzheimer disease rests on observational studies and animal work; stroke on one observational study and one
+# gerbil study.
+max_strength:
+  - indication: alzheimer disease
+    at_most: weak
+  - indication: stroke disorder
+    at_most: weak

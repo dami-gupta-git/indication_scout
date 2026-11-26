@@ -25,11 +25,13 @@ from tests.regression.layer2_structural.spec import (
     ForbiddenInRanked,
     ForbiddenPhrase,
     IndicationHarm,
+    MaxStrength,
     RankedOrder,
     RequiredInRanked,
     RequiredNCTs,
     RequiredPMIDs,
     SafetySeverity,
+    TrialExclusion,
 )
 
 
@@ -390,6 +392,71 @@ def check_indication_harm(
     ]
 
 
+_STRENGTH_RANK = {"none": 0, "weak": 1, "moderate": 2, "strong": 3}
+
+
+def check_max_strength(
+    report: SupervisorOutput,
+    a: MaxStrength,
+    aliases: dict[str, list[str]] | None = None,
+) -> list[BucketedDiff]:
+    finding = _find_finding(report, a.indication, aliases)
+    if finding is None:
+        return [
+            BucketedDiff(
+                bucket=a.bucket,
+                path=f"disease_findings[{a.indication!r}]",
+                severity="error",
+                detail="indication not present in disease_findings",
+                spec_ref="max_strength",
+            )
+        ]
+    es = _evidence_summary(finding)
+    got = es.strength if es is not None else None
+    if got is not None and _STRENGTH_RANK[got] <= _STRENGTH_RANK[a.at_most]:
+        return []
+    return [
+        BucketedDiff(
+            bucket=a.bucket,
+            path=f"disease_findings[{a.indication!r}].literature.evidence_summary.strength",
+            severity="error",
+            detail=f"strength {got!r}, expected at most {a.at_most!r}",
+            spec_ref="max_strength",
+        )
+    ]
+
+
+def check_trial_exclusion(
+    report: SupervisorOutput,
+    a: TrialExclusion,
+    aliases: dict[str, list[str]] | None = None,
+) -> list[BucketedDiff]:
+    finding = _find_finding(report, a.indication, aliases)
+    if finding is None:
+        return [
+            BucketedDiff(
+                bucket=a.bucket,
+                path=f"disease_findings[{a.indication!r}]",
+                severity="error",
+                detail="indication not present in disease_findings",
+                spec_ref="trial_exclusions",
+            )
+        ]
+    ct = finding.clinical_trials
+    got = ct.exclusion_reasons.get(a.nct) if ct is not None else None
+    if got == a.reason:
+        return []
+    return [
+        BucketedDiff(
+            bucket=a.bucket,
+            path=f"disease_findings[{a.indication!r}].clinical_trials.exclusion_reasons[{a.nct!r}]",
+            severity="error",
+            detail=f"exclusion reason {got!r}, expected {a.reason!r}",
+            spec_ref="trial_exclusions",
+        )
+    ]
+
+
 def check_drug_safety(report: SupervisorOutput, a: DrugSafety) -> list[BucketedDiff]:
     diffs: list[BucketedDiff] = []
     present = bool((report.drug_safety_summary or "").strip())
@@ -458,6 +525,10 @@ def run_spec(
         diffs.extend(check_safety_severity(report, a, aliases))
     for a in spec.indication_harm:
         diffs.extend(check_indication_harm(report, a, aliases))
+    for a in spec.max_strength:
+        diffs.extend(check_max_strength(report, a, aliases))
+    for a in spec.trial_exclusions:
+        diffs.extend(check_trial_exclusion(report, a, aliases))
     if spec.drug_safety is not None:
         diffs.extend(check_drug_safety(report, spec.drug_safety))
     return diffs

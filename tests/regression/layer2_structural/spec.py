@@ -11,8 +11,11 @@ assertion functions move; the spec content stays.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field, model_validator
 
+from indication_scout.models.model_clinical_trials import TrialExclusionReason
 from tests.regression.common.failure_buckets import Bucket
 
 
@@ -195,6 +198,40 @@ class IndicationHarm(BaseModel):
         return _coerce_nones(cls, values)
 
 
+class MaxStrength(BaseModel):
+    """`evidence_summary.strength` for `indication` must be no higher than `at_most` (none < weak < moderate < strong).
+
+    Pins the strength cap where the evidence cannot support more (one uncontrolled study, observational studies
+    only). A ceiling, not an exact value: a lower strength passes.
+    """
+
+    bucket: Bucket = Bucket.FACTUAL_ACCURACY
+    indication: str
+    at_most: Literal["none", "weak", "moderate", "strong"]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _v(cls, values):
+        return _coerce_nones(cls, values)
+
+
+class TrialExclusion(BaseModel):
+    """`nct` must be excluded for `indication` with exclusion reason `reason`.
+
+    Reads clinical_trials.exclusion_reasons, the reason the relevance checks recorded for an excluded trial.
+    """
+
+    bucket: Bucket = Bucket.FACTUAL_ACCURACY
+    indication: str
+    nct: str
+    reason: TrialExclusionReason
+
+    @model_validator(mode="before")
+    @classmethod
+    def _v(cls, values):
+        return _coerce_nones(cls, values)
+
+
 class DrugSafety(BaseModel):
     """Drug-level collapsed safety signal on the report root.
 
@@ -241,6 +278,8 @@ class DrugSpec(BaseModel):
     candidate_set_contains: CandidateSetContains | None = None
     safety_severity: list[SafetySeverity] = Field(default_factory=list)
     indication_harm: list[IndicationHarm] = Field(default_factory=list)
+    max_strength: list[MaxStrength] = Field(default_factory=list)
+    trial_exclusions: list[TrialExclusion] = Field(default_factory=list)
     drug_safety: DrugSafety | None = None
 
     @model_validator(mode="before")
