@@ -3,10 +3,12 @@
 import json
 from collections.abc import Callable
 from datetime import date
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from indication_scout.config import get_settings
 from indication_scout.constants import (
     LITERATURE_RECENT_BUDGET,
     LITERATURE_SCREEN_BATCH,
@@ -37,8 +39,118 @@ from indication_scout.services.retrieval import (
     pub_year,
     select_synthesis_set,
 )
+from tests.unit.services.cached_llm_contract import (
+    CACHED_CHECK_SCENARIOS,
+    assert_cached_check,
+)
 
 _FIND_TRIAL_LINKED_PMIDS = RetrievalService.find_trial_linked_pmids
+
+_CACHE_CONTRACT_PAPER = AbstractResult(
+    pmid="1",
+    title="Metformin in a synthetic trial",
+    abstract="This fixture mentions metformin so the exact-name check reaches the model.",
+    similarity=0.9,
+)
+
+
+@pytest.mark.parametrize("scenario", CACHED_CHECK_SCENARIOS)
+async def test_paper_drug_identity_cache_contract(
+    scenario: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await assert_cached_check(
+        module=retrieval,
+        invoke=lambda: retrieval._judge_pmid_drug_identity(
+            "CHEMBL1431",
+            [" metformin ", "glucophage", "metformin"],
+            [_CACHE_CONTRACT_PAPER],
+            tmp_path,
+        ),
+        namespace="pmid_drug_identity",
+        params={
+            "chembl_id": "CHEMBL1431",
+            "pmid": "1",
+            "drug_names": ["glucophage", "metformin"],
+            "small_llm_model": get_settings().small_llm_model,
+            "logic_version": "drug_identity_v2",
+        },
+        reply={"verdict": " STUDIED "},
+        cached_value="studied",
+        result={"1": "studied"},
+        invalid_reply={"verdict": "unlisted"},
+        failure_result={"1": "not_studied"},
+        wrong_cache={"verdict": "not_studied"},
+        scenario=scenario,
+        tmp_path=tmp_path,
+        monkeypatch=monkeypatch,
+    )
+
+
+@pytest.mark.parametrize("scenario", CACHED_CHECK_SCENARIOS)
+async def test_paper_treats_disease_cache_contract(
+    scenario: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await assert_cached_check(
+        module=retrieval,
+        invoke=lambda: retrieval._judge_pmid_treats_disease(
+            "CHEMBL1431", "metformin", "infertility", [_CACHE_CONTRACT_PAPER], tmp_path
+        ),
+        namespace="pmid_treats_disease",
+        params={
+            "chembl_id": "CHEMBL1431",
+            "pmid": "1",
+            "disease": "infertility",
+            "small_llm_model": get_settings().small_llm_model,
+            "logic_version": "treats_disease_v9_benefit_or_harm",
+        },
+        reply={"verdict": " TREATS "},
+        cached_value="treats",
+        result={"1": True},
+        invalid_reply={"verdict": "unlisted"},
+        failure_result={"1": False},
+        wrong_cache={"verdict": "not_treats"},
+        scenario=scenario,
+        tmp_path=tmp_path,
+        monkeypatch=monkeypatch,
+    )
+
+
+@pytest.mark.parametrize("scenario", CACHED_CHECK_SCENARIOS)
+async def test_paper_grade_cache_contract(
+    scenario: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reply = {
+        "verdict": "supporting",
+        "is_human": True,
+        "is_controlled": True,
+        "is_interventional": True,
+        "relevance": 8,
+    }
+    stored = {**reply, "is_pilot": False}
+    await assert_cached_check(
+        module=retrieval,
+        invoke=lambda: retrieval._judge_pmid_grades(
+            "CHEMBL1431", "metformin", "infertility", [_CACHE_CONTRACT_PAPER], tmp_path
+        ),
+        namespace="pmid_grade",
+        params={
+            "chembl_id": "CHEMBL1431",
+            "pmid": "1",
+            "disease": "infertility",
+            "small_llm_model": get_settings().small_llm_model,
+            "logic_version": "pmid_grade_v3_plain_pilot",
+        },
+        reply=reply,
+        cached_value=stored,
+        result={"1": PmidJudgment.model_validate(stored)},
+        invalid_reply={**reply, "relevance": "8"},
+        failure_result={},
+        wrong_cache={"verdict": "contradicting"},
+        scenario=scenario,
+        tmp_path=tmp_path,
+        monkeypatch=monkeypatch,
+    )
+
 
 # --- Fixtures ---
 

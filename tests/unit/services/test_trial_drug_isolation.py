@@ -1,14 +1,21 @@
 """Unit tests for services/trial_drug_isolation: the arm comparison and the two-check agreement rule."""
 
 import json
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from indication_scout.config import get_settings
 from indication_scout.models.model_clinical_trials import ArmGroup, Intervention, Trial
+from indication_scout.services import trial_drug_isolation
 from indication_scout.services.trial_drug_isolation import (
     classify_arms,
     find_combination_only_trials,
+)
+from tests.unit.services.cached_llm_contract import (
+    CACHED_CHECK_SCENARIOS,
+    assert_cached_check,
 )
 
 
@@ -137,3 +144,60 @@ async def test_find_combination_only_trials_caches_both_checks(tmp_path):
             "NCT00000001"
         }
     second.assert_not_awaited()
+
+
+@pytest.mark.parametrize("scenario", CACHED_CHECK_SCENARIOS)
+async def test_isolation_verdict_cache_contract(
+    scenario: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await assert_cached_check(
+        module=trial_drug_isolation,
+        invoke=lambda: trial_drug_isolation._judge_isolation(
+            " Bupropion ", NB_VS_PLACEBO, tmp_path
+        ),
+        namespace="trial_drug_isolation",
+        params={
+            "nct": NB_VS_PLACEBO.nct_id,
+            "drug": "bupropion",
+            "small_llm_model": get_settings().small_llm_model,
+            "logic_version": "trial_drug_isolation_v1",
+        },
+        reply={"verdict": " COMBINATION_ONLY "},
+        cached_value="combination_only",
+        result="combination_only",
+        invalid_reply={"verdict": "unlisted"},
+        failure_result=None,
+        wrong_cache={"verdict": "isolated"},
+        scenario=scenario,
+        tmp_path=tmp_path,
+        monkeypatch=monkeypatch,
+    )
+
+
+@pytest.mark.parametrize("scenario", CACHED_CHECK_SCENARIOS)
+async def test_intervention_ingredients_cache_contract(
+    scenario: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await assert_cached_check(
+        module=trial_drug_isolation,
+        invoke=lambda: trial_drug_isolation._list_intervention_agents(
+            NB_VS_PLACEBO, tmp_path
+        ),
+        namespace="trial_intervention_agents",
+        params={
+            "nct": NB_VS_PLACEBO.nct_id,
+            "small_llm_model": get_settings().small_llm_model,
+            "logic_version": "trial_intervention_agents_v1",
+        },
+        reply={"1": ["naltrexone", "bupropion"], "2": []},
+        cached_value=NB_AGENTS,
+        result=NB_AGENTS,
+        invalid_reply={"1": ["naltrexone", "bupropion"]},
+        failure_result=None,
+        # Unlike a fresh reply, a cached dictionary is accepted even in numbered form and incomplete.
+        wrong_cache={"1": ["bupropion"]},
+        accepts_wrong_cache=True,
+        scenario=scenario,
+        tmp_path=tmp_path,
+        monkeypatch=monkeypatch,
+    )
