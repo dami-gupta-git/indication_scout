@@ -198,11 +198,14 @@ def _fmt_clinical_trials(
         if ct.relevance_reasoning.strip():
             lines.append(f"\n_Why: {ct.relevance_reasoning.strip()}_")
 
-    if ct.disease_check_failed_nct_ids:
-        lines.append(
-            "\n_Trials excluded because the disease-treatment check failed: "
-            f"{', '.join(ct.disease_check_failed_nct_ids)}._"
-        )
+    trial_check_failures = {
+        **dict.fromkeys(ct.disease_check_failed_nct_ids, "disease treatment"),
+        **ct.trial_check_failures,
+    }
+    if trial_check_failures:
+        lines.append("\n**Trials excluded because a check failed:**")
+        for nct, check in sorted(trial_check_failures.items()):
+            lines.append(f"- [{nct}](https://clinicaltrials.gov/study/{nct}) — {check}")
 
     if ct.combination_nct_ids:
         lines.append(

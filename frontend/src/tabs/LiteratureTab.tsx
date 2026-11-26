@@ -24,6 +24,9 @@ export function LiteratureTab({
   }
 
   const lit = finding.literature?.evidence_summary ?? null;
+  const failedChecks = Object.entries(lit?.paper_check_failures ?? {}).sort(
+    ([left], [right]) => left.localeCompare(right),
+  );
 
   return (
     <div className="literature">
@@ -107,6 +110,19 @@ export function LiteratureTab({
                 ))}
               </p>
             </>
+          )}
+
+          {failedChecks.length > 0 && (
+            <details className="section-divider">
+              <summary>Papers excluded because a check failed ({failedChecks.length})</summary>
+              <ul>
+                {failedChecks.map(([pmid, check]) => (
+                  <li key={pmid}>
+                    <PmidLink pmid={pmid} /> — {check}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
 
           {lit.neutral_pmids.length > 0 && (

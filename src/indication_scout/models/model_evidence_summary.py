@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-PaperCheck = Literal["drug identity", "disease treatment"]
+PaperCheck = Literal["drug identity", "disease treatment", "evidence grade"]
 
 
 class PmidJudgment(BaseModel):

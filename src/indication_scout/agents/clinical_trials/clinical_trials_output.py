@@ -8,6 +8,7 @@ from indication_scout.models.model_clinical_trials import (
     IndicationLandscape,
     SearchTrialsResult,
     TerminatedTrialsResult,
+    TrialCheck,
 )
 
 
@@ -155,6 +156,11 @@ class ClinicalTrialsOutput(BaseModel):
     disease_check_failed_nct_ids: list[str] = Field(
         default_factory=list,
         description="Trials excluded because the disease-treatment check gave no usable answer.",
+    )
+
+    trial_check_failures: dict[str, TrialCheck] = Field(
+        default_factory=dict,
+        description="Trial ID and the relevance check that gave no usable answer.",
     )
 
     combination_nct_ids: list[str] = Field(

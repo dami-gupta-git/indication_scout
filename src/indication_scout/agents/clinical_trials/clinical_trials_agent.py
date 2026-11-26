@@ -39,7 +39,7 @@ from indication_scout.services.approval_check import ApprovalLabel
 from indication_scout.services.clinical_trials_summary import judge_ct_summary
 from indication_scout.services.dev_stage import dev_stage_phrase, judge_dev_stage
 from indication_scout.services.trial_relevance import (
-    TRIAL_DISEASE_CHECK_FAILED,
+    FAILED_TRIAL_CHECKS,
     classify_trials,
 )
 
@@ -256,12 +256,17 @@ async def run_clinical_trials_agent(
         )
         output.relevant_nct_ids = relevance.ncts("relevant")
         excluded = relevance.ncts("excluded")
-        failed_ids = {
-            nct
-            for nct in excluded
-            if relevance.excluded_by.get(nct) == TRIAL_DISEASE_CHECK_FAILED
+        output.trial_check_failures = {
+            nct: FAILED_TRIAL_CHECKS[reason]
+            for nct, reason in relevance.excluded_by.items()
+            if reason in FAILED_TRIAL_CHECKS
         }
-        output.disease_check_failed_nct_ids = sorted(failed_ids)
+        failed_ids = set(output.trial_check_failures)
+        output.disease_check_failed_nct_ids = sorted(
+            nct
+            for nct, check in output.trial_check_failures.items()
+            if check == "disease treatment"
+        )
         output.contaminated_nct_ids = [nct for nct in excluded if nct not in failed_ids]
         output.combination_nct_ids = relevance.ncts("combination")
 

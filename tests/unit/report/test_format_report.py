@@ -72,22 +72,38 @@ def test_fmt_literature_renders_direction_and_both_pmid_lists():
 def test_fmt_literature_names_failed_checks_by_pmid():
     lit = LiteratureOutput(
         evidence_summary=EvidenceSummary(
-            paper_check_failures={"123": "drug identity", "456": "disease treatment"},
+            paper_check_failures={
+                "123": "drug identity",
+                "456": "disease treatment",
+                "789": "evidence grade",
+            },
         )
     )
-    assert _fmt_literature(lit).splitlines()[-4:] == [
+    assert _fmt_literature(lit).splitlines()[-5:] == [
         "",
         "**Papers excluded because a check failed:**",
         "- [123](https://pubmed.ncbi.nlm.nih.gov/123/) — drug identity",
         "- [456](https://pubmed.ncbi.nlm.nih.gov/456/) — disease treatment",
+        "- [789](https://pubmed.ncbi.nlm.nih.gov/789/) — evidence grade",
     ]
 
 
-def test_fmt_clinical_trials_reports_failed_disease_check():
-    ct = ClinicalTrialsOutput(disease_check_failed_nct_ids=["NCT00000001"])
-    assert _fmt_clinical_trials(ct).strip() == (
-        "_Trials excluded because the disease-treatment check failed: NCT00000001._"
+def test_fmt_clinical_trials_reports_failed_checks():
+    ct = ClinicalTrialsOutput(
+        disease_check_failed_nct_ids=["NCT00000001", "NCT00000002"],
+        trial_check_failures={
+            "NCT00000002": "disease treatment",
+            "NCT00000003": "drug role",
+            "NCT00000004": "approved subtype",
+        },
     )
+    assert _fmt_clinical_trials(ct).strip().splitlines() == [
+        "**Trials excluded because a check failed:**",
+        "- [NCT00000001](https://clinicaltrials.gov/study/NCT00000001) — disease treatment",
+        "- [NCT00000002](https://clinicaltrials.gov/study/NCT00000002) — disease treatment",
+        "- [NCT00000003](https://clinicaltrials.gov/study/NCT00000003) — drug role",
+        "- [NCT00000004](https://clinicaltrials.gov/study/NCT00000004) — approved subtype",
+    ]
 
 
 def test_fmt_literature_omits_direction_none_and_empty_contradicting():

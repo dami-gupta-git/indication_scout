@@ -9,6 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel, model_validator
 
+TrialCheck = Literal["drug role", "disease treatment", "approved subtype"]
+
 # ------------------------------------------------------------------
 # Trial-level models
 # ------------------------------------------------------------------

@@ -1702,12 +1702,13 @@ class RetrievalService:
         pmid_grades = await _judge_pmid_grades(
             chembl_id, pref_name, disease, gated_abstracts, self.cache_dir
         )
-        graded_abstracts = [
-            result for result in gated_abstracts if result.pmid in pmid_grades
-        ]
-        checks_complete = not paper_check_failures and len(graded_abstracts) == len(
-            gated_abstracts
-        )
+        graded_abstracts = []
+        for result in gated_abstracts:
+            if result.pmid in pmid_grades:
+                graded_abstracts.append(result)
+            else:
+                paper_check_failures[result.pmid] = "evidence grade"
+        checks_complete = not paper_check_failures
         # Same-trial reports in one direction count once; past the cap, code samples the rest by direction. Secondary
         # reports and unselected passers are evidence that exists but was not read, so neither is listed as contaminated.
         merged_abstracts, secondary_reports = merge_same_trial(

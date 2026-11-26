@@ -2937,7 +2937,8 @@ async def test_synthesize_drops_ungraded_paper_and_does_not_cache(svc):
     assert "22222222" not in captured[0]
     assert first.relevant_pmids == ["11111111"]
     assert first.supporting_pmids == ["11111111"]
-    assert first.contaminated_pmids == ["22222222"]
+    assert first.contaminated_pmids == []
+    assert first.paper_check_failures == {"22222222": "evidence grade"}
     assert len(captured) == 2
     assert grades.await_count == 2
 

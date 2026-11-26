@@ -104,6 +104,8 @@ export interface ClinicalTrialsOutput {
   summary: string;
   relevant_nct_ids: string[];
   contaminated_nct_ids: string[];
+  disease_check_failed_nct_ids?: string[];
+  trial_check_failures?: Record<string, "drug role" | "disease treatment" | "approved subtype">;
 }
 
 // ----- Literature -----
@@ -115,6 +117,7 @@ export interface EvidenceSummary {
   key_findings: string[];
   supporting_pmids: string[];
   contradicting_pmids: string[];
+  paper_check_failures?: Record<string, "drug identity" | "disease treatment" | "evidence grade">;
   // Relevant non-efficacy (PK/safety/mechanism) studies — cited as context, no direction.
   neutral_pmids: string[];
   safety_summary: string;

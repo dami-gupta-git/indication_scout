@@ -726,16 +726,26 @@ async def test_relevance_fields_and_filtered_signals_assembled(monkeypatch):
             Trial(nct_id="NCT_CONTAM", phase="Phase 3", overall_status="COMPLETED"),
         ],
     )
+    failed_trials = {
+        "NCT_FAILED": "treats the disease (no usable answer)",
+        "NCT_ROLE": "drug role (no usable answer)",
+        "NCT_SUBTYPE": "approved subtype (no usable answer)",
+    }
     search = SearchTrialsResult(
-        total_count=1,
+        total_count=3,
         trials=[
-            Trial(nct_id="NCT_FAILED", phase="Phase 3", overall_status="RECRUITING")
+            Trial(nct_id=nct, phase="Phase 3", overall_status="RECRUITING")
+            for nct in failed_trials
         ],
     )
     calls = _set_relevance(
         monkeypatch,
-        {"NCT_REL": "relevant", "NCT_CONTAM": "excluded", "NCT_FAILED": "excluded"},
-        excluded_by={"NCT_FAILED": "treats the disease (no usable answer)"},
+        {
+            "NCT_REL": "relevant",
+            "NCT_CONTAM": "excluded",
+            **dict.fromkeys(failed_trials, "excluded"),
+        },
+        excluded_by=failed_trials,
     )
     finalize = FinalizeClinicalTrialsArtifact()
     messages = [
@@ -755,13 +765,18 @@ async def test_relevance_fields_and_filtered_signals_assembled(monkeypatch):
         {
             "drug": "somedrug",
             "disease": "somedisease",
-            "trials": ["NCT_REL", "NCT_CONTAM", "NCT_FAILED"],
+            "trials": ["NCT_REL", "NCT_CONTAM", *failed_trials],
             "approved": ["approved disease"],
         }
     ]
     assert output.relevant_nct_ids == ["NCT_REL"]
     assert output.contaminated_nct_ids == ["NCT_CONTAM"]
     assert output.disease_check_failed_nct_ids == ["NCT_FAILED"]
+    assert output.trial_check_failures == {
+        "NCT_FAILED": "disease treatment",
+        "NCT_ROLE": "drug role",
+        "NCT_SUBTYPE": "approved subtype",
+    }
     assert output.combination_nct_ids == []
     assert (
         output.relevance_reasoning
@@ -775,7 +790,7 @@ async def test_relevance_fields_and_filtered_signals_assembled(monkeypatch):
     assert output.signals.active_phase3_nct_ids == []
     assert output.search_coverage is not None
     assert output.search_coverage.classified_records == 0
-    assert output.search_coverage.unreviewed_records == 1
+    assert output.search_coverage.unreviewed_records == 3
     assert output.search_coverage.coverage_complete is False
 
 

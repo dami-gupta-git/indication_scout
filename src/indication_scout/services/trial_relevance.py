@@ -22,7 +22,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from indication_scout.constants import DEFAULT_CACHE_DIR
-from indication_scout.models.model_clinical_trials import Trial
+from indication_scout.models.model_clinical_trials import Trial, TrialCheck
 from indication_scout.services.trial_approved_subtype import (
     judge_trials_approved_subtype,
 )
@@ -34,6 +34,13 @@ logger = logging.getLogger(__name__)
 
 TrialRelevanceVerdict = Literal["relevant", "excluded", "combination"]
 TRIAL_DISEASE_CHECK_FAILED = "treats the disease (no usable answer)"
+_DRUG_ROLE_CHECK_FAILED = "drug role (no usable answer)"
+_APPROVED_SUBTYPE_CHECK_FAILED = "approved subtype (no usable answer)"
+FAILED_TRIAL_CHECKS: dict[str, TrialCheck] = {
+    _DRUG_ROLE_CHECK_FAILED: "drug role",
+    TRIAL_DISEASE_CHECK_FAILED: "disease treatment",
+    _APPROVED_SUBTYPE_CHECK_FAILED: "approved subtype",
+}
 
 
 class TrialRelevance(BaseModel):
@@ -69,7 +76,7 @@ async def classify_trials(
     )
     for t in unique:
         if t.nct_id in result.excluded_by and roles.get(t.nct_id) is None:
-            result.excluded_by[t.nct_id] = "drug role (no usable answer)"
+            result.excluded_by[t.nct_id] = _DRUG_ROLE_CHECK_FAILED
     remaining = [t for t in unique if t.nct_id not in result.verdicts]
 
     treats = await judge_trials_treat_disease(drug, disease, remaining, cache_dir)
@@ -88,6 +95,9 @@ async def classify_trials(
         [t.nct_id for t in remaining if subtype.get(t.nct_id) is not False],
         "approved subtype",
     )
+    for t in remaining:
+        if subtype.get(t.nct_id) is None:
+            result.excluded_by[t.nct_id] = _APPROVED_SUBTYPE_CHECK_FAILED
     remaining = [t for t in remaining if t.nct_id not in result.verdicts]
 
     combination = await find_combination_only_trials(drug, remaining, cache_dir)

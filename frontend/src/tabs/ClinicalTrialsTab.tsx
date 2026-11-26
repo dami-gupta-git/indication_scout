@@ -54,6 +54,12 @@ function TrialsBody({ finding }: { finding: CandidateFindings }) {
     ct?.terminated?.trials ?? [],
   );
   const split = partitionTrials(allTrials, relevant, contaminated);
+  const failedChecks = Object.entries({
+    ...Object.fromEntries(
+      (ct?.disease_check_failed_nct_ids ?? []).map((nctId) => [nctId, "disease treatment"]),
+    ),
+    ...ct?.trial_check_failures,
+  }).sort(([left], [right]) => left.localeCompare(right));
 
   return (
     <div className="trials">
@@ -112,6 +118,19 @@ function TrialsBody({ finding }: { finding: CandidateFindings }) {
               <h4 className="section-divider">Competitive landscape ({ct.landscape.competitors.length})</h4>
               <CompetitorsTable competitors={ct.landscape.competitors} />
             </>
+          )}
+
+          {failedChecks.length > 0 && (
+            <details className="excluded-trials section-divider">
+              <summary>Trials excluded because a check failed ({failedChecks.length})</summary>
+              <ul>
+                {failedChecks.map(([nctId, check]) => (
+                  <li key={nctId}>
+                    <NctLink nctId={nctId} /> — {check}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
 
           {split.excluded.length > 0 && (

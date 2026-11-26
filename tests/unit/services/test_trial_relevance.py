@@ -218,18 +218,27 @@ async def test_classify_trials_combines_the_checks_in_order(
     assert reached == checks_called
 
 
-async def test_classify_trials_excludes_on_an_unreadable_role(tmp_path):
-    patches, _ = _patch_checks(None, True, False, False)
+@pytest.mark.parametrize(
+    "role,subtype,failed_reason",
+    [
+        (None, False, "drug role (no usable answer)"),
+        ("studied", None, "approved subtype (no usable answer)"),
+    ],
+)
+async def test_classify_trials_excludes_on_an_unusable_check(
+    role, subtype, failed_reason, tmp_path
+):
+    patches, _ = _patch_checks(role, True, subtype, False)
     for p in patches:
         p.start()
     try:
         result = await classify_trials(
-            "metformin", "prediabetes", [TRIAL], [], tmp_path
+            "metformin", "prediabetes", [TRIAL], ["type 2 diabetes"], tmp_path
         )
     finally:
         for p in patches:
             p.stop()
     assert result == TrialRelevance(
         verdicts={"NCT00000001": "excluded"},
-        excluded_by={"NCT00000001": "drug role (no usable answer)"},
+        excluded_by={"NCT00000001": failed_reason},
     )
