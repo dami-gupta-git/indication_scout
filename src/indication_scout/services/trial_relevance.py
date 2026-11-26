@@ -23,7 +23,11 @@ from typing import Literal
 from pydantic import BaseModel
 
 from indication_scout.constants import DEFAULT_CACHE_DIR
-from indication_scout.models.model_clinical_trials import Trial, TrialCheck
+from indication_scout.models.model_clinical_trials import (
+    Trial,
+    TrialCheck,
+    TrialExclusionReason,
+)
 from indication_scout.services.trial_approved_subtype import (
     judge_trials_approved_subtype,
 )
@@ -35,7 +39,11 @@ logger = logging.getLogger(__name__)
 
 TrialRelevanceVerdict = Literal["relevant", "excluded", "combination"]
 TRIAL_DISEASE_CHECK_FAILED = "treats the disease (no usable answer)"
-NOT_INTERVENTIONAL = "not an interventional study"
+_ROLE_EXCLUSION: dict[str, TrialExclusionReason] = {
+    "absent": "drug not given",
+    "comparator": "drug only the comparator",
+    "background": "drug only background treatment",
+}
 _DRUG_ROLE_CHECK_FAILED = "drug role (no usable answer)"
 _APPROVED_SUBTYPE_CHECK_FAILED = "approved subtype (no usable answer)"
 FAILED_TRIAL_CHECKS: dict[str, TrialCheck] = {
@@ -46,7 +54,8 @@ FAILED_TRIAL_CHECKS: dict[str, TrialCheck] = {
 
 
 class TrialRelevance(BaseModel):
-    """Per-trial verdicts and, for each excluded trial, the check that excluded it."""
+    """Per-trial verdicts and, for each excluded trial, why: a TrialExclusionReason, or a key of FAILED_TRIAL_CHECKS
+    when the check gave no usable answer."""
 
     verdicts: dict[str, TrialRelevanceVerdict] = {}
     excluded_by: dict[str, str] = {}
@@ -76,34 +85,34 @@ async def classify_trials(
     # before any model check. A record with no stated study type is not excluded on that basis.
     exclude(
         [t.nct_id for t in unique if t.study_type and t.study_type != "INTERVENTIONAL"],
-        NOT_INTERVENTIONAL,
+        "not an interventional trial",
     )
     unique_interventional = [t for t in unique if t.nct_id not in result.verdicts]
 
     roles = await judge_trial_drug_roles(drug, unique_interventional, cache_dir)
-    exclude(
-        [
-            t.nct_id
-            for t in unique_interventional
-            if roles.get(t.nct_id) != "studied"
-        ],
-        "drug role",
-    )
+    for role, reason in _ROLE_EXCLUSION.items():
+        exclude(
+            [t.nct_id for t in unique_interventional if roles.get(t.nct_id) == role],
+            reason,
+        )
     for t in unique_interventional:
-        if t.nct_id in result.excluded_by and roles.get(t.nct_id) is None:
+        if roles.get(t.nct_id) is None:
             logger.warning(
                 "trial_drug_role: %s x %s / %s: excluding trial after an unusable answer",
                 drug,
                 disease,
                 t.nct_id,
             )
-            result.excluded_by[t.nct_id] = _DRUG_ROLE_CHECK_FAILED
+    exclude(
+        [t.nct_id for t in unique_interventional if roles.get(t.nct_id) is None],
+        _DRUG_ROLE_CHECK_FAILED,
+    )
     remaining = [t for t in unique if t.nct_id not in result.verdicts]
 
     treats = await judge_trials_treat_disease(drug, disease, remaining, cache_dir)
     exclude(
         [t.nct_id for t in remaining if treats.get(t.nct_id) is False],
-        "treats the disease",
+        "drug given for a different condition",
     )
     exclude(
         [t.nct_id for t in remaining if treats.get(t.nct_id) is None],
@@ -115,12 +124,15 @@ async def classify_trials(
         drug, disease, remaining, approved_indications, cache_dir
     )
     exclude(
-        [t.nct_id for t in remaining if subtype.get(t.nct_id) is not False],
-        "approved subtype",
+        [t.nct_id for t in remaining if subtype.get(t.nct_id) is True],
+        "studies an approved use",
+    )
+    exclude(
+        [t.nct_id for t in remaining if subtype.get(t.nct_id) is None],
+        _APPROVED_SUBTYPE_CHECK_FAILED,
     )
     for t in remaining:
         if subtype.get(t.nct_id) is None:
-            result.excluded_by[t.nct_id] = _APPROVED_SUBTYPE_CHECK_FAILED
             logger.warning(
                 "trial_approved_subtype: %s x %s / %s: excluding trial after an unusable answer",
                 drug,

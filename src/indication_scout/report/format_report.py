@@ -2,6 +2,7 @@
 
 import re
 from datetime import datetime
+from typing import get_args
 
 from indication_scout.agents.clinical_trials.clinical_trials_output import (
     ClinicalTrialsOutput,
@@ -16,6 +17,7 @@ from indication_scout.agents.supervisor.supervisor_output import (
     CandidateFindings,
     SupervisorOutput,
 )
+from indication_scout.models.model_clinical_trials import TrialExclusionReason
 from indication_scout.services.dev_stage import dev_stage_phrase
 
 # Max example trials enumerated per scope (completed / terminated). When the relevant
@@ -184,19 +186,15 @@ def _fmt_clinical_trials(
     if ct.summary:
         lines.append(ct.summary)
 
-    if ct.contaminated_nct_ids:
-        n = len(ct.contaminated_nct_ids)
-        lines.append(
-            f"\n_{n} trial(s) excluded as a different indication: "
-            f"{', '.join(ct.contaminated_nct_ids)}._"
-        )
-        # Surface WHY they were excluded (the gate's 1-2 sentence justification — e.g. "the drug is
-        # approved for CML, so CML trials are the approved sub-indication, not repurposing of the
-        # broader leukemia candidate"). Only shown when something was actually excluded, so the
-        # reader understands a thin/"no usable" signal is because approved-indication evidence was
-        # set aside, not because none exists.
-        if ct.relevance_reasoning.strip():
-            lines.append(f"\n_Why: {ct.relevance_reasoning.strip()}_")
+    # Excluded trials grouped by the check that excluded them, in TrialExclusionReason order. A payload saved before the
+    # reasons were recorded has none; its excluded trials are listed as such, not given a reason.
+    by_reason: dict[str, list[str]] = {}
+    for nct in ct.contaminated_nct_ids:
+        reason = ct.exclusion_reasons.get(nct, "reason not recorded")
+        by_reason.setdefault(reason, []).append(nct)
+    for reason in [*get_args(TrialExclusionReason), "reason not recorded"]:
+        if reason in by_reason:
+            lines.append(f"\n_Excluded — {reason}: {', '.join(by_reason[reason])}._")
 
     trial_check_failures = {
         **dict.fromkeys(ct.disease_check_failed_nct_ids, "disease treatment"),

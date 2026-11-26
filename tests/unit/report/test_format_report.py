@@ -220,10 +220,11 @@ def test_fmt_clinical_trials_approval_inconclusive():
 def test_fmt_clinical_trials_lists_combination_only_trials_apart_from_exclusions():
     out = ClinicalTrialsOutput(
         contaminated_nct_ids=["NCT00000009"],
+        exclusion_reasons={"NCT00000009": "drug not given"},
         combination_nct_ids=["NCT03539900", "NCT03047005"],
     )
     rendered = _fmt_clinical_trials(out)
-    assert "_1 trial(s) excluded as a different indication: NCT00000009._" in rendered
+    assert "_Excluded — drug not given: NCT00000009._" in rendered
     assert (
         "_2 trial(s) give the drug only together with another drug, with no arm isolating it; not counted as "
         "evidence for the drug alone: NCT03539900, NCT03047005._"
@@ -406,23 +407,37 @@ def test_fmt_clinical_trials_completed_skips_contaminated_examples():
     )
 
 
-def test_fmt_clinical_trials_renders_why_excluded_note():
-    # When trials are excluded, the gate's relevance_reasoning is surfaced as a "Why:" note so a
-    # thin/"no usable" signal is explained (approved-indication evidence set aside, not absent).
+def test_fmt_clinical_trials_groups_excluded_trials_by_reason():
+    """Each excluded trial is listed under the check that excluded it (bupropion x bipolar disorder, 2026-11-26: three
+    trials that never give bupropion were shown as "excluded as a different indication"), in reason order. A payload
+    saved before reasons were recorded lists its trials as "reason not recorded"."""
     out = ClinicalTrialsOutput(
-        completed=CompletedTrialsResult(
-            total_count=10,
-            trials=[
-                Trial(nct_id="NCT00055874", title="Imatinib in CML", phase="Phase 3")
-            ],
-        ),
-        contaminated_nct_ids=["NCT00055874"],
-        relevance_reasoning="Imatinib is approved for CML, so CML trials are the approved "
-        "sub-indication, not repurposing of the broader leukemia candidate.",
+        contaminated_nct_ids=[
+            "NCT00531518",
+            "NCT00593099",
+            "NCT00621777",
+            "NCT01811147",
+            "NCT02893371",
+            "NCT09999999",
+        ],
+        exclusion_reasons={
+            "NCT00531518": "drug given for a different condition",
+            "NCT00593099": "drug given for a different condition",
+            "NCT00621777": "drug not given",
+            "NCT01811147": "drug not given",
+            "NCT02893371": "not an interventional trial",
+        },
+        relevance_reasoning="Relevant trials: none. Excluded trials: NCT00531518.",
     )
-    rendered = _fmt_clinical_trials(out)
-    assert "1 trial(s) excluded as a different indication: NCT00055874" in rendered
-    assert "_Why: Imatinib is approved for CML" in rendered
+    assert _fmt_clinical_trials(out).strip().splitlines() == [
+        "_Excluded — not an interventional trial: NCT02893371._",
+        "",
+        "_Excluded — drug not given: NCT00621777, NCT01811147._",
+        "",
+        "_Excluded — drug given for a different condition: NCT00531518, NCT00593099._",
+        "",
+        "_Excluded — reason not recorded: NCT09999999._",
+    ]
 
 
 def test_fmt_clinical_trials_no_why_note_when_nothing_excluded():
@@ -488,6 +503,7 @@ def test_fmt_clinical_trials_filters_contaminated_examples_but_lists_relevant():
     out = ClinicalTrialsOutput(
         completed=CompletedTrialsResult(total_count=64, trials=[pah, systemic]),
         contaminated_nct_ids=["NCT00323297"],
+        exclusion_reasons={"NCT00323297": "studies an approved use"},
         relevant_nct_ids=["NCT00223717"],
         completed_coverage=_coverage(total=64, relevant=1, contaminated=1, retrieved=2),
     )
@@ -497,9 +513,9 @@ def test_fmt_clinical_trials_filters_contaminated_examples_but_lists_relevant():
     # The relevant systemic-HTN trial IS listed as an example.
     assert "NCT00223717" in rendered
     # The contaminated PAH trial is filtered from the example LIST (its clickable study link),
-    # though it may still be named in the "excluded as a different indication" disclosure note.
+    # though it is still named in the exclusion note under its reason.
     assert "study/NCT00323297" not in rendered
-    assert "excluded as a different indication: NCT00323297" in rendered
+    assert "_Excluded — studies an approved use: NCT00323297._" in rendered
 
 
 def test_fmt_clinical_trials_lists_trials_normally():

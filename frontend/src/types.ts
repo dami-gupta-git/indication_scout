@@ -93,6 +93,17 @@ export interface IndicationLandscape {
   phase_distribution: Record<string, number>;
 }
 
+// Why the relevance checks excluded a trial; mirrors TrialExclusionReason in models/model_clinical_trials.py.
+export const TRIAL_EXCLUSION_REASONS = [
+  "not an interventional trial",
+  "drug not given",
+  "drug only the comparator",
+  "drug only background treatment",
+  "drug given for a different condition",
+  "studies an approved use",
+] as const;
+export type TrialExclusionReason = (typeof TRIAL_EXCLUSION_REASONS)[number];
+
 export interface ClinicalTrialsOutput {
   search: SearchTrialsResult | null;
   completed: CompletedTrialsResult | null;
@@ -104,6 +115,7 @@ export interface ClinicalTrialsOutput {
   summary: string;
   relevant_nct_ids: string[];
   contaminated_nct_ids: string[];
+  exclusion_reasons?: Record<string, TrialExclusionReason>;
   disease_check_failed_nct_ids?: string[];
   trial_check_failures?: Record<string, "drug role" | "disease treatment" | "approved subtype">;
 }

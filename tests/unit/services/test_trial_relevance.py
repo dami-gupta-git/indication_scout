@@ -160,14 +160,14 @@ def _patch_checks(role, treats, subtype, combination):
             None,
             ["role", "treats", "subtype", "isolation"],
         ),
-        ("comparator", True, False, False, "excluded", "drug role", ["role"]),
+        ("comparator", True, False, False, "excluded", "drug only the comparator", ["role"]),
         (
             "studied",
             False,
             False,
             False,
             "excluded",
-            "treats the disease",
+            "drug given for a different condition",
             ["role", "treats"],
         ),
         (
@@ -176,7 +176,7 @@ def _patch_checks(role, treats, subtype, combination):
             True,
             False,
             "excluded",
-            "approved subtype",
+            "studies an approved use",
             ["role", "treats", "subtype"],
         ),
         (
@@ -222,10 +222,38 @@ async def test_classify_trials_combines_the_checks_in_order(
 
 
 @pytest.mark.parametrize(
+    "role, excluded_by",
+    [
+        ("absent", "drug not given"),
+        ("comparator", "drug only the comparator"),
+        ("background", "drug only background treatment"),
+    ],
+)
+async def test_classify_trials_names_the_drug_role_that_excluded_a_trial(
+    role, excluded_by, tmp_path
+):
+    patches, _ = _patch_checks(role, True, False, False)
+    for p in patches:
+        p.start()
+    try:
+        result = await classify_trials(
+            "metformin", "prediabetes", [TRIAL], ["type 2 diabetes"], tmp_path
+        )
+    finally:
+        for p in patches:
+            p.stop()
+
+    assert result == TrialRelevance(
+        verdicts={"NCT00000001": "excluded"},
+        excluded_by={"NCT00000001": excluded_by},
+    )
+
+
+@pytest.mark.parametrize(
     "study_type, verdict, excluded_by, checks_called",
     [
-        ("OBSERVATIONAL", "excluded", "not an interventional study", []),
-        ("EXPANDED_ACCESS", "excluded", "not an interventional study", []),
+        ("OBSERVATIONAL", "excluded", "not an interventional trial", []),
+        ("EXPANDED_ACCESS", "excluded", "not an interventional trial", []),
         ("INTERVENTIONAL", "relevant", None, ["role", "treats", "subtype", "isolation"]),
         ("", "relevant", None, ["role", "treats", "subtype", "isolation"]),
     ],

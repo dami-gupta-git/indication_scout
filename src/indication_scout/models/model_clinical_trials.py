@@ -10,6 +10,15 @@ from typing import Literal
 from pydantic import BaseModel, model_validator
 
 TrialCheck = Literal["drug role", "disease treatment", "approved subtype"]
+# Why a trial was excluded from the evidence for a drug x disease pair, as shown in the report.
+TrialExclusionReason = Literal[
+    "not an interventional trial",
+    "drug not given",
+    "drug only the comparator",
+    "drug only background treatment",
+    "drug given for a different condition",
+    "studies an approved use",
+]
 
 # ------------------------------------------------------------------
 # Trial-level models
