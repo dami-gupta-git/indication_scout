@@ -38,7 +38,9 @@ from trial_relevance_own_effect_harness import (  # noqa: E402
 
 from indication_scout.agents._trial_formatting import _format_trial_row  # noqa: E402
 from indication_scout.constants import DEFAULT_CACHE_DIR  # noqa: E402
-from indication_scout.data_sources.clinical_trials import ClinicalTrialsClient  # noqa: E402
+from indication_scout.data_sources.clinical_trials import (
+    ClinicalTrialsClient,
+)  # noqa: E402
 
 logger = logging.getLogger(__name__)
 

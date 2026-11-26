@@ -102,7 +102,8 @@ async def test_sildenafil_hypertension_uses_curated_contamination(tmp_path):
 
 async def test_missing_label_falls_back_to_the_table_as_label_text(tmp_path):
     """Baricitinib, October 2026: openFDA's name index lost the Olumiant label. The table entries stand in for the label
-    text in the same prompt, so the model judges every candidate; those verdicts are not cached."""
+    text in the same prompt, so the model judges every candidate; those verdicts are not cached.
+    """
     answer = json.dumps(
         {
             "alopecia areata": {"reason": "listed", "label": "approved"},
@@ -289,9 +290,12 @@ async def test_mapping_judged_none_is_cached_and_not_unresolved(tmp_path):
     llm_mock2.assert_not_awaited()
 
 
-async def test_mapping_alias_lookup_failure_keeps_cached_verdicts_and_leaves_the_rest_unresolved(tmp_path):
+async def test_mapping_alias_lookup_failure_keeps_cached_verdicts_and_leaves_the_rest_unresolved(
+    tmp_path,
+):
     """A ChEMBL failure must not fall back to a bare-name label search: that can miss a formulation's label (sildenafil
-    without Revatio) and cache a conclusive "none". Cached verdicts are kept; uncached candidates stay unresolved."""
+    without Revatio) and cache a conclusive "none". Cached verdicts are kept; uncached candidates stay unresolved.
+    """
     answer = json.dumps(
         {"raynaud disease": {"reason": "not on the label", "label": "none"}}
     )
@@ -302,7 +306,9 @@ async def test_mapping_alias_lookup_failure_keeps_cached_verdicts_and_leaves_the
     await _run_mapping(tmp_path, patches, ["raynaud disease"])
 
     patches2, llm_mock2, fda_mock2 = _mapping_patches(
-        label_texts=["INDICATIONS AND USAGE VIAGRA is indicated for erectile dysfunction"],
+        label_texts=[
+            "INDICATIONS AND USAGE VIAGRA is indicated for erectile dysfunction"
+        ],
         llm_response="unused",
         alias_error=RuntimeError("chembl down"),
     )
@@ -758,7 +764,11 @@ async def test_get_approved_indications_semaglutide_2022_returns_three():
     [
         (
             get_approved_indications,
-            ["major depressive disorder", "smoking cessation", "seasonal affective disorder"],
+            [
+                "major depressive disorder",
+                "smoking cessation",
+                "seasonal affective disorder",
+            ],
             {"major depressive disorder"},
         ),
         (

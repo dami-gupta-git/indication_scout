@@ -132,7 +132,7 @@ def _llm(isolation_verdict: str, agents: dict[str, list[str]] | str):
     ],
 )
 async def test_find_combination_only_trials_requires_both_checks(
-    isolation_verdict, agents, flagged, tmp_path
+    isolation_verdict, agents, flagged, tmp_path, caplog
 ):
     with patch(
         "indication_scout.services.llm.query_small_llm",
@@ -142,6 +142,11 @@ async def test_find_combination_only_trials_requires_both_checks(
             "bupropion", [NB_VS_PLACEBO], tmp_path
         )
     assert result == flagged
+    if agents == "not json":
+        assert (
+            "bupropion / NCT00000001: keeping trial after an unusable answer"
+            in caplog.text
+        )
 
 
 async def test_find_combination_only_trials_caches_both_checks(tmp_path):
@@ -190,7 +195,10 @@ async def test_isolation_verdict_cache_contract(
 
 @pytest.mark.parametrize("scenario", CACHED_CHECK_SCENARIOS)
 async def test_intervention_ingredients_cache_contract(
-    scenario: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    scenario: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     await assert_cached_check(
         module=trial_drug_isolation,
@@ -215,3 +223,8 @@ async def test_intervention_ingredients_cache_contract(
         tmp_path=tmp_path,
         monkeypatch=monkeypatch,
     )
+    if scenario == "invalid_reply":
+        assert (
+            "NCT00000001: missing or invalid ingredient list for intervention 2 (Placebo)"
+            in caplog.text
+        )

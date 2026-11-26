@@ -546,6 +546,18 @@ async def _judge_pmid_grades(
     semaphore = asyncio.Semaphore(_settings.rag_llm_concurrency)
 
     async def grade_one(result: "AbstractResult") -> tuple[str, PmidJudgment | None]:
+
+        def read_cache(value: object) -> PmidJudgment | None:
+            judgment = _validate_pmid_grade(value)
+            if value is not None and judgment is None:
+                logger.warning(
+                    "pmid_grade: %s x %s / PMID %s: discarding invalid cached grade and retrying",
+                    chembl_id,
+                    disease,
+                    result.pmid,
+                )
+            return judgment
+
         cache_params = {
             "chembl_id": chembl_id,
             "pmid": result.pmid,
@@ -564,11 +576,18 @@ async def _judge_pmid_grades(
                 abstract=result.abstract,
             ),
             parse_reply=_parse_pmid_grade_reply,
-            read_cache=_validate_pmid_grade,
+            read_cache=read_cache,
             cache_dir=cache_dir,
             log_label=f"pmid_grade: {chembl_id} x {disease} / PMID {result.pmid}",
             semaphore=semaphore,
         )
+        if judgment is None:
+            logger.warning(
+                "pmid_grade: %s x %s / PMID %s: dropping paper after an unusable answer",
+                chembl_id,
+                disease,
+                result.pmid,
+            )
         return result.pmid, judgment
 
     graded = await asyncio.gather(*(grade_one(result) for result in abstracts))

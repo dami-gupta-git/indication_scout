@@ -118,7 +118,10 @@ async def test_paper_treats_disease_cache_contract(
 
 @pytest.mark.parametrize("scenario", CACHED_CHECK_SCENARIOS)
 async def test_paper_grade_cache_contract(
-    scenario: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    scenario: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     reply = {
         "verdict": "supporting",
@@ -151,6 +154,10 @@ async def test_paper_grade_cache_contract(
         tmp_path=tmp_path,
         monkeypatch=monkeypatch,
     )
+    if scenario == "wrong_cache":
+        assert "PMID 1: discarding invalid cached grade and retrying" in caplog.text
+    if scenario in {"invalid_reply", "data_source_error"}:
+        assert "PMID 1: dropping paper after an unusable answer" in caplog.text
 
 
 # --- Fixtures ---

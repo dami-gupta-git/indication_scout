@@ -135,7 +135,7 @@ async def test_cached_small_llm_check_requeries_rejected_cache_and_stores_parsed
 @pytest.mark.parametrize(
     "response, failure_message",
     [
-        ("not json", "unparseable LLM reply"),
+        ("not json\nsecond line", "unparseable LLM reply"),
         ('{"verdict": "out of set"}', "LLM reply rejected by validator"),
         (DataSourceError("llm", "empty content"), "LLM call failed"),
     ],
@@ -170,6 +170,8 @@ async def test_cached_small_llm_check_rejects_unusable_answers_without_writing_c
         )
     query.assert_awaited_once_with("test prompt")
     assert f"test check: {failure_message}" in caplog.text
+    if isinstance(response, str):
+        assert repr(response) in caplog.text
     assert list(tmp_path.rglob("*.json")) == []
 
 

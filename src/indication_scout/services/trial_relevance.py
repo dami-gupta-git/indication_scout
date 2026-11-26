@@ -76,6 +76,12 @@ async def classify_trials(
     )
     for t in unique:
         if t.nct_id in result.excluded_by and roles.get(t.nct_id) is None:
+            logger.warning(
+                "trial_drug_role: %s x %s / %s: excluding trial after an unusable answer",
+                drug,
+                disease,
+                t.nct_id,
+            )
             result.excluded_by[t.nct_id] = _DRUG_ROLE_CHECK_FAILED
     remaining = [t for t in unique if t.nct_id not in result.verdicts]
 
@@ -90,7 +96,9 @@ async def classify_trials(
     )
     remaining = [t for t in remaining if t.nct_id not in result.verdicts]
 
-    subtype = await judge_trials_approved_subtype(drug, remaining, approved_indications, cache_dir)
+    subtype = await judge_trials_approved_subtype(
+        drug, remaining, approved_indications, cache_dir
+    )
     exclude(
         [t.nct_id for t in remaining if subtype.get(t.nct_id) is not False],
         "approved subtype",
@@ -98,11 +106,19 @@ async def classify_trials(
     for t in remaining:
         if subtype.get(t.nct_id) is None:
             result.excluded_by[t.nct_id] = _APPROVED_SUBTYPE_CHECK_FAILED
+            logger.warning(
+                "trial_approved_subtype: %s x %s / %s: excluding trial after an unusable answer",
+                drug,
+                disease,
+                t.nct_id,
+            )
     remaining = [t for t in remaining if t.nct_id not in result.verdicts]
 
     combination = await find_combination_only_trials(drug, remaining, cache_dir)
     for t in remaining:
-        result.verdicts[t.nct_id] = "combination" if t.nct_id in combination else "relevant"
+        result.verdicts[t.nct_id] = (
+            "combination" if t.nct_id in combination else "relevant"
+        )
 
     logger.info(
         "trial_relevance: %s x %s — %d relevant, %d excluded, %d combination-only",

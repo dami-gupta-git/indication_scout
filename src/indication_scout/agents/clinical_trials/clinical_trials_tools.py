@@ -280,7 +280,6 @@ def build_clinical_trials_tools(
             result.trials = kept
             result.total_count = max(0, result.total_count - scrub_dropped)
 
-
         scrub_note = (
             f"; dropped {scrub_dropped} post-cutoff completion(s) "
             f"(not yet completed at cutoff)"
@@ -382,7 +381,6 @@ def build_clinical_trials_tools(
             if scrub_dropped
             else ""
         )
-
 
         header = (
             f"Terminated for {drug} × {indication}: {result.total_count} registry query matches "

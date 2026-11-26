@@ -231,11 +231,11 @@ async def cached_small_llm_check[T](
 
     reply = parse_last_json_object(response)
     if reply is None:
-        logger.warning("%s: unparseable LLM reply", log_label)
+        logger.warning("%s: unparseable LLM reply: %r", log_label, response)
         return None
     parsed = parse_reply(reply)
     if parsed is None:
-        logger.warning("%s: LLM reply rejected by validator", log_label)
+        logger.warning("%s: LLM reply rejected by validator: %r", log_label, response)
         return None
 
     value, stored = parsed

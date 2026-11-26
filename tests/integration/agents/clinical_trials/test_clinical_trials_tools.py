@@ -208,7 +208,9 @@ async def test_check_fda_approval_reports_the_candidate_step_label(
     mapping = await get_fda_approved_disease_mapping(
         drug_name=drug,
         candidate_diseases=[indication],
-        approved_indications=(await seed_drug_intake(drug, tmp_path)).approved_indications,
+        approved_indications=(
+            await seed_drug_intake(drug, tmp_path)
+        ).approved_indications,
         cache_dir=tmp_path,
     )
     assert mapping == {indication: expected_label}

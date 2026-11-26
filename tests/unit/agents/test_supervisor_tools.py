@@ -2321,7 +2321,11 @@ async def test_analyze_clinical_trials_hands_the_pair_label_to_the_trials_agent(
     _, investigate = _tools_and_closure("investigate_top_candidates")
     tool = investigate["analyze_clinical_trials"].cell_contents
     closure = dict(
-        zip(tool.coroutine.__code__.co_freevars, tool.coroutine.__closure__, strict=False)
+        zip(
+            tool.coroutine.__code__.co_freevars,
+            tool.coroutine.__closure__,
+            strict=False,
+        )
     )
     closure["find_candidates_done"].cell_contents.set()
     closure["analyze_mechanism_done"].cell_contents.set()
@@ -2369,7 +2373,11 @@ async def test_merge_drops_an_approved_mechanism_candidate_before_publishing_the
         allowed_efo_ids,
     ) = _build_tools_and_allowlists({"disease a": "EFO_A"})
     md_closure = dict(
-        zip(merge_and_dedup.__code__.co_freevars, merge_and_dedup.__closure__, strict=False)
+        zip(
+            merge_and_dedup.__code__.co_freevars,
+            merge_and_dedup.__closure__,
+            strict=False,
+        )
     )
     drop = md_closure["_drop_approved_merged_candidates"].cell_contents
     drop_closure = dict(zip(drop.__code__.co_freevars, drop.__closure__, strict=False))
@@ -2409,9 +2417,15 @@ async def test_find_candidates_holdout_records_table_combination_only():
     svc = MagicMock()
     svc.cache_dir = Path("unused")
     svc.get_drug_competitors = AsyncMock(
-        return_value={"major depressive disorder": "EFO_1", "obesity": "EFO_2", "anxiety": "EFO_3"}
+        return_value={
+            "major depressive disorder": "EFO_1",
+            "obesity": "EFO_2",
+            "anxiety": "EFO_3",
+        }
     )
-    tool, outer = _tools_and_closure("find_candidates", svc, date_before=date(2020, 1, 1))
+    tool, outer = _tools_and_closure(
+        "find_candidates", svc, date_before=date(2020, 1, 1)
+    )
     impl = outer["_find_candidates_impl"].cell_contents
     closure = dict(zip(impl.__code__.co_freevars, impl.__closure__, strict=False))
     closure["analyze_mechanism_done"].cell_contents.set()

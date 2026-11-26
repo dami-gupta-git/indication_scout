@@ -464,7 +464,10 @@ def _table_as_label_text(drug_name: str, as_of: date) -> str | None:
             lines.append(f"- {disease}")
     if not lines:
         return None
-    return f"INDICATIONS AND USAGE ({drug_name}, from a curated FDA approvals record):\n" + "\n".join(lines)
+    return (
+        f"INDICATIONS AND USAGE ({drug_name}, from a curated FDA approvals record):\n"
+        + "\n".join(lines)
+    )
 
 
 async def list_approved_indications_from_labels(

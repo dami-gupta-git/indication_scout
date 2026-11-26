@@ -490,7 +490,9 @@ async def test_run_clinical_trials_agent_summary_from_ct_summary_synthesis(monke
     assert output.closure_reason == "no negative readout"
 
 
-async def test_run_clinical_trials_agent_keeps_combination_only_trials_apart(monkeypatch):
+async def test_run_clinical_trials_agent_keeps_combination_only_trials_apart(
+    monkeypatch,
+):
     """A trial classified combination-only stays out of the relevant set, is listed apart from the excluded trials,
     counts as classified for coverage, and never reaches the stage judgment."""
     from indication_scout.agents.clinical_trials import clinical_trials_agent as cta
@@ -509,7 +511,9 @@ async def test_run_clinical_trials_agent_keeps_combination_only_trials_apart(mon
 
     monkeypatch.setattr(cta, "judge_dev_stage", _stage)
 
-    output = await run_clinical_trials_agent(_make_agent(messages), "somedrug", "huntingtons")
+    output = await run_clinical_trials_agent(
+        _make_agent(messages), "somedrug", "huntingtons"
+    )
 
     assert output.relevant_nct_ids == []
     assert output.contaminated_nct_ids == []
@@ -520,7 +524,9 @@ async def test_run_clinical_trials_agent_keeps_combination_only_trials_apart(mon
     assert output.completed_coverage.relevant_records == 0
     assert output.completed_coverage.contaminated_records == 1
     assert output.completed_coverage.classified_records == 1
-    assert output.completed_coverage.unreviewed_records == 7  # 8 registry matches, 1 retrieved
+    assert (
+        output.completed_coverage.unreviewed_records == 7
+    )  # 8 registry matches, 1 retrieved
     assert output.signals.has_completed_phase3 is False
 
 

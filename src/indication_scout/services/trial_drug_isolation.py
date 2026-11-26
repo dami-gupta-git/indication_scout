@@ -174,6 +174,12 @@ async def _list_intervention_agents(
             if not isinstance(listed, list) or not all(
                 isinstance(a, str) for a in listed
             ):
+                logger.warning(
+                    "trial_intervention_agents: %s: missing or invalid ingredient list for intervention %d (%s)",
+                    trial.nct_id,
+                    i,
+                    iv.intervention_name,
+                )
                 return None
             agents[iv.intervention_name.strip().lower()] = listed
         return agents, agents
@@ -209,7 +215,17 @@ async def find_combination_only_trials(
                 _judge_isolation(drug, trial, cache_dir),
                 _list_intervention_agents(trial, cache_dir),
             )
-        if first != "combination_only" or listing is None:
+        if first is None or listing is None:
+            logger.warning(
+                "trial_drug_isolation: %s / %s: keeping trial after an unusable answer "
+                "(isolation verdict unavailable: %s, ingredient listing unavailable: %s)",
+                drug,
+                trial.nct_id,
+                first is None,
+                listing is None,
+            )
+            return trial.nct_id, False
+        if first != "combination_only":
             return trial.nct_id, False
         second, why = classify_arms(drug, trial, listing)
         if second != "combination_only":

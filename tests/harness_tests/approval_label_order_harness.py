@@ -18,7 +18,8 @@ logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[2]
 SAVED_LABELS = (
-    ROOT / "cache/fda_label_indications"
+    ROOT
+    / "cache/fda_label_indications"
     / "2ab7bd5c2e8db017df555f05e5522a0038021407efcd67598ef666cfd067c765.json"
 )
 PROMPT_PATH = ROOT / "src/indication_scout/prompts/extract_fda_approval_single.txt"
@@ -50,14 +51,19 @@ async def run(label_cache: Path, runs: int) -> int:
     excerpts: list[str] = record["params"]["label_texts"]
     indications: list[str] = record["data"]
     if not excerpts or not indications:
-        raise ValueError("The replay requires saved FDA excerpts and extracted indications.")
+        raise ValueError(
+            "The replay requires saved FDA excerpts and extracted indications."
+        )
     baseline = PROMPT_PATH.read_text()
     if baseline.count(REASON_RULE) != 1:
         raise ValueError("The production prompt's reason instruction has changed.")
     coverage_first = baseline.replace(REASON_RULE, COVERAGE_RULE, 1)
 
     prompts: dict[str, str] = {}
-    for variant, template in (("baseline", baseline), ("coverage-first", coverage_first)):
+    for variant, template in (
+        ("baseline", baseline),
+        ("coverage-first", coverage_first),
+    ):
         for order, labels in (("original", excerpts), ("reversed", excerpts[::-1])):
             prompts[f"{variant}/{order}"] = template.format(
                 label_texts="\n---\n".join(labels),
@@ -65,9 +71,13 @@ async def run(label_cache: Path, runs: int) -> int:
                 candidate_diseases=json.dumps([CANDIDATE]),
             )
 
-    logger.info("Model=%s | candidate=%s | FDA excerpts=%d", _model, CANDIDATE, len(excerpts))
+    logger.info(
+        "Model=%s | candidate=%s | FDA excerpts=%d", _model, CANDIDATE, len(excerpts)
+    )
     for case, prompt in prompts.items():
-        logger.info("%s | prompt SHA-256=%s", case, hashlib.sha256(prompt.encode()).hexdigest())
+        logger.info(
+            "%s | prompt SHA-256=%s", case, hashlib.sha256(prompt.encode()).hexdigest()
+        )
 
     counts: dict[str, Counter[str | None]] = {case: Counter() for case in prompts}
     for index in range(1, runs + 1):
@@ -78,11 +88,15 @@ async def run(label_cache: Path, runs: int) -> int:
         for case, result in zip(prompts, results, strict=True):
             if isinstance(result, BaseException):
                 counts[case][None] += 1
-                logger.error("%s run %d | request failed: %s", case, index, type(result).__name__)
+                logger.error(
+                    "%s run %d | request failed: %s", case, index, type(result).__name__
+                )
                 continue
             verdict, reason = result
             counts[case][verdict] += 1
-            logger.info("%s run %d | verdict=%s | reason=%s", case, index, verdict, reason)
+            logger.info(
+                "%s run %d | verdict=%s | reason=%s", case, index, verdict, reason
+            )
 
     for case, verdicts in counts.items():
         logger.info("%s | %s", case, dict(verdicts))
@@ -91,8 +105,15 @@ async def run(label_cache: Path, runs: int) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runs", type=int, default=3, help="Live calls per prompt and excerpt order.")
-    parser.add_argument("--label-cache", type=Path, default=SAVED_LABELS, help="Saved sildenafil FDA extraction JSON.")
+    parser.add_argument(
+        "--runs", type=int, default=3, help="Live calls per prompt and excerpt order."
+    )
+    parser.add_argument(
+        "--label-cache",
+        type=Path,
+        default=SAVED_LABELS,
+        help="Saved sildenafil FDA extraction JSON.",
+    )
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least 1")
