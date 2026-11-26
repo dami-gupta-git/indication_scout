@@ -7,6 +7,22 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 PaperCheck = Literal["drug identity", "disease treatment", "evidence grade"]
 
 
+class GradedTrial(BaseModel):
+    """One trial whose participants a paper reports, as the abstract identifies it: its registry numbers and its name or
+    acronym. Every registry number and the name are aliases of the same trial."""
+
+    registry_ids: list[str] = []
+    name: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_nones(cls, values: dict[str, Any]) -> dict[str, Any]:
+        for field_name, field_info in cls.model_fields.items():
+            if values.get(field_name) is None and field_info.default is not None:
+                values[field_name] = field_info.default
+        return values
+
+
 class PmidJudgment(BaseModel):
     """One abstract's grade from the isolated per-paper call: its efficacy verdict for the pair, the design of the study
     THAT abstract reports, and how directly its own result answers whether the drug works for the disease.
@@ -30,6 +46,25 @@ class PmidJudgment(BaseModel):
     # Directness of the abstract's own result for the pair (1-10), judged independently of design or quality. Required:
     # a grade without it is unusable and the paper is dropped.
     relevance: int = Field(ge=1, le=10, strict=True)
+    # What kind of report the paper is: "primary" (its own study, reported for the first time), "secondary" (follow-up,
+    # post hoc, subgroup or extension analysis of a study reported elsewhere) or "pooled" (meta-analysis or pooled analysis
+    # of several studies). Required, like `trials`: a grade without them is unusable and the paper is dropped, so a paper
+    # can never count as an independent trial by default.
+    report_type: Literal["primary", "secondary", "pooled"]
+    # The trials whose participants the paper reports, empty when the abstract names none. Used to count independent
+    # trials for the strength cap.
+    trials: list[GradedTrial]
+
+    @field_validator("trials")
+    @classmethod
+    def drop_unidentified_trials(cls, trials: list[GradedTrial]) -> list[GradedTrial]:
+        # An entry with neither a registry number nor a name identifies no trial (the grader lists "a randomized trial"
+        # the abstract does not name), so it carries nothing to match on and the paper is treated as naming none.
+        return [
+            trial
+            for trial in trials
+            if trial.name.strip() or any(r.strip() for r in trial.registry_ids)
+        ]
 
     @model_validator(mode="before")
     @classmethod

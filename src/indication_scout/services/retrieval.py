@@ -32,6 +32,9 @@ from indication_scout.constants import (
     LITERATURE_TRIAL_REFERENCE_RESERVE,
     OPEN_TARGETS_COMPETITOR_LOGIC_VERSION,
     PUBMED_NCT_QUERY_BATCH_SIZE,
+    STRENGTH_MODERATE_MIN_CONTROLLED_TRIALS,
+    STRENGTH_MODERATE_MIN_INTERVENTIONAL_STUDIES,
+    STRENGTH_STRONG_MIN_CONTROLLED_TRIALS,
     SYNTHESIS_MAX_TOKENS,
 )
 from indication_scout.data_sources.chembl import ChEMBLClient, get_all_drug_names
@@ -129,7 +132,7 @@ _parse_pmid_treats_reply, _read_pmid_treats_cache = fixed_set_readers(
 # this, a gate bump left eye disorder's synthesis cached with a paper the new gate rejects (semaglutide, 2026-11-16).
 _PMID_DRUG_IDENTITY_LOGIC_VERSION = "drug_identity_v2"
 _PMID_TREATS_DISEASE_LOGIC_VERSION = "treats_disease_v9_benefit_or_harm"
-_PMID_GRADE_LOGIC_VERSION = "pmid_grade_v3_plain_pilot"
+_PMID_GRADE_LOGIC_VERSION = "pmid_grade_v5_pooled_multi_trial"
 # Appended on the retry after a prose field cited a PMID that was not in the supplied abstracts.
 _PMID_RETRY_NOTE = """
 
@@ -270,6 +273,85 @@ def merge_same_trial(
         secondary[ranked[0].pmid] = [result.pmid for result in ranked[1:]]
     merged_away = {pmid for pmids in secondary.values() for pmid in pmids}
     return [result for result in passers if result.pmid not in merged_away], secondary
+
+
+def count_independent_evidence(
+    judgments: list[PmidJudgment],
+) -> tuple[int, bool, int]:
+    """Count independent trials over human efficacy papers, for the strength cap.
+
+    A paper counts toward a trial only if it is not pooled, not a pilot, and graded interventional (the investigators gave
+    the drug under the study's own protocol). Each trial a paper lists is a node whose aliases are its registry numbers and
+    name, matched case-insensitively after trimming; nodes sharing an alias are one trial. A paper listing several trials
+    adds each but never links them to each other, so twin trials in one report stay two. A primary report listing no
+    trial is its own trial; a secondary analysis listing none counts as nothing, since it cannot be shown independent. A
+    trial is controlled if any paper reporting it is graded controlled. Pooled papers never count as a trial or study; a
+    pooled paper graded controlled (it pools only controlled trials) opens the meta-analysis route.
+
+    Returns:
+        (independent controlled trials, whether a controlled meta-analysis is present, independent interventional
+        studies, controlled or not).
+    """
+    has_controlled_meta = False
+    nodes: list[tuple[set[str], bool]] = []
+    unnamed_primaries: list[bool] = []
+    for judgment in judgments:
+        if judgment.report_type == "pooled":
+            has_controlled_meta = has_controlled_meta or judgment.is_controlled
+            continue
+        if judgment.is_pilot or not judgment.is_interventional:
+            continue
+        named = [
+            {r.strip().casefold() for r in trial.registry_ids if r.strip()}
+            | ({trial.name.strip().casefold()} if trial.name.strip() else set())
+            for trial in judgment.trials
+        ]
+        if named:
+            nodes.extend((aliases, judgment.is_controlled) for aliases in named)
+        elif judgment.report_type == "primary":
+            unnamed_primaries.append(judgment.is_controlled)
+
+    parent = list(range(len(nodes)))
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    owner: dict[str, int] = {}
+    for i, (aliases, _) in enumerate(nodes):
+        for alias in aliases:
+            if alias in owner:
+                parent[root(i)] = root(owner[alias])
+            else:
+                owner[alias] = i
+    controlled_by_trial: dict[int, bool] = {}
+    for i, (_, controlled) in enumerate(nodes):
+        trial = root(i)
+        controlled_by_trial[trial] = controlled_by_trial.get(trial, False) or controlled
+
+    controlled_trials = sum(controlled_by_trial.values()) + sum(unnamed_primaries)
+    studies = len(controlled_by_trial) + len(unnamed_primaries)
+    return controlled_trials, has_controlled_meta, studies
+
+
+def strength_allowed(
+    controlled_trials: int, has_controlled_meta: bool, studies: int
+) -> Literal["strong", "moderate", "weak"]:
+    """The highest literature strength the independent-evidence counts allow."""
+    if controlled_trials >= STRENGTH_STRONG_MIN_CONTROLLED_TRIALS:
+        return "strong"
+    if (
+        controlled_trials >= STRENGTH_MODERATE_MIN_CONTROLLED_TRIALS
+        or has_controlled_meta
+        or studies >= STRENGTH_MODERATE_MIN_INTERVENTIONAL_STUDIES
+    ):
+        return "moderate"
+    return "weak"
+
+
+_STRENGTH_RANK = {"none": 0, "weak": 1, "moderate": 2, "strong": 3}
 
 
 def _direction_slots(counts: dict[str, int], cap: int) -> dict[str, int]:
@@ -536,7 +618,8 @@ async def _judge_pmid_grades(
     cache_dir: Path,
 ) -> dict[str, PmidJudgment]:
     """Grade each abstract in an isolated call: efficacy direction (supporting | contradicting | mixed | neutral), the
-    design of the study it reports (human, controlled), and a 1-10 relevance score. This is the AUTHORITATIVE direction
+    design of the study it reports (human, controlled), its report type and the trials it reports, and a 1-10 relevance
+    score. This is the AUTHORITATIVE direction
     and design for each paper. One call per paper, cached by ChEMBL ID, PMID and disease, so a paper's grade cannot move
     with the papers around it: graded in one batch, about one label in ten changed when the batch was split in two, and
     the batch overused "mixed" for failed trials and inconclusive reviews. A missing or unusable response leaves the PMID
@@ -736,9 +819,7 @@ async def _write_evidence_text(
             logger.warning("evidence_text: invalid response for %s: %s", context, exc)
             return None
         if not text.summary.strip():
-            logger.warning(
-                "evidence_text: empty summary for %s: %s", context, response
-            )
+            logger.warning("evidence_text: empty summary for %s: %s", context, response)
             return None
         bad = unknown_pmids(text.summary, allowed_pmids)
         for finding in text.key_findings:
@@ -1761,7 +1842,7 @@ class RetrievalService:
             "llm_model": _settings.llm_model,
             # Bump when the relevance prompt or derived fields (direction rollup, strength cap) change, so stale judgments
             # cannot preserve behavior the new rules reject.
-            "logic_version": "per_pmid_class_and_target_gates_v12_text_after_label",
+            "logic_version": "per_pmid_class_and_target_gates_v13_independent_trial_cap",
             "paper_judgment_versions": [
                 _PMID_DRUG_IDENTITY_LOGIC_VERSION,
                 _PMID_TREATS_DISEASE_LOGIC_VERSION,
@@ -2109,6 +2190,42 @@ class RetrievalService:
                         disease,
                     )
                     summary.strength = "weak"
+
+        # Strength cap by independent trials (PLAN_strength_by_independent_trials): the synthesis model's strength has no
+        # rule behind it (bupropion x Parkinson read "moderate" on one uncontrolled 20-patient study), and counting papers
+        # gives one trial three credits through its primary report, a follow-up and a meta-analysis. Counted over every
+        # graded human efficacy paper, before same-trial merging and the synthesis sample, so a trial is never missed
+        # because its paper was not sampled; a sampled paper synthesis marked contaminated is left out. One-way: it only
+        # lowers. Runs before the summary text is written, since that call is given the strength.
+        if summary.evidence_basis == "drug_specific":
+            counted = [
+                pmid_grades[result.pmid]
+                for result in graded_abstracts
+                if pmid_grades[result.pmid].verdict
+                in ("supporting", "contradicting", "mixed")
+                and pmid_grades[result.pmid].is_human
+                and (
+                    result.pmid not in synthesis_pmids
+                    or verdict_of[result.pmid] in _RELEVANT_VERDICTS
+                )
+            ]
+            controlled_trials, has_controlled_meta, studies = (
+                count_independent_evidence(counted)
+            )
+            allowed = strength_allowed(controlled_trials, has_controlled_meta, studies)
+            if _STRENGTH_RANK[summary.strength] > _STRENGTH_RANK[allowed]:
+                logger.warning(
+                    "synthesize: capping strength %s -> %s for %s / %s (%d controlled trials, controlled "
+                    "meta-analysis %s, %d interventional studies)",
+                    summary.strength,
+                    allowed,
+                    pref_name,
+                    disease,
+                    controlled_trials,
+                    has_controlled_meta,
+                    studies,
+                )
+                summary.strength = allowed
 
         # Preserve the synthesis model's evidence-weighted overall direction when papers disagree (a presence-only rollup let
         # any positive case report cancel controlled negative evidence). One-sided and no-efficacy cases stay deterministic.

@@ -30,6 +30,13 @@ from ._metformin_parkinson_abstracts import (
     PILOT_RCT,
     SGLT2_VS_METFORMIN,
 )
+from ._report_type_abstracts import (
+    BUPROPION_BED_TRIAL,
+    HISTORI_PRIMARY,
+    HISTORI_SECONDARY,
+    PTSD_META_ANALYSIS,
+    SILDENAFIL_THIN_ENDOMETRIUM_META,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -455,3 +462,60 @@ async def test_pmid_grade_trial_design(
             judgment.is_interventional is is_interventional
         ), f"{pmid} is_interventional"
         assert judgment.is_pilot is is_pilot, f"{pmid} is_pilot"
+
+
+@pytest.mark.parametrize(
+    "drug, disease, paper, report_type, trials",
+    [
+        (
+            "semaglutide",
+            "schizophrenia",
+            HISTORI_PRIMARY,
+            "primary",
+            [({"nct05193578"}, "histori")],
+        ),
+        # The abstract describes "a randomized, double-blind, placebo-controlled trial" without naming HISTORI or giving
+        # its registry number, so no trial may be listed: the grader must not name a trial from outside the abstract.
+        ("semaglutide", "schizophrenia", HISTORI_SECONDARY, "secondary", []),
+        (
+            "bupropion",
+            "post-traumatic stress disorder",
+            PTSD_META_ANALYSIS,
+            "pooled",
+            [],
+        ),
+        (
+            "bupropion",
+            "binge eating disorder",
+            BUPROPION_BED_TRIAL,
+            "primary",
+            [({"nct00414167"}, "")],
+        ),
+        ("sildenafil", "infertility", SILDENAFIL_THIN_ENDOMETRIUM_META, "pooled", []),
+    ],
+)
+async def test_pmid_grade_report_type_and_trials(
+    drug: str,
+    disease: str,
+    paper: dict[str, str],
+    report_type: str,
+    trials: list[tuple[set[str], str]],
+    tmp_path: Path,
+) -> None:
+    """The report type and the trials a paper reports drive the independent-trial count behind the strength cap: a
+    secondary analysis must not read as a new primary trial, a meta-analysis must read as pooled, and trial identities
+    come from the abstract alone. Registry numbers and names are compared case-insensitively after trimming, as the cap
+    matches them."""
+    judgments = await _judge_pmid_grades(
+        "CHEMBL_TEST", drug, disease, _to_abstracts([paper]), tmp_path
+    )
+
+    judgment = judgments[paper["pmid"]]
+    assert judgment.report_type == report_type
+    assert [
+        (
+            {registry_id.strip().casefold() for registry_id in trial.registry_ids},
+            trial.name.strip().casefold(),
+        )
+        for trial in judgment.trials
+    ] == trials

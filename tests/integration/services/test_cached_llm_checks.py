@@ -120,7 +120,7 @@ async def test_paper_grade_cache_round_trip(tmp_path: Path) -> None:
             "pmid": "41582696",
             "disease": "Parkinson disease",
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "pmid_grade_v3_plain_pilot",
+            "logic_version": "pmid_grade_v5_pooled_multi_trial",
         },
         tmp_path,
     )

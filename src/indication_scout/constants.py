@@ -158,6 +158,12 @@ LITERATURE_SCREEN_BATCH: int = 20
 LITERATURE_SYNTHESIS_MAX: int = 40
 # The adaptive screen stops once synthesis can be filled.
 LITERATURE_SCREEN_TARGET_PASSERS: int = LITERATURE_SYNTHESIS_MAX
+# Literature strength cap (PLAN_strength_by_independent_trials): "strong" needs this many independent controlled trials;
+# "moderate" needs one controlled trial, a meta-analysis of controlled trials, or this many independent interventional
+# human studies.
+STRENGTH_STRONG_MIN_CONTROLLED_TRIALS: int = 2
+STRENGTH_MODERATE_MIN_CONTROLLED_TRIALS: int = 1
+STRENGTH_MODERATE_MIN_INTERVENTIONAL_STUDIES: int = 3
 # Slots each direction that has papers keeps when the synthesis sample is cut to LITERATURE_SYNTHESIS_MAX, so a minority
 # direction (e.g. 5 supporting against 30 contradicting) is still read.
 LITERATURE_DIRECTION_FLOOR: int = 2
