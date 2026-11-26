@@ -32,10 +32,12 @@ from ._metformin_parkinson_abstracts import (
 )
 from ._report_type_abstracts import (
     BUPROPION_BED_TRIAL,
+    EVOKE_PRIMARY,
     HISTORI_PRIMARY,
     HISTORI_SECONDARY,
     PTSD_META_ANALYSIS,
     SILDENAFIL_THIN_ENDOMETRIUM_META,
+    STEP_HFPEF_POOLED,
 )
 
 logger = logging.getLogger(__name__)
@@ -508,6 +510,49 @@ async def test_pmid_grade_report_type_and_trials(
     matches them."""
     judgments = await _judge_pmid_grades(
         "CHEMBL_TEST", drug, disease, _to_abstracts([paper]), tmp_path
+    )
+
+    judgment = judgments[paper["pmid"]]
+    assert judgment.report_type == report_type
+    assert [
+        (
+            {registry_id.strip().casefold() for registry_id in trial.registry_ids},
+            trial.name.strip().casefold(),
+        )
+        for trial in judgment.trials
+    ] == trials
+
+
+@pytest.mark.parametrize(
+    "disease, paper, report_type, trials",
+    [
+        (
+            "Alzheimer disease",
+            EVOKE_PRIMARY,
+            "primary",
+            [({"nct04777396"}, "evoke"), ({"nct04777409"}, "evoke+")],
+        ),
+        (
+            "heart failure",
+            STEP_HFPEF_POOLED,
+            "pooled",
+            [({"nct04788511"}, "step-hfpef"), ({"nct04916470"}, "step-hfpef dm")],
+        ),
+    ],
+)
+async def test_pmid_grade_parallel_trials_are_primary(
+    disease: str,
+    paper: dict[str, str],
+    report_type: str,
+    trials: list[tuple[set[str], str]],
+    tmp_path: Path,
+) -> None:
+    """The first report of two parallel trials is "primary" and lists both, so each counts toward the strength cap
+    (semaglutide x Alzheimer disease fell from strong to moderate when the evoke/evoke+ results paper was graded
+    "pooled"). A later analysis pooling two already-reported trials stays "pooled" and counts as no trial.
+    """
+    judgments = await _judge_pmid_grades(
+        "CHEMBL_TEST", "semaglutide", disease, _to_abstracts([paper]), tmp_path
     )
 
     judgment = judgments[paper["pmid"]]

@@ -170,3 +170,88 @@ SILDENAFIL_THIN_ENDOMETRIUM_META = {
         "This treatment is a potential therapeutic intervention for a thin endometrium."
     ),
 }
+
+# First report of the main results of two parallel phase 3 trials (evoke, evoke+), each with its NCT number.
+EVOKE_PRIMARY = {
+    "pmid": "41865758",
+    "title": (
+        "Efficacy and safety of oral semaglutide 14 mg (flexible dose) in early-stage symptomatic Alzheimer's"
+        " disease (evoke and evoke+): two phase 3, randomised, placebo-controlled trials."
+    ),
+    "abstract": (
+        "BACKGROUND: Evidence, including animal, clinical, and real-world studies in individuals with type 2 "
+        "diabetes and/or obesity, suggests reduced risk of dementia and Alzheimer's disease after GLP-1 "
+        "receptor agonist exposure. The evoke and evoke+ trials aimed to investigate the efficacy and safety "
+        "of oral semaglutide in individuals with early Alzheimer's disease. METHODS: evoke and evoke+ were "
+        "multicentre, randomised, double-blind, placebo-controlled phase 3 trials conducted across 566 sites "
+        "in 40 countries. The trials assessed the efficacy and safety of oral semaglutide up to 14 mg once "
+        "daily in participants with amyloid-confirmed Alzheimer's disease, aged 55-85 years, with mild "
+        "cognitive impairment or mild dementia due to Alzheimer's disease. In evoke+, participants with "
+        "significant small vessel pathology were included. Participants were randomly assigned (1:1) to once-"
+        "daily semaglutide 14 mg (flexible dose) or placebo for up to 156 weeks. The primary endpoint was "
+        "change in Clinical Dementia Rating-Sum of Boxes (CDR-SB) score from baseline to week 104, assessed "
+        "in all randomised participants. Safety was assessed in all randomised participants and reported for "
+        "those receiving at least one dose of study drug. These trials were registered at ClinicalTrials.gov "
+        "(NCT04777396 and NCT04777409); both trials have been discontinued due to negative clinical outcome. "
+        "FINDINGS: Between May 18, 2021, and Sept 8, 2023, 9981 participants were screened, of whom 3808 were"
+        " randomly assigned; 1855 in evoke (semaglutide, n=928; placebo, n=927) and 1953 in evoke+ "
+        "(semaglutide, n=976; placebo, n=977). Mean age was 72·2 years (SD 7·1), and mean CDR-SB score was "
+        "3·7 (SD 1·6) at baseline. In evoke+, 54 (2·8%) participants had small vessel pathology. In evoke and"
+        " evoke+, mean changes in CDR-SB score from baseline to week 104 were 2·3 (SE 0·1) and 2·2 (0·1) with"
+        " semaglutide, compared with 2·3 (0·1) and 2·1 (0·1) with placebo (estimated difference -0·08 [95% CI"
+        " -0·35 to 0·20], p=0·57 in evoke and 0·10 [-0·17 to 0·38], p=0·46 in evoke+). Treatment-emergent "
+        "adverse events were reported in 1729 (91·2%) of 1896 participants receiving semaglutide versus 1613 "
+        "(84·8%) of 1902 receiving placebo. There were five fatalities considered treatment-related by the "
+        "investigators (one in the semaglutide group and four in the placebo group). INTERPRETATION: Oral "
+        "semaglutide was not efficacious in slowing clinical progression in participants with early "
+        "Alzheimer's disease. Safety and tolerability of semaglutide in early Alzheimer's disease is "
+        "consistent with studies in other indications. FUNDING: Novo Nordisk."
+    ),
+}
+
+# Later prespecified analysis pooling STEP-HFpEF and STEP-HFpEF DM, whose main results were reported elsewhere.
+STEP_HFPEF_POOLED = {
+    "pmid": "38913004",
+    "title": (
+        "Semaglutide and NYHA Functional Class in Obesity-Related Heart Failure With Preserved Ejection "
+        "Fraction: The STEP-HFpEF Program."
+    ),
+    "abstract": (
+        "BACKGROUND: In the Semaglutide Treatment Effect in People with obesity and HFpEF (STEP-HFpEF) "
+        "program, semaglutide improved heart failure (HF)-related symptoms, physical limitations, and "
+        "exercise function, and reduced bodyweight in patients with obesity-related heart failure with "
+        "preserved ejection fraction (HFpEF). Whether semaglutide improves functional status, as assessed by "
+        "NYHA functional class, is unknown. OBJECTIVES: The goal of this study was to examine the effects of "
+        "semaglutide on change in NYHA functional class over time. We also investigated the effects of "
+        "semaglutide on HF-related symptoms, physical limitations, and bodyweight and other trial endpoints "
+        "across baseline NYHA functional class categories. METHODS: This was a prespecified analysis of "
+        "pooled data from 2 international, double-blind, randomized trials (STEP-HFpEF and STEP-HFpEF type 2 "
+        "diabetes [STEP-HFpEF DM], comprising the STEP-HFpEF program), which collectively randomized 1,145 "
+        "participants with obesity-related HFpEF to once-weekly semaglutide 2.4 mg or placebo for 52 weeks. "
+        "The outcome of interest for this analysis was the change in NYHA functional class (baseline to "
+        "52 weeks). We also investigated the effects of semaglutide on the dual primary, confirmatory "
+        "secondary, and selected exploratory endpoints according to baseline NYHA functional class. RESULTS: "
+        "More semaglutide-treated than placebo-treated patients had an improvement in NYHA functional class "
+        "(32.6% vs 21.5%, respectively; OR: 2.20 [95% CI: 1.62-2.99; P < 0.001]) and fewer semaglutide-"
+        "treated patients experienced deterioration in NYHA functional class (2.09% vs 5.24%, respectively; "
+        "OR: 0.36 [95% CI: 0.19-0.70; P = 0.003]) at 52 weeks. Semaglutide (vs placebo) improved the Kansas "
+        "City Cardiomyopathy Questionnaire-Clinical Summary Score (KCCQ-CCS) across NYHA functional class "
+        "categories; this was especially pronounced in those in NYHA functional classes III/IV (10.5 points "
+        "[95% CI: 6.6-14.4 points]) vs NYHA functional class II (6.0 points [95% CI: 3.4-8.6 points]) (P "
+        "interaction = 0.06). By contrast, the degree of reduction in bodyweight was similar with semaglutide"
+        " vs placebo regardless of baseline NYHA functional class category (NYHA functional class II, -8.4% "
+        "[95% CI: -9.4% to -7.3%]; NYHA functional classes III/IV, -8.3% [95% CI: -9.9% to -6.8%]; P "
+        "interaction = 0.96). Semaglutide consistently improved 6-minute walking distance (6MWD), the "
+        "hierarchical composite endpoint (death, HF events, differences in KCCQ-CSS, and 6MWD changes), and "
+        "reduced C-reactive protein and N-terminal prohormone of brain natriuretic peptide across NYHA "
+        "functional class categories (all P interactions = NS). CONCLUSIONS: In patients with obesity-related"
+        " HFpEF, fewer semaglutide-treated than placebo-treated patients had a deterioration, and more had an"
+        " improvement, in NYHA functional class at 52 weeks. Semaglutide consistently improved HF-related "
+        "symptoms, physical limitations, and exercise function, and reduced bodyweight and biomarkers of "
+        "inflammation and congestion in all NYHA functional class categories. Semaglutide-mediated "
+        "improvements in health status were especially large in patients with NYHA functional classes III/IV."
+        " (Research Study to Look at How Well Semaglutide Works in People Living With Heart Failure and "
+        "Obesity; NCT04788511) (Research Study to Look at How Well Semaglutide Works in People Living With "
+        "Heart Failure, Obesity and Type 2 Diabetes; NCT04916470)."
+    ),
+}

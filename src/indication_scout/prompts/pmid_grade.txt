@@ -71,16 +71,19 @@ Report what kind of report THIS abstract is, and which trials it reports:
 
 - "report_type":
   - "primary": the abstract reports its own study's main results for the first time (a trial,
-    cohort, case series, case report or laboratory study).
+    cohort, case series, case report or laboratory study). This includes the first report of the
+    main results of two or more parallel trials run together (e.g. "evoke and evoke+: two phase 3,
+    randomised, placebo-controlled trials"): that abstract is "primary" and lists each trial.
   - "secondary": the abstract reports a further analysis of ONE study whose main results are reported
     elsewhere: a follow-up, long-term or open-label extension, post hoc, subgroup, secondary-endpoint
     or exploratory analysis of an earlier or companion trial. A paper that names a trial and analyses
     part of its data, or its data after the main study period, is "secondary".
-  - "pooled": a meta-analysis, a systematic review, or a narrative review of several studies, AND any
-    analysis that combines data from more than one trial or study, even when the abstract calls it a
-    prespecified, post hoc, secondary or subgroup analysis (e.g. "a prespecified analysis of pooled
-    data from the STEP-HFpEF and STEP-HFpEF DM trials", "a post hoc analysis of SUSTAIN 6 and
-    PIONEER 6"). Count the trials whose data are analysed: two or more makes it "pooled".
+  - "pooled": a meta-analysis, a systematic review, a narrative review or commentary on several
+    studies, or a LATER analysis that pools data from two or more trials or studies whose main results
+    were already reported, even when the abstract calls it a prespecified, post hoc, secondary or
+    subgroup analysis (e.g. "a prespecified analysis of pooled data from the STEP-HFpEF and
+    STEP-HFpEF DM trials", "a post hoc analysis of SUSTAIN 6 and PIONEER 6"). The first report of
+    parallel trials' main results is never "pooled", even when it also gives pooled results.
 - "trials": one entry per trial whose participants THIS abstract reports, each with "registry_ids"
   (the trial registration numbers the abstract gives for it, such as NCT, ISRCTN, EudraCT, ACTRN or
   ChiCTR numbers, written as printed) and "name" (the trial's name or acronym as the abstract gives
