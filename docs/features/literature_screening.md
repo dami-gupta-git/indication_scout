@@ -1,27 +1,76 @@
 # Literature Screening and Grading
 
-For each drug–disease candidate, the literature step retrieves PubMed abstracts, decides which ones are evidence, grades each one, and rolls the grades up into an overall direction and strength.
+For each drug–disease candidate, the literature step fetches PubMed abstracts, filters them, grades the ones that remain, and rolls the grades up into a direction, a strength, and a summary.
 
 ## Screen
 
-Each abstract passes three per-paper checks, each a separate cached LLM call. The first confirms the paper studied this drug rather than another drug or the drug class. The second, the treats-disease gate, confirms the candidate disease was an efficacy target of the study. The third grades the paper.
+Each abstract goes through three checks in order: two filters that can reject it, then a grade for the abstracts that remain. Each check is a separate cached model call.
 
-The treats-disease gate admits a paper in two cases. A prevention study qualifies when the drug was given on purpose and the abstract reports a comparative result for the disease's incidence or onset, measured as a possible benefit. A treatment study qualifies when the condition the drug was given to treat is the candidate disease and the abstract reports an outcome for it. The gate rejects adverse-event and drug-risk studies, Mendelian randomization studies, results for a different disease, and abstracts that describe a trial's design without a result. It also rejects papers where the candidate is only the patient population (a smoking-cessation trial in people with depression treats nicotine dependence, not depression) or a physiological measure used to explain another treatment. When the model is unsure, the paper is rejected.
+1. **Drug identity.** The paper studies this drug, not another drug or the drug class.
+2. **Treats the disease.** The candidate disease was an efficacy target of the study.
+3. **Grade.** Described below.
+
+The treats-disease filter admits a paper when either of these holds:
+
+- **Prevention.** The drug was given on purpose, and the abstract reports a comparative result for the disease's onset as a possible benefit.
+- **Treatment.** The drug was given to treat the candidate disease, and the abstract reports an outcome for it.
+
+It rejects:
+
+- adverse-event and drug-risk studies;
+- Mendelian randomization studies;
+- results for a different disease;
+- abstracts that describe a trial without reporting its result;
+- papers where the candidate is only the patient population (a smoking-cessation trial in people with depression);
+- any paper the model is unsure about.
 
 ## Grade
 
-The grading call labels each admitted paper as supporting, contradicting, mixed, or neutral for this drug in this disease. Neutral covers papers with no efficacy result, such as pharmacokinetics, safety-only, mechanism, narrative reviews, and cost models. The same call records the study design (human or not, controlled or not, interventional or not, pilot or not) and a 1–10 relevance score for how directly the result answers whether the drug works for the disease.
+The grade records the following for each paper:
+
+| Field | Values |
+|---|---|
+| Verdict | supporting, contradicting, mixed, or neutral (no efficacy result: pharmacokinetics, safety-only, mechanism, review, cost model) |
+| Design | human, controlled, interventional, pilot (each yes or no) |
+| Relevance | 1–10, for how directly the result answers whether the drug works for the disease |
+| Report type | primary (first report of a study's main results), secondary (further analysis of one study), or pooled (review, meta-analysis, or pooling of trials already reported) |
+| Trials | Each trial the paper reports, by registry number or name |
+
+A paper that first reports parallel trials, such as EVOKE and EVOKE+, is primary and lists each trial. A grade with no report type or trial list is unusable.
 
 ## Roll up
 
-Only papers with an efficacy result (supporting, contradicting, or mixed) count toward the study count. Neutral papers are kept as context. A pair whose papers are all neutral gets direction "none" and strength "none".
+- Only supporting, contradicting, and mixed papers count as studies. Neutral papers are kept as context.
+- If every paper is neutral, direction and strength are both "none".
+- If at least one efficacy paper studied people, only human papers decide the direction. Animal and lab papers stay listed but cannot offset human trials.
 
-When at least one efficacy paper studied people, only human papers decide the overall direction. Animal and in-vitro papers stay in the supporting and contradicting lists and in the summary, but they do not offset human trials. This catches cases like sildenafil for acute kidney injury, which read "mixed" because four rat studies were set against two negative human RCTs. When no human efficacy paper exists, every paper counts.
+## Cap strength
+
+The synthesis model proposes a strength, and code lowers it to what the number of independent trials allows. The cap only ever lowers strength, and it applies only to drug-specific evidence.
+
+| Strength | Requires |
+|---|---|
+| strong | 2 independent controlled trials |
+| moderate | 1 controlled trial, a meta-analysis of controlled trials only, or 3 independent interventional human studies |
+| weak | less than that |
+
+Independent trials are counted this way:
+
+- Every graded human efficacy paper counts, including papers outside the synthesis sample.
+- Papers that share a registry number or trial name are the same trial.
+- A paper that reports several trials adds each one.
+- A primary report with no named trial counts as its own trial.
+- A secondary report with no named trial counts as nothing.
+- Pooled, pilot, and non-interventional papers never count as trials.
+
+## Write the summary
+
+The summary is written after the direction and strength are set, so it cannot contradict them.
+
+- **One-sided verdict:** a separate call writes the summary and key findings from the decided verdict. If that call returns nothing usable, the summary is left empty.
+- **No efficacy paper:** the summary is a fixed statement and there are no key findings.
+- **Conflicting papers:** the direction judgment writes its own matching text.
 
 ## Cache
 
-The synthesis cache key includes the version of each per-paper check. Changing any of the three checks invalidates cached syntheses that were built from papers the old check admitted.
-
-## Report
-
-The report writer receives literature findings labelled by source and is told that the trial registry and the literature can disagree. The recent-papers pass reads 10 papers per pair.
+Each cached model answer is keyed on the model and the exact prompt text, so editing a prompt invalidates its answers. Derived results such as the rollup and the strength cap are recomputed on every run.

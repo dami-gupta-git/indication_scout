@@ -1,31 +1,41 @@
 # FDA Approval Mapping
 
-Before candidates are investigated, each candidate disease is compared with the drug's FDA label and given one approval label. The label decides whether the candidate is dropped as an existing use, demoted, or kept. [approval_awareness.md](approval_awareness.md) describes how the labels are used further down the pipeline. This document covers how the labels are produced.
+Before candidates are investigated, each candidate disease is compared with the drug's FDA label and given one approval label. This document covers how the labels are produced. [approval_awareness.md](approval_awareness.md) covers how the rest of the pipeline uses them.
 
 ## Labels
 
 | Label | Meaning | Effect |
 |---|---|---|
-| approved | The candidate is an approved indication or a narrower form of one | Dropped |
+| approved | An approved indication or a narrower form of one | Dropped |
 | combination_only | Approved only inside a fixed-dose combination product | Demoted |
-| contaminated | A broader candidate that contains an approved narrower indication | Kept, overlap disclosed |
+| contaminated | A broader disease that contains an approved narrower one | Kept, overlap disclosed |
 | none | A distinct disease the label does not cover | Kept |
-| unresolved | The lookup could not judge the candidate | Kept, reported as unresolved |
+| unresolved | The lookup could not judge it | Kept, reported as unresolved |
 
 ## Look up
 
-The drug name is expanded to all its known names (generic, brand, and salt forms) through ChEMBL, and every matching openFDA label is fetched. One LLM call judges all candidates against the combined label text. For each candidate, the model first writes a one-sentence reason that quotes the closest label indication, says why it could or could not cover the candidate, and quotes any explicit label restriction. It writes the label last. All candidate labels are stored, not only the ones that cause a drop.
+1. ChEMBL expands the drug to all of its names: generic, brand, and salt forms.
+2. Every matching openFDA label is fetched.
+3. One model call judges every candidate against the combined label text. For each candidate it first writes a reason that quotes the closest indication and any restriction on the label, then the label.
+4. All candidate labels are stored.
 
-If openFDA returns no label text, the curated approvals table is turned into label-style text and judged by the same prompt. This happened when openFDA dropped baricitinib's Olumiant label from its name index. Verdicts from the table are not cached, so the real label is used again once openFDA serves it.
+If openFDA returns no label text, the curated approvals table is turned into label-style text and judged by the same prompt. Verdicts made from the table are not cached, so the real label is used again once openFDA serves it.
 
 ## Fail
 
-A failure produces "unresolved" and never "none". Failures include a ChEMBL failure, an FDA fetch error, no label text and no table entry, and a model answer that is unparseable or leaves out a candidate. If the salt-form lookup fails, the candidates also stay unresolved. A bare-name lookup can miss labels (sildenafil without Revatio misses pulmonary arterial hypertension), and a "none" judged from that partial label set would be cached as if it were conclusive. Unresolved labels are never cached.
+Any failure produces "unresolved", never "none". Unresolved labels are not cached. Failures include:
+
+- the ChEMBL name lookup fails (a bare-name lookup can miss labels, such as sildenafil without Revatio);
+- the FDA fetch errors;
+- there is no label text and no table entry;
+- the model's answer can't be parsed or leaves out a candidate.
 
 ## Combination products
 
-Approvals-table entries can name a combination partner, such as bupropion with naltrexone for obesity. These entries never count as approvals of the drug alone and produce combination_only.
+An approvals-table entry can name a combination partner (bupropion with naltrexone for obesity). Such an entry produces combination_only and never counts as an approval of the drug alone.
 
 ## Consistency
 
-Candidates added after the first check, through the mechanism route or a competitor merge, are labelled before the allowlist is published, and any labelled approved are dropped. The clinical-trials step receives the same label for the pair instead of looking up approval again, so the trials card and the candidate drop cannot disagree. Open Targets WITHDRAWAL status ranks alongside APPROVAL when competitor drugs are selected.
+- Candidates added later, through the mechanism route or a competitor merge, are labelled before the allowlist is published. Any labelled approved are dropped.
+- The trials step reuses the pair's label instead of looking up approval again.
+- When competitor drugs are selected, a withdrawn drug ranks alongside an approved one.
