@@ -15,7 +15,10 @@ from indication_scout.config import get_settings
 from indication_scout.constants import DEFAULT_CACHE_DIR
 from indication_scout.models.model_clinical_trials import Trial
 from indication_scout.services.llm import cached_small_llm_check, fixed_set_readers
-from indication_scout.services.trial_target import _FIELD_CAP, _format_primary_outcomes
+from indication_scout.services.trial_formatting import (
+    TRIAL_SUMMARY_CAP,
+    format_primary_outcomes,
+)
 
 _settings = get_settings()
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
@@ -58,9 +61,9 @@ async def judge_trials_approved_subtype(
                 approved="; ".join(approved),
                 nct=trial.nct_id,
                 title=trial.title,
-                summary=(trial.brief_summary or "")[:_FIELD_CAP],
+                summary=(trial.brief_summary or "")[:TRIAL_SUMMARY_CAP],
                 conditions="; ".join(trial.indications) or "(none listed)",
-                outcomes=_format_primary_outcomes(trial),
+                outcomes=format_primary_outcomes(trial),
             ),
             parse_reply=_parse_reply,
             read_cache=_read_cache,

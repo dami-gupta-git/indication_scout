@@ -21,6 +21,11 @@ from indication_scout.config import get_settings
 from indication_scout.constants import DEFAULT_CACHE_DIR
 from indication_scout.models.model_clinical_trials import Trial
 from indication_scout.services.llm import cached_small_llm_check, fixed_set_readers
+from indication_scout.services.trial_formatting import (
+    TRIAL_SUMMARY_CAP,
+    format_arms_inline,
+    format_primary_outcomes,
+)
 
 _settings = get_settings()
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
@@ -28,34 +33,6 @@ _TRIAL_TREATS_PROMPT = (_PROMPTS_DIR / "trial_treats_disease.txt").read_text()
 _TRIAL_TREATS_VERDICTS = {"treats", "not_treats"}
 _parse_reply, _read_cache = fixed_set_readers("verdict", _TRIAL_TREATS_VERDICTS)
 TRIAL_TARGET_NS = "trial_treats_disease"
-# Longest slice of a field given to the gate. Registry summaries run to several thousand
-# characters; the objective is stated at the top, and the tail is eligibility boilerplate.
-_FIELD_CAP = 1500
-
-
-def _format_primary_outcomes(trial: Trial) -> str:
-    """Render the registry's measure, explanation, and time frame for the target gate."""
-    rendered: list[str] = []
-    for outcome in trial.primary_outcomes:
-        parts = [
-            part
-            for part in (outcome.measure, outcome.description, outcome.time_frame)
-            if part
-        ]
-        if parts:
-            rendered.append(" — ".join(parts))
-    return "; ".join(rendered) or "(none listed)"
-
-
-def _format_arms(trial: Trial) -> str:
-    """Render each registered arm with its type and assigned interventions for the target gate."""
-    rendered = [
-        f"{arm.label} [{arm.arm_type or 'type not reported'}]: "
-        f"{', '.join(arm.intervention_names) or 'no intervention'}"
-        for arm in trial.arm_groups
-        if arm.label
-    ]
-    return "; ".join(rendered) or "(not reported)"
 
 
 async def judge_trials_treat_disease(
@@ -89,10 +66,10 @@ async def judge_trials_treat_disease(
                 disease=disease,
                 nct=trial.nct_id,
                 title=trial.title,
-                summary=(trial.brief_summary or "")[:_FIELD_CAP],
+                summary=(trial.brief_summary or "")[:TRIAL_SUMMARY_CAP],
                 conditions="; ".join(trial.indications) or "(none listed)",
-                outcomes=_format_primary_outcomes(trial),
-                arms=_format_arms(trial),
+                outcomes=format_primary_outcomes(trial),
+                arms=format_arms_inline(trial),
             ),
             parse_reply=_parse_reply,
             read_cache=_read_cache,

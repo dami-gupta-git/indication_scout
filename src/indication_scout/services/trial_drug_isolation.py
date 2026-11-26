@@ -29,6 +29,10 @@ from indication_scout.config import get_settings
 from indication_scout.constants import DEFAULT_CACHE_DIR
 from indication_scout.models.model_clinical_trials import Trial
 from indication_scout.services.llm import cached_small_llm_check, fixed_set_readers
+from indication_scout.services.trial_formatting import (
+    format_arms_bulleted,
+    format_isolation_interventions,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +42,6 @@ _ISOLATION_PROMPT = (_PROMPTS_DIR / "trial_drug_isolation.txt").read_text()
 _AGENTS_PROMPT = (_PROMPTS_DIR / "trial_intervention_agents.txt").read_text()
 ISOLATION_NS = "trial_drug_isolation"
 AGENTS_NS = "trial_intervention_agents"
-# Longest slice of an intervention description given to either check.
-_DESCRIPTION_CAP = 300
 
 IsolationVerdict = Literal["isolated", "combination_only", "absent", "unclear"]
 _VERDICTS = {"isolated", "combination_only", "absent", "unclear"}
@@ -47,25 +49,6 @@ _parse_isolation_reply, _read_isolation_cache = fixed_set_readers("verdict", _VE
 _TARGET = "__target__"
 # The registry prefixes each arm's intervention with its type ("Drug: Metformin").
 _ARM_INTERVENTION_PREFIX = re.compile(r"^[A-Za-z /]+:\s*")
-
-
-def _format_arms(trial: Trial) -> str:
-    return (
-        "\n".join(
-            f"- {arm.label} [{arm.arm_type or 'type not reported'}]: "
-            f"{', '.join(arm.intervention_names) or 'no intervention'}"
-            for arm in trial.arm_groups
-        )
-        or "(none reported)"
-    )
-
-
-def _format_interventions(trial: Trial, numbered: bool) -> str:
-    return "\n".join(
-        f"{f'{i + 1}. ' if numbered else '- '}{iv.intervention_name} ({iv.intervention_type or 'type not reported'}): "
-        f"{(iv.description or '')[:_DESCRIPTION_CAP]}"
-        for i, iv in enumerate(trial.interventions)
-    )
 
 
 def classify_arms(
@@ -154,8 +137,8 @@ async def _judge_isolation(
             drug=drug,
             nct=trial.nct_id,
             title=trial.title,
-            arms=_format_arms(trial),
-            interventions=_format_interventions(trial, numbered=False),
+            arms=format_arms_bulleted(trial),
+            interventions=format_isolation_interventions(trial, numbered=False),
         ),
         parse_reply=_parse_isolation_reply,
         read_cache=_read_isolation_cache,
@@ -201,7 +184,7 @@ async def _list_intervention_agents(
         render_prompt=lambda: _AGENTS_PROMPT.format(
             nct=trial.nct_id,
             title=trial.title,
-            interventions=_format_interventions(trial, numbered=True),
+            interventions=format_isolation_interventions(trial, numbered=True),
         ),
         parse_reply=parse_reply,
         read_cache=_read_ingredients_cache,
