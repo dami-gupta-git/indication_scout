@@ -2361,7 +2361,7 @@ async def test_pmid_drug_identity_isolated_and_cached_per_pmid(tmp_path):
             return json.dumps({"verdict": "not_studied"})
         return json.dumps({"verdict": "studied"})
 
-    with patch("indication_scout.services.retrieval.query_small_llm", new=identity_llm):
+    with patch("indication_scout.services.llm.query_small_llm", new=identity_llm):
         first = await _judge_pmid_drug_identity(
             "CHEMBL192",
             ["sildenafil", "viagra"],
@@ -2602,7 +2602,7 @@ async def test_pmid_treats_disease_isolated_and_cached_per_pmid(tmp_path):
         verdict = "not_treats" if "PMID: 28343223" in prompt else "treats"
         return json.dumps({"verdict": verdict})
 
-    with patch("indication_scout.services.retrieval.query_small_llm", new=target_llm):
+    with patch("indication_scout.services.llm.query_small_llm", new=target_llm):
         first = await _judge_pmid_treats_disease(
             "CHEMBL192",
             "sildenafil",
@@ -2766,7 +2766,7 @@ async def test_pmid_grade_isolated_and_cached_per_pmid(tmp_path):
             return _grade_json("supporting", 9)
         return _grade_json("contradicting", 9)
 
-    with patch("indication_scout.services.retrieval.query_small_llm", new=grade_llm):
+    with patch("indication_scout.services.llm.query_small_llm", new=grade_llm):
         first = await _judge_pmid_grades(
             "CHEMBL1431", "metformin", "miscarriage", [trial, null], tmp_path
         )
@@ -2811,7 +2811,7 @@ async def test_pmid_grade_unusable_response_drops_paper_and_is_not_cached(
 
     paper = AbstractResult(pmid="1", title="t", abstract="a", similarity=0.9)
     llm = AsyncMock(return_value=response)
-    with patch("indication_scout.services.retrieval.query_small_llm", new=llm):
+    with patch("indication_scout.services.llm.query_small_llm", new=llm):
         first = await _judge_pmid_grades(
             "CHEMBL1431", "metformin", "x", [paper], tmp_path
         )

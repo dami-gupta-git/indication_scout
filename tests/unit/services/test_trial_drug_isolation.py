@@ -28,7 +28,11 @@ def _trial(nct: str, arms: dict[str, list[str]], interventions: list[str]) -> Tr
             for name in interventions
         ],
         arm_groups=[
-            ArmGroup(label=label, arm_type="", intervention_names=[f"Drug: {n}" for n in names])
+            ArmGroup(
+                label=label,
+                arm_type="",
+                intervention_names=[f"Drug: {n}" for n in names],
+            )
             for label, names in arms.items()
         ],
     )
@@ -60,7 +64,11 @@ ADD_ON = _trial(
     {"Met": ["Metformin", "Clomiphene"], "Pbo": ["Placebo", "Clomiphene"]},
     ["Metformin", "Clomiphene", "Placebo"],
 )
-ADD_ON_AGENTS = {"metformin": ["metformin"], "clomiphene": ["clomiphene"], "placebo": []}
+ADD_ON_AGENTS = {
+    "metformin": ["metformin"],
+    "clomiphene": ["clomiphene"],
+    "placebo": [],
+}
 
 # No arms reported; the drug is the only drug listed.
 NO_ARMS_ONLY_DRUG = _trial("NCT00000004", {}, ["Sildenafil", "Placebo"])
@@ -114,7 +122,11 @@ def _llm(isolation_verdict: str, agents: dict[str, list[str]] | str):
     [
         ("combination_only", NB_AGENTS, {"NCT00000001"}),  # both checks agree
         ("isolated", NB_AGENTS, set()),  # the model check disagrees
-        ("combination_only", {"nb combination": ["bupropion"], "placebo": []}, set()),  # arm comparison disagrees
+        (
+            "combination_only",
+            {"nb combination": ["bupropion"], "placebo": []},
+            set(),
+        ),  # arm comparison disagrees
         ("combination_only", "not json", set()),  # ingredient listing unusable
         ("not a verdict", NB_AGENTS, set()),  # isolation answer unusable
     ],
@@ -123,26 +135,28 @@ async def test_find_combination_only_trials_requires_both_checks(
     isolation_verdict, agents, flagged, tmp_path
 ):
     with patch(
-        "indication_scout.services.trial_drug_isolation.query_small_llm",
+        "indication_scout.services.llm.query_small_llm",
         new=_llm(isolation_verdict, agents),
     ):
-        result = await find_combination_only_trials("bupropion", [NB_VS_PLACEBO], tmp_path)
+        result = await find_combination_only_trials(
+            "bupropion", [NB_VS_PLACEBO], tmp_path
+        )
     assert result == flagged
 
 
 async def test_find_combination_only_trials_caches_both_checks(tmp_path):
     first = _llm("combination_only", NB_AGENTS)
-    with patch("indication_scout.services.trial_drug_isolation.query_small_llm", new=first):
-        assert await find_combination_only_trials("bupropion", [NB_VS_PLACEBO], tmp_path) == {
-            "NCT00000001"
-        }
+    with patch("indication_scout.services.llm.query_small_llm", new=first):
+        assert await find_combination_only_trials(
+            "bupropion", [NB_VS_PLACEBO], tmp_path
+        ) == {"NCT00000001"}
     assert first.await_count == 2
 
     second = _llm("isolated", {"nb combination": [], "placebo": []})
-    with patch("indication_scout.services.trial_drug_isolation.query_small_llm", new=second):
-        assert await find_combination_only_trials("bupropion", [NB_VS_PLACEBO], tmp_path) == {
-            "NCT00000001"
-        }
+    with patch("indication_scout.services.llm.query_small_llm", new=second):
+        assert await find_combination_only_trials(
+            "bupropion", [NB_VS_PLACEBO], tmp_path
+        ) == {"NCT00000001"}
     second.assert_not_awaited()
 
 

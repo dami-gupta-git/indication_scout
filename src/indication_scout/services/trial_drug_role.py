@@ -9,19 +9,14 @@ services.trial_drug_isolation, not here.
 from __future__ import annotations
 
 import asyncio
-import logging
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from indication_scout.config import get_settings
-from indication_scout.constants import CACHE_TTL, DEFAULT_CACHE_DIR
-from indication_scout.data_sources.base_client import DataSourceError
+from indication_scout.constants import DEFAULT_CACHE_DIR
 from indication_scout.models.model_clinical_trials import Trial
-from indication_scout.services.llm import parse_last_json_object, query_small_llm
+from indication_scout.services.llm import cached_small_llm_check, fixed_set_readers
 from indication_scout.services.trial_target import _FIELD_CAP, _format_arms
-from indication_scout.utils.cache import cache_get, cache_set
-
-logger = logging.getLogger(__name__)
 
 _settings = get_settings()
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
@@ -29,6 +24,7 @@ _DRUG_ROLE_PROMPT = (_PROMPTS_DIR / "trial_drug_role.txt").read_text()
 DRUG_ROLE_NS = "trial_drug_role"
 DrugRole = Literal["studied", "comparator", "background", "absent"]
 _ROLES = {"studied", "comparator", "background", "absent"}
+_parse_reply, _read_cache = fixed_set_readers("drug_role", _ROLES)
 
 
 def _format_interventions(trial: Trial) -> str:
@@ -62,44 +58,23 @@ async def judge_trial_drug_roles(
             "small_llm_model": _settings.small_llm_model,
             "logic_version": "trial_drug_role_v1",
         }
-        cached = cache_get(DRUG_ROLE_NS, cache_params, cache_dir)
-        if isinstance(cached, str) and cached in _ROLES:
-            return trial.nct_id, cached  # type: ignore[return-value]
-
-        prompt = _DRUG_ROLE_PROMPT.format(
-            drug=drug,
-            nct=trial.nct_id,
-            title=trial.title,
-            summary=(trial.brief_summary or "")[:_FIELD_CAP],
-            interventions=_format_interventions(trial),
-            arms=_format_arms(trial),
+        role = await cached_small_llm_check(
+            namespace=DRUG_ROLE_NS,
+            cache_params=cache_params,
+            render_prompt=lambda: _DRUG_ROLE_PROMPT.format(
+                drug=drug,
+                nct=trial.nct_id,
+                title=trial.title,
+                summary=(trial.brief_summary or "")[:_FIELD_CAP],
+                interventions=_format_interventions(trial),
+                arms=_format_arms(trial),
+            ),
+            parse_reply=_parse_reply,
+            read_cache=_read_cache,
+            cache_dir=cache_dir,
+            log_label=f"trial_drug_role: {drug} / {trial.nct_id}",
+            semaphore=semaphore,
         )
-        async with semaphore:
-            try:
-                response = await query_small_llm(prompt)
-            except DataSourceError as exc:
-                logger.warning(
-                    "trial_drug_role: LLM call failed for %s / %s: %s",
-                    drug,
-                    trial.nct_id,
-                    exc,
-                )
-                return trial.nct_id, None
-        data = parse_last_json_object(response)
-        role = (
-            str(data.get("drug_role", "")).strip().lower()
-            if isinstance(data, dict)
-            else ""
-        )
-        if role not in _ROLES:
-            logger.warning(
-                "trial_drug_role: unusable role for %s / %s: %s",
-                drug,
-                trial.nct_id,
-                response,
-            )
-            return trial.nct_id, None
-        cache_set(DRUG_ROLE_NS, cache_params, role, cache_dir, ttl=CACHE_TTL)
-        return trial.nct_id, role  # type: ignore[return-value]
+        return trial.nct_id, cast(DrugRole | None, role)
 
     return dict(await asyncio.gather(*(judge_one(t) for t in trials)))

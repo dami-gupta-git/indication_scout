@@ -34,7 +34,6 @@ from indication_scout.constants import (
     PUBMED_NCT_QUERY_BATCH_SIZE,
     SYNTHESIS_MAX_TOKENS,
 )
-from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.data_sources.chembl import ChEMBLClient, get_all_drug_names
 from indication_scout.data_sources.clinical_trials import ClinicalTrialsClient
 from indication_scout.data_sources.open_targets import (
@@ -60,6 +59,8 @@ from indication_scout.services.disease_helper import (
 )
 from indication_scout.services.embeddings import embed_async
 from indication_scout.services.llm import (
+    cached_small_llm_check,
+    fixed_set_readers,
     parse_last_json_object,
     parse_llm_response,
     query_llm,
@@ -114,6 +115,12 @@ _PMID_DRUG_IDENTITY_PROMPT = (_PROMPTS_DIR / "pmid_drug_identity.txt").read_text
 _PMID_DRUG_IDENTITY_VERDICTS = {"studied", "class_level", "not_studied"}
 _PMID_TREATS_DISEASE_PROMPT = (_PROMPTS_DIR / "pmid_treats_disease.txt").read_text()
 _PMID_TREATS_DISEASE_VERDICTS = {"treats", "not_treats"}
+_parse_pmid_drug_reply, _read_pmid_drug_cache = fixed_set_readers(
+    "verdict", _PMID_DRUG_IDENTITY_VERDICTS
+)
+_parse_pmid_treats_reply, _read_pmid_treats_cache = fixed_set_readers(
+    "verdict", _PMID_TREATS_DISEASE_VERDICTS
+)
 # Cache versions of the three per-paper judgments. The synthesize cache key includes all three: a synthesis is built from
 # the papers these judgments admit, so a cached synthesis for the same PMIDs must miss when any of them changes. Without
 # this, a gate bump left eye disorder's synthesis cached with a paper the new gate rejects (semaglutide, 2026-11-16).
@@ -401,52 +408,23 @@ async def _judge_pmid_drug_identity(
             "small_llm_model": _settings.small_llm_model,
             "logic_version": _PMID_DRUG_IDENTITY_LOGIC_VERSION,
         }
-        cached = cache_get("pmid_drug_identity", cache_params, cache_dir)
-        if isinstance(cached, str) and cached in _PMID_DRUG_IDENTITY_VERDICTS:
-            return result.pmid, cached
-
-        prompt = _PMID_DRUG_IDENTITY_PROMPT.format(
-            drug=names[0],
-            drug_names=formatted_names,
-            pmid=result.pmid,
-            title=result.title,
-            abstract=result.abstract,
+        verdict = await cached_small_llm_check(
+            namespace="pmid_drug_identity",
+            cache_params=cache_params,
+            render_prompt=lambda: _PMID_DRUG_IDENTITY_PROMPT.format(
+                drug=names[0],
+                drug_names=formatted_names,
+                pmid=result.pmid,
+                title=result.title,
+                abstract=result.abstract,
+            ),
+            parse_reply=_parse_pmid_drug_reply,
+            read_cache=_read_pmid_drug_cache,
+            cache_dir=cache_dir,
+            log_label=f"pmid_drug_identity: {chembl_id} / PMID {result.pmid}",
+            semaphore=semaphore,
         )
-        async with semaphore:
-            try:
-                response = await query_small_llm(prompt)
-            except DataSourceError as exc:
-                logger.warning(
-                    "pmid_drug_identity: LLM call failed for %s / PMID %s; excluding paper: %s",
-                    chembl_id,
-                    result.pmid,
-                    exc,
-                )
-                return result.pmid, "not_studied"
-        data = parse_last_json_object(response)
-        verdict = (
-            str(data.get("verdict", "")).strip().lower()
-            if isinstance(data, dict)
-            else ""
-        )
-        if verdict not in _PMID_DRUG_IDENTITY_VERDICTS:
-            logger.warning(
-                "pmid_drug_identity: unusable verdict for %s / PMID %s; excluding paper. "
-                "Response was: %s",
-                chembl_id,
-                result.pmid,
-                response,
-            )
-            return result.pmid, "not_studied"
-
-        cache_set(
-            "pmid_drug_identity",
-            cache_params,
-            verdict,
-            cache_dir,
-            ttl=CACHE_TTL,
-        )
-        return result.pmid, verdict
+        return result.pmid, "not_studied" if verdict is None else verdict
 
     decisions = await asyncio.gather(*(judge_one(result) for result in abstracts))
     return dict(decisions)
@@ -479,58 +457,44 @@ async def _judge_pmid_treats_disease(
             "small_llm_model": _settings.small_llm_model,
             "logic_version": _PMID_TREATS_DISEASE_LOGIC_VERSION,
         }
-        cached = cache_get("pmid_treats_disease", cache_params, cache_dir)
-        if isinstance(cached, str) and cached in _PMID_TREATS_DISEASE_VERDICTS:
-            return result.pmid, cached == "treats"
-
-        prompt = _PMID_TREATS_DISEASE_PROMPT.format(
-            drug=drug,
-            disease=disease,
-            pmid=result.pmid,
-            title=result.title,
-            abstract=result.abstract,
-        )
-        async with semaphore:
-            try:
-                response = await query_small_llm(prompt)
-            except DataSourceError as exc:
-                logger.warning(
-                    "pmid_treats_disease: LLM call failed for %s / %s / PMID %s; excluding "
-                    "paper: %s",
-                    chembl_id,
-                    disease,
-                    result.pmid,
-                    exc,
-                )
-                return result.pmid, False
-        data = parse_last_json_object(response)
-        verdict = (
-            str(data.get("verdict", "")).strip().lower()
-            if isinstance(data, dict)
-            else ""
-        )
-        if verdict not in _PMID_TREATS_DISEASE_VERDICTS:
-            logger.warning(
-                "pmid_treats_disease: unusable verdict for %s / %s / PMID %s; excluding paper. "
-                "Response was: %s",
-                chembl_id,
-                disease,
-                result.pmid,
-                response,
-            )
-            return result.pmid, False
-
-        cache_set(
-            "pmid_treats_disease",
-            cache_params,
-            verdict,
-            cache_dir,
-            ttl=CACHE_TTL,
+        verdict = await cached_small_llm_check(
+            namespace="pmid_treats_disease",
+            cache_params=cache_params,
+            render_prompt=lambda: _PMID_TREATS_DISEASE_PROMPT.format(
+                drug=drug,
+                disease=disease,
+                pmid=result.pmid,
+                title=result.title,
+                abstract=result.abstract,
+            ),
+            parse_reply=_parse_pmid_treats_reply,
+            read_cache=_read_pmid_treats_cache,
+            cache_dir=cache_dir,
+            log_label=f"pmid_treats_disease: {chembl_id} x {disease} / PMID {result.pmid}",
+            semaphore=semaphore,
         )
         return result.pmid, verdict == "treats"
 
     decisions = await asyncio.gather(*(judge_one(result) for result in abstracts))
     return dict(decisions)
+
+
+def _validate_pmid_grade(value: object) -> PmidJudgment | None:
+    if not isinstance(value, dict):
+        return None
+    try:
+        return PmidJudgment(**value)
+    except ValidationError:
+        return None
+
+
+def _parse_pmid_grade_reply(
+    reply: dict[str, object],
+) -> tuple[PmidJudgment, object] | None:
+    judgment = _validate_pmid_grade(reply)
+    if judgment is None:
+        return None
+    return judgment, judgment.model_dump(mode="json")
 
 
 async def _judge_pmid_grades(
@@ -560,56 +524,21 @@ async def _judge_pmid_grades(
             "small_llm_model": _settings.small_llm_model,
             "logic_version": _PMID_GRADE_LOGIC_VERSION,
         }
-        cached = cache_get("pmid_grade", cache_params, cache_dir)
-        if isinstance(cached, dict):
-            try:
-                return result.pmid, PmidJudgment(**cached)
-            except ValidationError:
-                logger.warning(
-                    "pmid_grade: discarding invalid cached grade for PMID %s",
-                    result.pmid,
-                )
-
-        prompt = _PMID_GRADE_PROMPT.format(
-            drug=drug,
-            disease=disease,
-            pmid=result.pmid,
-            title=result.title,
-            abstract=result.abstract,
-        )
-        async with semaphore:
-            try:
-                response = await query_small_llm(prompt)
-            except DataSourceError as exc:
-                logger.warning(
-                    "pmid_grade: LLM call failed for %s / %s / PMID %s; dropping paper: %s",
-                    chembl_id,
-                    disease,
-                    result.pmid,
-                    exc,
-                )
-                return result.pmid, None
-        data = parse_last_json_object(response)
-        try:
-            judgment = PmidJudgment(**data) if isinstance(data, dict) else None
-        except ValidationError:
-            judgment = None
-        if judgment is None:
-            logger.warning(
-                "pmid_grade: unusable grade for %s / %s / PMID %s; dropping paper. Response was: %s",
-                chembl_id,
-                disease,
-                result.pmid,
-                response,
-            )
-            return result.pmid, None
-
-        cache_set(
-            "pmid_grade",
-            cache_params,
-            judgment.model_dump(mode="json"),
-            cache_dir,
-            ttl=CACHE_TTL,
+        judgment = await cached_small_llm_check(
+            namespace="pmid_grade",
+            cache_params=cache_params,
+            render_prompt=lambda: _PMID_GRADE_PROMPT.format(
+                drug=drug,
+                disease=disease,
+                pmid=result.pmid,
+                title=result.title,
+                abstract=result.abstract,
+            ),
+            parse_reply=_parse_pmid_grade_reply,
+            read_cache=_validate_pmid_grade,
+            cache_dir=cache_dir,
+            log_label=f"pmid_grade: {chembl_id} x {disease} / PMID {result.pmid}",
+            semaphore=semaphore,
         )
         return result.pmid, judgment
 

@@ -1,17 +1,23 @@
 """Generic LLM call helpers."""
 
+import asyncio
 import json
 import logging
 import re
-from typing import cast
+from collections.abc import Callable, Set
+from contextlib import nullcontext
+from pathlib import Path
+from typing import Any, cast
 
 from anthropic import AsyncAnthropic, omit
 from anthropic.types import TextBlock
 from dotenv import load_dotenv
 
 from indication_scout.config import get_settings
+from indication_scout.constants import CACHE_TTL
 from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.services.cost_tracking import record_anthropic_response
+from indication_scout.utils.cache import cache_get, cache_set
 
 load_dotenv()
 
@@ -181,3 +187,57 @@ async def query_small_llm(
         )
     # The first block is read as text today; a non-text first block raises AttributeError either way.
     return cast(TextBlock, response.content[0]).text
+
+
+def fixed_set_readers(key: str, allowed: Set[str]) -> tuple[
+    Callable[[dict[str, Any]], tuple[str, str] | None],
+    Callable[[object], str | None],
+]:
+    """Read a normalized reply field and an already-normalized cached string."""
+
+    def read_cache(cached: object) -> str | None:
+        return cached if isinstance(cached, str) and cached in allowed else None
+
+    def parse_reply(reply: dict[str, Any]) -> tuple[str, str] | None:
+        value = str(reply.get(key, "")).strip().lower()
+        return (value, value) if value in allowed else None
+
+    return parse_reply, read_cache
+
+
+async def cached_small_llm_check[T](
+    *,
+    namespace: str,
+    cache_params: dict[str, Any],
+    render_prompt: Callable[[], str],
+    parse_reply: Callable[[dict[str, Any]], tuple[T, object] | None],
+    read_cache: Callable[[object], T | None],
+    cache_dir: Path,
+    log_label: str,
+    semaphore: asyncio.Semaphore | None = None,
+) -> T | None:
+    """Return a cached or judged value. A reply parser returns the value and its disk representation."""
+    cached = read_cache(cache_get(namespace, cache_params, cache_dir))
+    if cached is not None:
+        return cached
+
+    prompt = render_prompt()
+    async with semaphore if semaphore is not None else nullcontext():
+        try:
+            response = await query_small_llm(prompt)
+        except DataSourceError as exc:
+            logger.warning("%s: LLM call failed: %s", log_label, exc)
+            return None
+
+    reply = parse_last_json_object(response)
+    if reply is None:
+        logger.warning("%s: unparseable LLM reply", log_label)
+        return None
+    parsed = parse_reply(reply)
+    if parsed is None:
+        logger.warning("%s: LLM reply rejected by validator", log_label)
+        return None
+
+    value, stored = parsed
+    cache_set(namespace, cache_params, stored, cache_dir, ttl=CACHE_TTL)
+    return value

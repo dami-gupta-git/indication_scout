@@ -15,22 +15,18 @@ depend on which other trials shared its batch. Mirrors the per-paper gate the li
 from __future__ import annotations
 
 import asyncio
-import logging
 from pathlib import Path
 
 from indication_scout.config import get_settings
-from indication_scout.constants import CACHE_TTL, DEFAULT_CACHE_DIR
-from indication_scout.data_sources.base_client import DataSourceError
+from indication_scout.constants import DEFAULT_CACHE_DIR
 from indication_scout.models.model_clinical_trials import Trial
-from indication_scout.services.llm import parse_last_json_object, query_small_llm
-from indication_scout.utils.cache import cache_get, cache_set
-
-logger = logging.getLogger(__name__)
+from indication_scout.services.llm import cached_small_llm_check, fixed_set_readers
 
 _settings = get_settings()
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 _TRIAL_TREATS_PROMPT = (_PROMPTS_DIR / "trial_treats_disease.txt").read_text()
 _TRIAL_TREATS_VERDICTS = {"treats", "not_treats"}
+_parse_reply, _read_cache = fixed_set_readers("verdict", _TRIAL_TREATS_VERDICTS)
 TRIAL_TARGET_NS = "trial_treats_disease"
 # Longest slice of a field given to the gate. Registry summaries run to several thousand
 # characters; the objective is stated at the top, and the tail is eligibility boilerplate.
@@ -85,50 +81,25 @@ async def judge_trials_treat_disease(
             "small_llm_model": _settings.small_llm_model,
             "logic_version": "trial_treats_disease_v4",
         }
-        cached = cache_get(TRIAL_TARGET_NS, cache_params, cache_dir)
-        if isinstance(cached, str) and cached in _TRIAL_TREATS_VERDICTS:
-            return trial.nct_id, cached == "treats"
-
-        prompt = _TRIAL_TREATS_PROMPT.format(
-            drug=drug,
-            disease=disease,
-            nct=trial.nct_id,
-            title=trial.title,
-            summary=(trial.brief_summary or "")[:_FIELD_CAP],
-            conditions="; ".join(trial.indications) or "(none listed)",
-            outcomes=_format_primary_outcomes(trial),
-            arms=_format_arms(trial),
+        verdict = await cached_small_llm_check(
+            namespace=TRIAL_TARGET_NS,
+            cache_params=cache_params,
+            render_prompt=lambda: _TRIAL_TREATS_PROMPT.format(
+                drug=drug,
+                disease=disease,
+                nct=trial.nct_id,
+                title=trial.title,
+                summary=(trial.brief_summary or "")[:_FIELD_CAP],
+                conditions="; ".join(trial.indications) or "(none listed)",
+                outcomes=_format_primary_outcomes(trial),
+                arms=_format_arms(trial),
+            ),
+            parse_reply=_parse_reply,
+            read_cache=_read_cache,
+            cache_dir=cache_dir,
+            log_label=f"trial_target: {drug} x {disease} / {trial.nct_id}",
+            semaphore=semaphore,
         )
-        async with semaphore:
-            try:
-                response = await query_small_llm(prompt)
-            except DataSourceError as exc:
-                logger.warning(
-                    "trial_target: LLM call failed for %s x %s / %s; excluding trial: %s",
-                    drug,
-                    disease,
-                    trial.nct_id,
-                    exc,
-                )
-                return trial.nct_id, False
-        data = parse_last_json_object(response)
-        verdict = (
-            str(data.get("verdict", "")).strip().lower()
-            if isinstance(data, dict)
-            else ""
-        )
-        if verdict not in _TRIAL_TREATS_VERDICTS:
-            logger.warning(
-                "trial_target: unusable verdict for %s x %s / %s; excluding trial. "
-                "Response was: %s",
-                drug,
-                disease,
-                trial.nct_id,
-                response,
-            )
-            return trial.nct_id, False
-
-        cache_set(TRIAL_TARGET_NS, cache_params, verdict, cache_dir, ttl=CACHE_TTL)
         return trial.nct_id, verdict == "treats"
 
     decisions = await asyncio.gather(*(judge_one(trial) for trial in trials))

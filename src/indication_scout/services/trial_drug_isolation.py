@@ -23,14 +23,12 @@ import asyncio
 import logging
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from indication_scout.config import get_settings
-from indication_scout.constants import CACHE_TTL, DEFAULT_CACHE_DIR
-from indication_scout.data_sources.base_client import DataSourceError
+from indication_scout.constants import DEFAULT_CACHE_DIR
 from indication_scout.models.model_clinical_trials import Trial
-from indication_scout.services.llm import parse_last_json_object, query_small_llm
-from indication_scout.utils.cache import cache_get, cache_set
+from indication_scout.services.llm import cached_small_llm_check, fixed_set_readers
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +43,7 @@ _DESCRIPTION_CAP = 300
 
 IsolationVerdict = Literal["isolated", "combination_only", "absent", "unclear"]
 _VERDICTS = {"isolated", "combination_only", "absent", "unclear"}
+_parse_isolation_reply, _read_isolation_cache = fixed_set_readers("verdict", _VERDICTS)
 _TARGET = "__target__"
 # The registry prefixes each arm's intervention with its type ("Drug: Metformin").
 _ARM_INTERVENTION_PREFIX = re.compile(r"^[A-Za-z /]+:\s*")
@@ -122,9 +121,15 @@ def classify_arms(
             return "isolated", "an arm gives the drug as its only drug"
         for other in without_drug:
             if other == rest:
-                return "isolated", f"two arms differ only by the drug (shared: {sorted(rest)})"
+                return (
+                    "isolated",
+                    f"two arms differ only by the drug (shared: {sorted(rest)})",
+                )
             if rest <= other and other - arm:
-                return "isolated", f"head-to-head: the drug vs {sorted(other - arm)} on {sorted(rest)}"
+                return (
+                    "isolated",
+                    f"head-to-head: the drug vs {sorted(other - arm)} on {sorted(rest)}",
+                )
     return (
         "combination_only",
         f"arms with the drug: {[sorted(s - {_TARGET}) for s in with_drug]}; "
@@ -142,41 +147,26 @@ async def _judge_isolation(
         "small_llm_model": _settings.small_llm_model,
         "logic_version": "trial_drug_isolation_v1",
     }
-    cached = cache_get(ISOLATION_NS, cache_params, cache_dir)
-    if isinstance(cached, str) and cached in _VERDICTS:
-        return cached  # type: ignore[return-value]
+    verdict = await cached_small_llm_check(
+        namespace=ISOLATION_NS,
+        cache_params=cache_params,
+        render_prompt=lambda: _ISOLATION_PROMPT.format(
+            drug=drug,
+            nct=trial.nct_id,
+            title=trial.title,
+            arms=_format_arms(trial),
+            interventions=_format_interventions(trial, numbered=False),
+        ),
+        parse_reply=_parse_isolation_reply,
+        read_cache=_read_isolation_cache,
+        cache_dir=cache_dir,
+        log_label=f"trial_drug_isolation: {drug} / {trial.nct_id}",
+    )
+    return cast(IsolationVerdict | None, verdict)
 
-    prompt = _ISOLATION_PROMPT.format(
-        drug=drug,
-        nct=trial.nct_id,
-        title=trial.title,
-        arms=_format_arms(trial),
-        interventions=_format_interventions(trial, numbered=False),
-    )
-    try:
-        response = await query_small_llm(prompt)
-    except DataSourceError as exc:
-        logger.warning(
-            "trial_drug_isolation: isolation call failed for %s / %s: %s",
-            drug,
-            trial.nct_id,
-            exc,
-        )
-        return None
-    data = parse_last_json_object(response)
-    verdict = (
-        str(data.get("verdict", "")).strip().lower() if isinstance(data, dict) else ""
-    )
-    if verdict not in _VERDICTS:
-        logger.warning(
-            "trial_drug_isolation: unusable isolation verdict for %s / %s: %s",
-            drug,
-            trial.nct_id,
-            response,
-        )
-        return None
-    cache_set(ISOLATION_NS, cache_params, verdict, cache_dir, ttl=CACHE_TTL)
-    return verdict  # type: ignore[return-value]
+
+def _read_ingredients_cache(cached: object) -> dict[str, list[str]] | None:
+    return cast(dict[str, list[str]], cached) if isinstance(cached, dict) else None
 
 
 async def _list_intervention_agents(
@@ -191,46 +181,33 @@ async def _list_intervention_agents(
         "small_llm_model": _settings.small_llm_model,
         "logic_version": "trial_intervention_agents_v1",
     }
-    cached = cache_get(AGENTS_NS, cache_params, cache_dir)
-    if isinstance(cached, dict):
-        return cached
 
-    prompt = _AGENTS_PROMPT.format(
-        nct=trial.nct_id,
-        title=trial.title,
-        interventions=_format_interventions(trial, numbered=True),
+    def parse_reply(
+        reply: dict[str, object],
+    ) -> tuple[dict[str, list[str]], object] | None:
+        agents: dict[str, list[str]] = {}
+        for i, iv in enumerate(trial.interventions, 1):
+            listed = reply.get(str(i))
+            if not isinstance(listed, list) or not all(
+                isinstance(a, str) for a in listed
+            ):
+                return None
+            agents[iv.intervention_name.strip().lower()] = listed
+        return agents, agents
+
+    return await cached_small_llm_check(
+        namespace=AGENTS_NS,
+        cache_params=cache_params,
+        render_prompt=lambda: _AGENTS_PROMPT.format(
+            nct=trial.nct_id,
+            title=trial.title,
+            interventions=_format_interventions(trial, numbered=True),
+        ),
+        parse_reply=parse_reply,
+        read_cache=_read_ingredients_cache,
+        cache_dir=cache_dir,
+        log_label=f"trial_intervention_agents: {trial.nct_id}",
     )
-    try:
-        response = await query_small_llm(prompt)
-    except DataSourceError as exc:
-        logger.warning(
-            "trial_drug_isolation: ingredient listing failed for %s: %s",
-            trial.nct_id,
-            exc,
-        )
-        return None
-    data = parse_last_json_object(response)
-    if not isinstance(data, dict):
-        logger.warning(
-            "trial_drug_isolation: unusable ingredient listing for %s: %s",
-            trial.nct_id,
-            response,
-        )
-        return None
-    agents: dict[str, list[str]] = {}
-    for i, iv in enumerate(trial.interventions):
-        listed = data.get(str(i + 1))
-        if not isinstance(listed, list) or not all(isinstance(a, str) for a in listed):
-            logger.warning(
-                "trial_drug_isolation: ingredient listing for %s omits intervention %d: %s",
-                trial.nct_id,
-                i + 1,
-                response,
-            )
-            return None
-        agents[iv.intervention_name.strip().lower()] = listed
-    cache_set(AGENTS_NS, cache_params, agents, cache_dir, ttl=CACHE_TTL)
-    return agents
 
 
 async def find_combination_only_trials(
