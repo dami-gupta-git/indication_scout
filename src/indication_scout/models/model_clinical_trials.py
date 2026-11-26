@@ -23,6 +23,9 @@ class Intervention(BaseModel):
     intervention_name: str = ""  # e.g. "Semaglutide"
     description: str | None = None
     arm_group_labels: list[str] = []
+    # The registry's other names for the intervention. A generic intervention ("Antidepressant") can list the specific
+    # drugs it may be here, and the registry's intervention search matches on them.
+    other_names: list[str] = []
 
     @model_validator(mode="before")
     @classmethod
@@ -92,6 +95,8 @@ class Trial(BaseModel):
     secondary_ids: list[str] = []
     title: str = ""
     brief_summary: str | None = None
+    # "INTERVENTIONAL", "OBSERVATIONAL" or "EXPANDED_ACCESS"; empty when the registry record does not state it.
+    study_type: str = ""
     phase: str = ""  # "Phase 1", "Phase 2", "Phase 1/Phase 2", etc.
     overall_status: str = ""  # "Recruiting", "Completed", "Terminated", etc.
     why_stopped: str | None = None  # free text, only for Terminated/Withdrawn/Suspended

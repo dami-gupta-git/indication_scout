@@ -85,7 +85,7 @@ class ClinicalTrialsClient(BaseClient):
         """
         cache_params = {
             "nct_id": nct_id,
-            "trial_schema_version": "protocol_ids_v3",
+            "trial_schema_version": "study_type_other_names_v4",
         }
         cached = cache_get("ct_trial", cache_params, self.cache_dir)
         if cached is not None:
@@ -137,7 +137,7 @@ class ClinicalTrialsClient(BaseClient):
             "date_before": date_before.isoformat() if date_before else None,
             "fetch_max": CLINICAL_TRIALS_FETCH_MAX,
             "coverage_version": "active_union_v1",
-            "trial_schema_version": "protocol_ids_v3",
+            "trial_schema_version": "study_type_other_names_v4",
         }
         cached = cache_get("ct_search", cache_params, self.cache_dir)
         if cached is not None:
@@ -317,7 +317,7 @@ class ClinicalTrialsClient(BaseClient):
             "mesh_term": mesh_term,
             "date_before": date_before.isoformat() if date_before else None,
             "fetch_max": CLINICAL_TRIALS_FETCH_MAX,
-            "trial_schema_version": "protocol_ids_v3",
+            "trial_schema_version": "study_type_other_names_v4",
         }
         cached = cache_get("ct_terminated", cache_params, self.cache_dir)
         if cached is not None:
@@ -417,7 +417,7 @@ class ClinicalTrialsClient(BaseClient):
             "mesh_term": mesh_term,
             "date_before": date_before.isoformat() if date_before else None,
             "fetch_max": CLINICAL_TRIALS_FETCH_MAX,
-            "trial_schema_version": "protocol_ids_v3",
+            "trial_schema_version": "study_type_other_names_v4",
         }
         cached = cache_get("ct_completed", cache_params, self.cache_dir)
         if cached is not None:
@@ -653,6 +653,7 @@ class ClinicalTrialsClient(BaseClient):
                 intervention_name=i.get("name", ""),
                 description=i.get("description"),
                 arm_group_labels=i.get("armGroupLabels", []),
+                other_names=[n for n in i.get("otherNames", []) if n],
             )
             for i in arms.get("interventions", [])
         ]
@@ -697,6 +698,7 @@ class ClinicalTrialsClient(BaseClient):
             ],
             title=ident.get("briefTitle", ""),
             brief_summary=desc.get("briefSummary"),
+            study_type=design.get("studyType", ""),
             phase=phase,
             overall_status=status.get("overallStatus", ""),
             why_stopped=status.get("whyStopped"),

@@ -79,6 +79,29 @@ def _prompt_cases(cache_dir: Path) -> dict[str, Callable[[], Awaitable[object]]]
     }
 
 
+def test_intervention_formatters_show_registry_other_names() -> None:
+    """A generic intervention's other names reach both the drug-role and isolation prompts."""
+    trial = Trial(
+        nct_id="NCT04747314",
+        interventions=[
+            Intervention(
+                intervention_name="Antidepressant",
+                intervention_type="Drug",
+                description="Clinician selects the antidepressant.",
+                other_names=["AD: aripiprazole, bupropion, duloxetine"],
+            )
+        ],
+    )
+    line = (
+        "Antidepressant (Drug; other names: AD: aripiprazole, bupropion, duloxetine): "
+        "Clinician selects the antidepressant."
+    )
+
+    assert trial_formatting.format_role_interventions(trial) == f"- {line}"
+    assert trial_formatting.format_isolation_interventions(trial, numbered=False) == f"- {line}"
+    assert trial_formatting.format_isolation_interventions(trial, numbered=True) == f"1. {line}"
+
+
 def test_trial_formatters_preserve_arm_and_intervention_variants() -> None:
     assert trial_formatting.format_arms_inline(_TRIAL) == (
         "Treatment [EXPERIMENTAL]: Drug: Example drug, Other: Placebo; "

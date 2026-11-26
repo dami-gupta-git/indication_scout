@@ -1,6 +1,6 @@
 """Trial field formatting for the isolated model checks."""
 
-from indication_scout.models.model_clinical_trials import Trial
+from indication_scout.models.model_clinical_trials import Intervention, Trial
 
 # Longest slice of a field given to the gate. Registry summaries run to several thousand
 # characters; the objective is stated at the top, and the tail is eligibility boilerplate.
@@ -46,10 +46,18 @@ def format_arms_bulleted(trial: Trial) -> str:
     )
 
 
+def _intervention_label(iv: Intervention) -> str:
+    """Type and, when the registry lists any, the intervention's other names (the specific drugs behind a generic name)."""
+    label = iv.intervention_type or "type not reported"
+    if iv.other_names:
+        label += f"; other names: {', '.join(iv.other_names)}"
+    return label
+
+
 def format_role_interventions(trial: Trial) -> str:
     return (
         "\n".join(
-            f"- {iv.intervention_name} ({iv.intervention_type or 'type not reported'}): "
+            f"- {iv.intervention_name} ({_intervention_label(iv)}): "
             f"{(iv.description or '')[:_ROLE_DESCRIPTION_CAP]}"
             for iv in trial.interventions
         )
@@ -59,7 +67,7 @@ def format_role_interventions(trial: Trial) -> str:
 
 def format_isolation_interventions(trial: Trial, numbered: bool) -> str:
     return "\n".join(
-        f"{f'{i + 1}. ' if numbered else '- '}{iv.intervention_name} ({iv.intervention_type or 'type not reported'}): "
+        f"{f'{i + 1}. ' if numbered else '- '}{iv.intervention_name} ({_intervention_label(iv)}): "
         f"{(iv.description or '')[:_ISOLATION_DESCRIPTION_CAP]}"
         for i, iv in enumerate(trial.interventions)
     )

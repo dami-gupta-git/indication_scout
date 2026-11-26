@@ -124,14 +124,48 @@ def test_parse_trial_preserves_arm_intervention_assignments(tmp_path):
             "intervention_name": "Tadalafil",
             "description": "Once daily",
             "arm_group_labels": ["Tadalafil"],
+            "other_names": [],
         },
         {
             "intervention_type": "Drug",
             "intervention_name": "Sildenafil",
             "description": "Four times daily",
             "arm_group_labels": ["Sildenafil"],
+            "other_names": [],
         },
     ]
+
+
+def test_parse_trial_keeps_study_type_and_intervention_other_names(tmp_path):
+    """NCT04747314 names bupropion only among the other names of a generic "Antidepressant" intervention, and
+    NCT02893371 is an observational record; both facts must survive parsing for the relevance checks to see them."""
+    study = _make_study("NCT04747314")
+    study["protocolSection"]["designModule"]["studyType"] = "INTERVENTIONAL"
+    study["protocolSection"]["armsInterventionsModule"]["interventions"] = [
+        {
+            "type": "DRUG",
+            "name": "Antidepressant",
+            "otherNames": [
+                "AD: aripiprazole, bupropion, duloxetine, escitalopram, mirtazapine, sertraline, venlafaxine"
+            ],
+        },
+        {"type": "OTHER", "name": "Enhanced Fear Avoidance Rehabilitation", "otherNames": ["EFAR", ""]},
+    ]
+
+    trial = ClinicalTrialsClient(cache_dir=tmp_path)._parse_trial(study)
+
+    assert trial.study_type == "INTERVENTIONAL"
+    assert [iv.other_names for iv in trial.interventions] == [
+        ["AD: aripiprazole, bupropion, duloxetine, escitalopram, mirtazapine, sertraline, venlafaxine"],
+        ["EFAR"],
+    ]
+
+
+def test_parse_trial_leaves_study_type_empty_when_absent(tmp_path):
+    trial = ClinicalTrialsClient(cache_dir=tmp_path)._parse_trial(_make_study("NCT00000001"))
+
+    assert trial.study_type == ""
+    assert trial.interventions[0].other_names == []
 
 
 # ------------------------------------------------------------------
@@ -251,6 +285,7 @@ async def test_search_trials_assembles_counts_and_fetch(tmp_path):
                 "secondary_ids": [],
                 "title": "T",
                 "brief_summary": None,
+                "study_type": "",
                 "phase": "Phase 2",
                 "overall_status": "RECRUITING",
                 "why_stopped": None,
@@ -272,6 +307,7 @@ async def test_search_trials_assembles_counts_and_fetch(tmp_path):
                 "secondary_ids": [],
                 "title": "Small active trial",
                 "brief_summary": None,
+                "study_type": "",
                 "phase": "Phase 3",
                 "overall_status": "ACTIVE_NOT_RECRUITING",
                 "why_stopped": None,

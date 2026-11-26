@@ -222,6 +222,43 @@ async def test_classify_trials_combines_the_checks_in_order(
 
 
 @pytest.mark.parametrize(
+    "study_type, verdict, excluded_by, checks_called",
+    [
+        ("OBSERVATIONAL", "excluded", "not an interventional study", []),
+        ("EXPANDED_ACCESS", "excluded", "not an interventional study", []),
+        ("INTERVENTIONAL", "relevant", None, ["role", "treats", "subtype", "isolation"]),
+        ("", "relevant", None, ["role", "treats", "subtype", "isolation"]),
+    ],
+)
+async def test_classify_trials_excludes_a_non_interventional_record_before_any_check(
+    study_type, verdict, excluded_by, checks_called, tmp_path
+):
+    trial = TRIAL.model_copy(update={"study_type": study_type})
+    patches, mocks = _patch_checks("studied", True, False, False)
+    for p in patches:
+        p.start()
+    try:
+        result = await classify_trials(
+            "metformin", "prediabetes", [trial], ["type 2 diabetes"], tmp_path
+        )
+    finally:
+        for p in patches:
+            p.stop()
+
+    assert result == TrialRelevance(
+        verdicts={"NCT00000001": verdict},
+        excluded_by={"NCT00000001": excluded_by} if excluded_by else {},
+    )
+    trial_arg = {"role": 1, "treats": 2, "subtype": 2, "isolation": 1}
+    reached = [
+        name
+        for name, m in mocks.items()
+        if m.await_count and trial in m.await_args.args[trial_arg[name]]
+    ]
+    assert reached == checks_called
+
+
+@pytest.mark.parametrize(
     "role,subtype,failed_reason",
     [
         (None, False, "drug role (no usable answer)"),

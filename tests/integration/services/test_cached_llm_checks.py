@@ -93,7 +93,7 @@ async def test_trial_ingredients_cache_round_trip(tmp_path: Path) -> None:
         {
             "nct": "NCT03539900",
             "small_llm_model": get_settings().small_llm_model,
-            "logic_version": "trial_intervention_agents_v1",
+            "logic_version": "trial_intervention_agents_v2",
         },
         cache_dir,
     )

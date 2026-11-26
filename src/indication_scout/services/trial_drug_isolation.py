@@ -128,7 +128,7 @@ async def _judge_isolation(
         "nct": trial.nct_id,
         "drug": drug.strip().lower(),
         "small_llm_model": _settings.small_llm_model,
-        "logic_version": "trial_drug_isolation_v1",
+        "logic_version": "trial_drug_isolation_v2",
     }
     verdict = await cached_small_llm_check(
         namespace=ISOLATION_NS,
@@ -162,7 +162,7 @@ async def _list_intervention_agents(
     cache_params = {
         "nct": trial.nct_id,
         "small_llm_model": _settings.small_llm_model,
-        "logic_version": "trial_intervention_agents_v1",
+        "logic_version": "trial_intervention_agents_v2",
     }
 
     def parse_reply(

@@ -3,6 +3,7 @@
 Replaces the clinical-trials agent's single batch classification, whose per-trial verdicts depended on the rest of the
 batch and moved between runs (PLAN_per_trial_relevance). A trial is relevant when, in this order:
 
+0. the registry records it as an interventional study (a plain field check, no model call);
 1. drug role is "studied" (services.trial_drug_role);
 2. the trial set out to treat the candidate disease (services.trial_target);
 3. its evidence for the candidate is distinct from approved-use evidence (services.trial_approved_subtype);
@@ -34,6 +35,7 @@ logger = logging.getLogger(__name__)
 
 TrialRelevanceVerdict = Literal["relevant", "excluded", "combination"]
 TRIAL_DISEASE_CHECK_FAILED = "treats the disease (no usable answer)"
+NOT_INTERVENTIONAL = "not an interventional study"
 _DRUG_ROLE_CHECK_FAILED = "drug role (no usable answer)"
 _APPROVED_SUBTYPE_CHECK_FAILED = "approved subtype (no usable answer)"
 FAILED_TRIAL_CHECKS: dict[str, TrialCheck] = {
@@ -69,12 +71,25 @@ async def classify_trials(
             result.verdicts[n] = "excluded"
             result.excluded_by[n] = reason
 
-    roles = await judge_trial_drug_roles(drug, unique, cache_dir)
+    # A registry record that is not an interventional study (observational cohort or registry, expanded access) assigns
+    # no treatment under a protocol, so it is not trial evidence for the drug. Decided from the registry's own study type,
+    # before any model check. A record with no stated study type is not excluded on that basis.
     exclude(
-        [t.nct_id for t in unique if roles.get(t.nct_id) != "studied"],
+        [t.nct_id for t in unique if t.study_type and t.study_type != "INTERVENTIONAL"],
+        NOT_INTERVENTIONAL,
+    )
+    unique_interventional = [t for t in unique if t.nct_id not in result.verdicts]
+
+    roles = await judge_trial_drug_roles(drug, unique_interventional, cache_dir)
+    exclude(
+        [
+            t.nct_id
+            for t in unique_interventional
+            if roles.get(t.nct_id) != "studied"
+        ],
         "drug role",
     )
-    for t in unique:
+    for t in unique_interventional:
         if t.nct_id in result.excluded_by and roles.get(t.nct_id) is None:
             logger.warning(
                 "trial_drug_role: %s x %s / %s: excluding trial after an unusable answer",
