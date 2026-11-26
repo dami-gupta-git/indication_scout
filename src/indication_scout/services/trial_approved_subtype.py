@@ -1,9 +1,8 @@
-"""Per-trial approved-subtype check — does the trial study an approved indication of the drug, or a narrower form?
+"""Check whether a trial's evidence for the candidate measures an approved indication.
 
-A trial of an already-approved use is not repurposing evidence for the candidate. Asked once per trial in isolation and
-cached on the trial and the sorted approved-indication list, so a changed list re-asks only this check
-(PLAN_per_trial_relevance). The list is label-derived in a live run and the hardcoded table as of the cutoff in a
-holdout run; an empty list means no trial is an approved subtype and no call is made.
+The check runs per trial and candidate, with the sorted approved-indication list in the cache key.
+The list is label-derived in a live run and comes from the approvals table as of the cutoff in a holdout run.
+An empty list skips the model call.
 """
 
 from __future__ import annotations
@@ -30,12 +29,12 @@ _parse_reply, _read_cache = fixed_set_readers("verdict", _VERDICTS)
 
 async def judge_trials_approved_subtype(
     drug: str,
+    disease: str,
     trials: list[Trial],
     approved_indications: list[str],
     cache_dir: Path = DEFAULT_CACHE_DIR,
 ) -> dict[str, bool | None]:
-    """Return {nct_id: whether the trial studies an approved indication or a narrower form}, None where no usable
-    answer was obtained. An unusable answer is not cached."""
+    """Return whether to exclude each trial as approved-use evidence for the candidate, or None for an unusable answer."""
     if not trials:
         return {}
     approved = sorted(
@@ -49,15 +48,17 @@ async def judge_trials_approved_subtype(
         cache_params = {
             "nct": trial.nct_id,
             "drug": drug.strip().lower(),
+            "disease": disease,
             "approved": approved,
             "small_llm_model": _settings.small_llm_model,
-            "logic_version": "trial_approved_subtype_v3",
+            "logic_version": "trial_approved_subtype_v5",
         }
         verdict = await cached_small_llm_check(
             namespace=APPROVED_SUBTYPE_NS,
             cache_params=cache_params,
             render_prompt=lambda: _APPROVED_SUBTYPE_PROMPT.format(
                 drug=drug,
+                candidate=disease,
                 approved="; ".join(approved),
                 nct=trial.nct_id,
                 title=trial.title,
@@ -68,7 +69,7 @@ async def judge_trials_approved_subtype(
             parse_reply=_parse_reply,
             read_cache=_read_cache,
             cache_dir=cache_dir,
-            log_label=f"trial_approved_subtype: {drug} / {trial.nct_id}",
+            log_label=f"trial_approved_subtype: {drug} x {disease} / {trial.nct_id}",
             semaphore=semaphore,
         )
         return trial.nct_id, None if verdict is None else verdict == "approved_subtype"

@@ -64,7 +64,11 @@ def _prompt_cases(cache_dir: Path) -> dict[str, Callable[[], Awaitable[object]]]
             "example drug", [_TRIAL], cache_dir
         ),
         "approved_subtype": lambda: trial_approved_subtype.judge_trials_approved_subtype(
-            "example drug", [_TRIAL], ["another condition"], cache_dir
+            "example drug",
+            "example disease",
+            [_TRIAL],
+            ["another condition"],
+            cache_dir,
         ),
         "isolation": lambda: trial_drug_isolation._judge_isolation(
             "example drug", _TRIAL, cache_dir
@@ -109,7 +113,7 @@ def test_trial_formatters_preserve_each_empty_output() -> None:
     assert trial_formatting.format_isolation_interventions(empty, numbered=True) == ""
 
 
-# SHA-256 of the prompt bytes captured from each call site before moving the formatters.
+# Captured prompt bytes from before the formatter move, except for the revised candidate-specific subtype prompt.
 @pytest.mark.parametrize(
     "check, expected_sha256",
     [
@@ -117,7 +121,7 @@ def test_trial_formatters_preserve_each_empty_output() -> None:
         ("role", "71a827dad457db76bf52188747101b8fa9372e3a301967025170af199184aedf"),
         (
             "approved_subtype",
-            "97ac4d6fc3555a9d084c1913cec87989a085e2916bc9fca55ff777bad9fd5f7b",
+            "eece191f66c7363db5233c612a27c822f07877f98ddcfaedf16237899d36599f",
         ),
         (
             "isolation",

@@ -90,7 +90,7 @@ async def test_approved_subtype_cache_is_keyed_on_the_approved_list(tmp_path):
     )
     with patch("indication_scout.services.llm.query_small_llm", new=yes):
         assert await judge_trials_approved_subtype(
-            "semaglutide", [TRIAL], ["MASH", "obesity"], tmp_path
+            "semaglutide", "heart failure", [TRIAL], ["MASH", "obesity"], tmp_path
         ) == {"NCT00000001": True}
     no = AsyncMock(
         return_value=json.dumps({"reason": "r", "verdict": "not_approved_subtype"})
@@ -98,12 +98,12 @@ async def test_approved_subtype_cache_is_keyed_on_the_approved_list(tmp_path):
     with patch("indication_scout.services.llm.query_small_llm", new=no):
         # Same list in another order: served from the cache.
         assert await judge_trials_approved_subtype(
-            "semaglutide", [TRIAL], ["obesity", "MASH"], tmp_path
+            "semaglutide", "heart failure", [TRIAL], ["obesity", "MASH"], tmp_path
         ) == {"NCT00000001": True}
         no.assert_not_awaited()
         # A changed list asks again.
         assert await judge_trials_approved_subtype(
-            "semaglutide", [TRIAL], ["obesity"], tmp_path
+            "semaglutide", "heart failure", [TRIAL], ["obesity"], tmp_path
         ) == {"NCT00000001": False}
         no.assert_awaited_once()
 
@@ -112,7 +112,7 @@ async def test_approved_subtype_with_no_approved_list_makes_no_call(tmp_path):
     llm = AsyncMock()
     with patch("indication_scout.services.llm.query_small_llm", new=llm):
         assert await judge_trials_approved_subtype(
-            "metformin", [TRIAL], [], tmp_path
+            "metformin", "prediabetes", [TRIAL], [], tmp_path
         ) == {"NCT00000001": False}
     llm.assert_not_awaited()
 
@@ -123,7 +123,7 @@ async def test_approved_subtype_unreadable_answer_is_none(tmp_path):
         new=AsyncMock(return_value="not json"),
     ):
         assert await judge_trials_approved_subtype(
-            "metformin", [TRIAL], ["type 2 diabetes"], tmp_path
+            "metformin", "prediabetes", [TRIAL], ["type 2 diabetes"], tmp_path
         ) == {"NCT00000001": None}
 
 
@@ -208,14 +208,17 @@ async def test_classify_trials_combines_the_checks_in_order(
         verdicts={"NCT00000001": verdict},
         excluded_by={"NCT00000001": excluded_by} if excluded_by else {},
     )
-    # Each check's trial list is its second positional argument, except treats-the-disease (third).
-    trial_arg = {"role": 1, "treats": 2, "subtype": 1, "isolation": 1}
+    trial_arg = {"role": 1, "treats": 2, "subtype": 2, "isolation": 1}
     reached = [
         name
         for name, m in mocks.items()
         if m.await_count and TRIAL in m.await_args.args[trial_arg[name]]
     ]
     assert reached == checks_called
+    if "subtype" in reached:
+        mocks["subtype"].assert_awaited_once_with(
+            "metformin", "prediabetes", [TRIAL], ["type 2 diabetes"], tmp_path
+        )
 
 
 @pytest.mark.parametrize(

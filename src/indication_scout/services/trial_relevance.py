@@ -5,7 +5,7 @@ batch and moved between runs (PLAN_per_trial_relevance). A trial is relevant whe
 
 1. drug role is "studied" (services.trial_drug_role);
 2. the trial set out to treat the candidate disease (services.trial_target);
-3. it does not study an approved indication of the drug or a narrower form (services.trial_approved_subtype);
+3. its evidence for the candidate is distinct from approved-use evidence (services.trial_approved_subtype);
 4. the drug is not given only inside a combination with no arm isolating it (services.trial_drug_isolation).
 
 Each check runs only on trials that passed the previous ones. A trial failing 1-3 is excluded; an unusable answer from
@@ -97,7 +97,7 @@ async def classify_trials(
     remaining = [t for t in remaining if t.nct_id not in result.verdicts]
 
     subtype = await judge_trials_approved_subtype(
-        drug, remaining, approved_indications, cache_dir
+        drug, disease, remaining, approved_indications, cache_dir
     )
     exclude(
         [t.nct_id for t in remaining if subtype.get(t.nct_id) is not False],
