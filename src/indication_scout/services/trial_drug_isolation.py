@@ -98,8 +98,8 @@ def classify_arms(
     without_drug = [s for s in arm_sets if _TARGET not in s]
     if not with_drug:
         return "absent", "no arm delivers the drug"
-    for arm in with_drug:
-        rest = arm - {_TARGET}
+    for arm_drugs in with_drug:
+        rest = arm_drugs - {_TARGET}
         if not rest:
             return "isolated", "an arm gives the drug as its only drug"
         for other in without_drug:
@@ -108,10 +108,10 @@ def classify_arms(
                     "isolated",
                     f"two arms differ only by the drug (shared: {sorted(rest)})",
                 )
-            if rest <= other and other - arm:
+            if rest <= other and other - arm_drugs:
                 return (
                     "isolated",
-                    f"head-to-head: the drug vs {sorted(other - arm)} on {sorted(rest)}",
+                    f"head-to-head: the drug vs {sorted(other - arm_drugs)} on {sorted(rest)}",
                 )
     return (
         "combination_only",

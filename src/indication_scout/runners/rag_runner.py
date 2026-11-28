@@ -9,10 +9,9 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from indication_scout.models.model_drug_profile import DrugProfile
-
 from indication_scout.config import get_settings
 from indication_scout.constants import DEFAULT_CACHE_DIR
+from indication_scout.models.model_drug_profile import DrugProfile
 
 _settings = get_settings()
 from indication_scout.db.session import get_db

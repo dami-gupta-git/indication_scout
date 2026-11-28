@@ -28,6 +28,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from trial_relevance_own_effect_harness import (  # noqa: E402
     _CASES as _OWN_EFFECT_CASES,
+)
+from trial_relevance_own_effect_harness import (
     _COLUMNS,
     _PRODUCTION_PROMPT,
     PairCase,
