@@ -78,16 +78,16 @@ def _fmt_literature(lit: LiteratureOutput) -> str:
         # deterministic cap in synthesize, so this line is the only meaningful rendering.
         if es.evidence_basis == "class_level":
             strength_line = (
-                "**Evidence strength:** class-level signal "
+                "**Literature strength:** class-level signal "
                 "(no direct evidence for this drug)"
             )
         elif es.evidence_basis == "approved":
             strength_line = (
-                "**Evidence strength:** evidence is for an already-approved "
+                "**Literature strength:** evidence is for an already-approved "
                 "sub-indication (not repurposing)"
             )
         else:
-            strength_line = f"**Evidence strength:** {es.strength}"
+            strength_line = f"**Literature strength:** {es.strength}"
             if es.direction != "none":
                 strength_line += f", {es.direction}"
         lines.append(strength_line)

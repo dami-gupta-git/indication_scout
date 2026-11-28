@@ -17,7 +17,7 @@ const COLUMNS: Column[] = [
   { key: "rank", label: "Rank", numeric: true },
   { key: "disease", label: "Disease", numeric: false },
   { key: "verdict", label: "Verdict", numeric: false },
-  { key: "strength", label: "Evidence", numeric: false },
+  { key: "strength", label: "Literature strength", numeric: false },
   { key: "totalTrials", label: "Trials", numeric: true },
   { key: "competitors", label: "Competitors", numeric: true },
   { key: "recruiting", label: "Recruiting", numeric: true },

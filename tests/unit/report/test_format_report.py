@@ -62,7 +62,7 @@ def test_fmt_literature_renders_direction_and_both_pmid_lists():
         )
     )
     out = _fmt_literature(lit)
-    assert "**Evidence strength:** strong, contradicts" in out
+    assert "**Literature strength:** strong, contradicts" in out
     assert "**Relevant studies:** 4" in out
     assert "**Supporting PMIDs:** [21220480]" in out
     assert "**Contradicting PMIDs:** [16062074]" in out
@@ -117,7 +117,7 @@ def test_fmt_literature_omits_direction_none_and_empty_contradicting():
         )
     )
     out = _fmt_literature(lit)
-    assert "**Evidence strength:** moderate" in out
+    assert "**Literature strength:** moderate" in out
     assert "contradicts" not in out
     assert "Contradicting PMIDs" not in out
 
@@ -137,12 +137,12 @@ def test_fmt_literature_class_level_basis_renders_honest_strength_line():
     )
     out = _fmt_literature(lit)
     assert (
-        "**Evidence strength:** class-level signal (no direct evidence for this drug)"
+        "**Literature strength:** class-level signal (no direct evidence for this drug)"
         in out
     )
     # the prose still renders, but the line must not read as direct drug strength
-    assert "**Evidence strength:** strong" not in out
-    assert "**Evidence strength:** none" not in out
+    assert "**Literature strength:** strong" not in out
+    assert "**Literature strength:** none" not in out
 
 
 def test_fmt_clinical_trials_empty_returns_placeholder():
@@ -668,7 +668,7 @@ def test_format_report_full_assembly():
     assert "### NASH" in rendered
     assert "_(source:" not in rendered
     assert "#### Literature" in rendered
-    assert "**Evidence strength:** moderate" in rendered
+    assert "**Literature strength:** moderate" in rendered
     assert "[12345678](https://pubmed.ncbi.nlm.nih.gov/12345678/)" in rendered
     assert "#### Clinical Trials" in rendered
     assert "**Trial activity:** at least 0 relevant among 0 reviewed" in rendered

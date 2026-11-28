@@ -15,7 +15,11 @@ from anthropic.types import TextBlock
 from dotenv import load_dotenv
 
 from indication_scout.config import get_settings
-from indication_scout.constants import CACHE_TTL
+from indication_scout.constants import (
+    CACHE_TTL,
+    MODELS_WITHOUT_SAMPLING_PARAMS,
+    THINKING_OFF_BY_MODEL,
+)
 from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.services.cost_tracking import record_anthropic_response
 from indication_scout.utils.cache import cache_get, cache_set
@@ -29,6 +33,28 @@ _model = _settings.llm_model
 _small_model = _settings.small_llm_model
 _big_model = _settings.big_llm_model
 client = AsyncAnthropic()
+
+
+def sampling_temperature(model: str) -> float | None:
+    """Temperature 0, or None for a model that rejects sampling parameters (the field is then left out)."""
+    return None if model in MODELS_WITHOUT_SAMPLING_PARAMS else 0
+
+
+def thinking_off(model: str) -> dict[str, str] | None:
+    """The thinking setting that keeps `model` from reasoning, or None when it does not reason unless asked."""
+    return THINKING_OFF_BY_MODEL.get(model)
+
+
+def _request_body(model: str) -> dict[str, Any]:
+    # The 1.x SDK dropped temperature from the create signature; the API still accepts it in the body.
+    body: dict[str, Any] = {}
+    temperature = sampling_temperature(model)
+    if temperature is not None:
+        body["temperature"] = temperature
+    thinking = thinking_off(model)
+    if thinking is not None:
+        body["thinking"] = thinking
+    return body
 
 
 def strip_markdown_fences(text: str) -> str:
@@ -130,8 +156,7 @@ async def query_llm(
         max_tokens=max_tokens or _settings.llm_max_tokens,
         system=system or omit,
         messages=[{"role": "user", "content": prompt}],
-        # The 1.x SDK dropped temperature from the create signature; the API still accepts it in the body.
-        extra_body={"temperature": 0},
+        extra_body=_request_body(_model),
     ) as stream:
         response = await stream.get_final_message()
     record_anthropic_response(response)
@@ -158,8 +183,7 @@ async def query_big_llm(prompt: str, system: str = "") -> str:
         max_tokens=_settings.llm_max_tokens,
         system=system or omit,
         messages=[{"role": "user", "content": prompt}],
-        # The 1.x SDK dropped temperature from the create signature; the API still accepts it in the body.
-        extra_body={"temperature": 0},
+        extra_body=_request_body(_big_model),
     )
     record_anthropic_response(response)
     if not response.content:
@@ -178,8 +202,7 @@ async def query_small_llm(
         max_tokens=max_tokens or _settings.small_llm_max_tokens,
         system=system or omit,
         messages=[{"role": "user", "content": prompt}],
-        # The 1.x SDK dropped temperature from the create signature; the API still accepts it in the body.
-        extra_body={"temperature": 0},
+        extra_body=_request_body(_small_model),
     )
     record_anthropic_response(response)
     if not response.content:

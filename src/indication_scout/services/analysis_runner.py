@@ -35,6 +35,7 @@ from indication_scout.services.cost_tracking import (
     candidate_cost_scope,
 )
 from indication_scout.services.drug_safety import DrugSafetyService
+from indication_scout.services.llm import sampling_temperature, thinking_off
 from indication_scout.services.retrieval import RetrievalService
 
 logger = logging.getLogger(__name__)
@@ -80,7 +81,8 @@ def build_agent(
     settings = get_settings()
     llm = ChatAnthropic(
         model=settings.llm_model,
-        temperature=0,
+        temperature=sampling_temperature(settings.llm_model),
+        thinking=thinking_off(settings.llm_model),
         max_tokens=settings.llm_max_tokens,
         anthropic_api_key=settings.anthropic_api_key,
         callbacks=[CostTrackingCallback(settings.llm_model)],
@@ -145,7 +147,8 @@ async def run_pair_analysis(
     settings = get_settings()
     llm = ChatAnthropic(
         model=settings.llm_model,
-        temperature=0,
+        temperature=sampling_temperature(settings.llm_model),
+        thinking=thinking_off(settings.llm_model),
         max_tokens=settings.llm_max_tokens,
         anthropic_api_key=settings.anthropic_api_key,
         callbacks=[CostTrackingCallback(settings.llm_model)],

@@ -49,8 +49,8 @@ export function SummaryBlurbCard({
           </div>
         )}
         {strength && (
-          <div className="blurb-row" key="Evidence">
-            <dt>Evidence</dt>
+          <div className="blurb-row" key="Literature strength">
+            <dt>Literature strength</dt>
             <dd>
               <StrengthBadge strength={strength} />
             </dd>

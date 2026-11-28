@@ -13,6 +13,13 @@ from pathlib import Path
 
 # -- LLM defaults -----------------------------------------------------------
 DEFAULT_LLM_MODEL: str = "claude-sonnet-4-6"
+# Models that reject temperature (400 "temperature is deprecated for this model"). Requests to them leave it out.
+MODELS_WITHOUT_SAMPLING_PARAMS: frozenset[str] = frozenset({"claude-sonnet-5-5"})
+# The thinking setting that turns reasoning off, for models that think by default. Without it these models can put a
+# thinking block before the answer text. Models not listed here do not think unless asked, so nothing is sent.
+THINKING_OFF_BY_MODEL: dict[str, dict[str, str]] = {
+    "claude-sonnet-5-5": {"type": "between_tools"},
+}
 
 # Third-party clients emit one INFO record for every successful HTTP request. Keep warnings and
 # failures while omitting successful request chatter from application logs.
