@@ -751,7 +751,10 @@ async def test_relevance_fields_and_filtered_signals_assembled(monkeypatch):
             "NCT_CONTAM": "excluded",
             **dict.fromkeys(failed_trials, "excluded"),
         },
-        excluded_by={**failed_trials, "NCT_CONTAM": "drug given for a different condition"},
+        excluded_by={
+            **failed_trials,
+            "NCT_CONTAM": "drug given for a different condition",
+        },
     )
     finalize = FinalizeClinicalTrialsArtifact()
     messages = [

@@ -636,7 +636,9 @@ def test_max_strength_is_a_ceiling(strength, at_most, failed):
     f.literature.evidence_summary.strength = strength
     r = _report(findings=[f])
 
-    diffs = check_max_strength(r, MaxStrength(indication="Parkinson Disease", at_most=at_most))
+    diffs = check_max_strength(
+        r, MaxStrength(indication="Parkinson Disease", at_most=at_most)
+    )
 
     assert diffs == (
         [

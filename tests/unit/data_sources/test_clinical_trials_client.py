@@ -138,7 +138,8 @@ def test_parse_trial_preserves_arm_intervention_assignments(tmp_path):
 
 def test_parse_trial_keeps_study_type_and_intervention_other_names(tmp_path):
     """NCT04747314 names bupropion only among the other names of a generic "Antidepressant" intervention, and
-    NCT02893371 is an observational record; both facts must survive parsing for the relevance checks to see them."""
+    NCT02893371 is an observational record; both facts must survive parsing for the relevance checks to see them.
+    """
     study = _make_study("NCT04747314")
     study["protocolSection"]["designModule"]["studyType"] = "INTERVENTIONAL"
     study["protocolSection"]["armsInterventionsModule"]["interventions"] = [
@@ -149,20 +150,28 @@ def test_parse_trial_keeps_study_type_and_intervention_other_names(tmp_path):
                 "AD: aripiprazole, bupropion, duloxetine, escitalopram, mirtazapine, sertraline, venlafaxine"
             ],
         },
-        {"type": "OTHER", "name": "Enhanced Fear Avoidance Rehabilitation", "otherNames": ["EFAR", ""]},
+        {
+            "type": "OTHER",
+            "name": "Enhanced Fear Avoidance Rehabilitation",
+            "otherNames": ["EFAR", ""],
+        },
     ]
 
     trial = ClinicalTrialsClient(cache_dir=tmp_path)._parse_trial(study)
 
     assert trial.study_type == "INTERVENTIONAL"
     assert [iv.other_names for iv in trial.interventions] == [
-        ["AD: aripiprazole, bupropion, duloxetine, escitalopram, mirtazapine, sertraline, venlafaxine"],
+        [
+            "AD: aripiprazole, bupropion, duloxetine, escitalopram, mirtazapine, sertraline, venlafaxine"
+        ],
         ["EFAR"],
     ]
 
 
 def test_parse_trial_leaves_study_type_empty_when_absent(tmp_path):
-    trial = ClinicalTrialsClient(cache_dir=tmp_path)._parse_trial(_make_study("NCT00000001"))
+    trial = ClinicalTrialsClient(cache_dir=tmp_path)._parse_trial(
+        _make_study("NCT00000001")
+    )
 
     assert trial.study_type == ""
     assert trial.interventions[0].other_names == []

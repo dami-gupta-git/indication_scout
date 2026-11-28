@@ -555,6 +555,7 @@ async def test_synthesize_reads_abstracts_from_store_and_returns_evidence():
     """synthesize reads abstracts written by semantic_search, merges in safety_search's result
     (called first in the chain), and returns one EvidenceSummary carrying both."""
     svc = _make_svc()
+
     async def screened(*args, paper_check_failures, **kwargs):
         paper_check_failures.update(
             {"111": "drug identity", "333": "disease treatment"}

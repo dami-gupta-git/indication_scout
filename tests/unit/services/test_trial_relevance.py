@@ -160,7 +160,15 @@ def _patch_checks(role, treats, subtype, combination):
             None,
             ["role", "treats", "subtype", "isolation"],
         ),
-        ("comparator", True, False, False, "excluded", "drug only the comparator", ["role"]),
+        (
+            "comparator",
+            True,
+            False,
+            False,
+            "excluded",
+            "drug only the comparator",
+            ["role"],
+        ),
         (
             "studied",
             False,
@@ -254,7 +262,12 @@ async def test_classify_trials_names_the_drug_role_that_excluded_a_trial(
     [
         ("OBSERVATIONAL", "excluded", "not an interventional trial", []),
         ("EXPANDED_ACCESS", "excluded", "not an interventional trial", []),
-        ("INTERVENTIONAL", "relevant", None, ["role", "treats", "subtype", "isolation"]),
+        (
+            "INTERVENTIONAL",
+            "relevant",
+            None,
+            ["role", "treats", "subtype", "isolation"],
+        ),
         ("", "relevant", None, ["role", "treats", "subtype", "isolation"]),
     ],
 )

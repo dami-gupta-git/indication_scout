@@ -98,8 +98,14 @@ def test_intervention_formatters_show_registry_other_names() -> None:
     )
 
     assert trial_formatting.format_role_interventions(trial) == f"- {line}"
-    assert trial_formatting.format_isolation_interventions(trial, numbered=False) == f"- {line}"
-    assert trial_formatting.format_isolation_interventions(trial, numbered=True) == f"1. {line}"
+    assert (
+        trial_formatting.format_isolation_interventions(trial, numbered=False)
+        == f"- {line}"
+    )
+    assert (
+        trial_formatting.format_isolation_interventions(trial, numbered=True)
+        == f"1. {line}"
+    )
 
 
 def test_trial_formatters_preserve_arm_and_intervention_variants() -> None:

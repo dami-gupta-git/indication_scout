@@ -568,7 +568,9 @@ def _run_snapshots(directory: Path, drug: str) -> list[Path]:
 
     Holdout and ALIASUNION payloads are excluded. The timestamp format sorts lexicographically in chronological order.
     """
-    pattern = re.compile(rf"^{re.escape(drug)}_\d{{4}}-\d{{2}}-\d{{2}}_\d{{2}}-\d{{2}}-\d{{2}}\.json$")
+    pattern = re.compile(
+        rf"^{re.escape(drug)}_\d{{4}}-\d{{2}}-\d{{2}}_\d{{2}}-\d{{2}}-\d{{2}}\.json$"
+    )
     return sorted(p for p in directory.glob(f"{drug}_*.json") if pattern.match(p.name))
 
 
@@ -614,7 +616,9 @@ def diff_report(drug: str, golden: Path | None, current: Path | None) -> None:
     if current is None:
         run_matches = _run_snapshots(TEST_REPORTS_DIR, drug)
         if not run_matches:
-            raise click.ClickException(f"no run payload {TEST_REPORTS_DIR}/{drug}_<timestamp>.json; pass --current")
+            raise click.ClickException(
+                f"no run payload {TEST_REPORTS_DIR}/{drug}_<timestamp>.json; pass --current"
+            )
         current = run_matches[-1]
 
     click.echo(f"Golden:  {golden}")
