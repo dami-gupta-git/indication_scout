@@ -35,6 +35,34 @@ export interface MechanismOutput {
   summary: string;
 }
 
+// Mirror of graph/model_graph.py. Absent on runs saved before the graph existed, so the field on
+// SupervisorOutput is optional.
+export interface GraphTarget {
+  symbol: string;
+  target_id: string;
+  action_types: string[];
+}
+
+export interface TargetLink {
+  target_symbol: string;
+  overall_score: number | null;
+  datatype_scores: Record<string, number>;
+}
+
+export interface CandidateExplanation {
+  candidate: string;
+  disease_id: string | null;
+  disease_name: string;
+  therapeutic_areas: string[];
+  links: TargetLink[]; // ordered by overall_score, descending
+}
+
+export interface MechanismGraph {
+  drug_name: string;
+  targets: GraphTarget[];
+  candidates: CandidateExplanation[]; // the run's ranking order
+}
+
 // ----- Clinical trials -----
 
 export interface Trial {
@@ -183,6 +211,7 @@ export interface SupervisorOutput {
   drug_pharmacovigilance_summary: string;
   drug_literature_safety_summary: string;
   drug_safety_pmids: string[];
+  mechanism_graph?: MechanismGraph | null;
 }
 
 export interface AnalysisCreated {

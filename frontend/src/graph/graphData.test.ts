@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildGraph } from "./graphData";
+import { areaColors, buildGraph, candidateRows, evidenceColumns } from "./graphData";
 import sample from "../fixtures/sample-output.json";
 import type { SupervisorOutput } from "../types";
 
@@ -20,52 +20,165 @@ for (const finding of result.disease_findings) {
   }
 }
 
+const link = (target_symbol: string, overall_score: number, datatype_scores: Record<string, number> = {}) => ({
+  target_symbol,
+  overall_score,
+  datatype_scores,
+});
+const candidate = (name: string, links: ReturnType<typeof link>[], therapeutic_areas: string[] = []) => ({
+  candidate: name,
+  disease_id: null,
+  disease_name: name,
+  therapeutic_areas,
+  links,
+});
+
+// Two mechanisms: GLP1R alone, and a two-gene complex (S1, S2) standing in for metformin's many complex I subunits.
+result.mechanism!.mechanisms_of_action = [
+  {
+    mechanism_of_action: "Glucagon-like peptide 1 receptor agonist",
+    action_type: "AGONIST",
+    target_ids: ["ENSG1"],
+    target_symbols: ["GLP1R"],
+  },
+  {
+    mechanism_of_action: "Complex X inhibitor",
+    action_type: "INHIBITOR",
+    target_ids: ["ENSG2", "ENSG3"],
+    target_symbols: ["S1", "S2"],
+  },
+];
+
+// 12 ranked candidates (links ordered by score, as saved): the 11th/12th fall outside the top 10;
+// "nutritional disorder" has no target link.
+result.mechanism_graph = {
+  drug_name: "semaglutide",
+  targets: [
+    { symbol: "GLP1R", target_id: "ENSG1", action_types: ["AGONIST"] },
+    { symbol: "S1", target_id: "ENSG2", action_types: ["INHIBITOR"] },
+    { symbol: "S2", target_id: "ENSG3", action_types: ["INHIBITOR"] },
+  ],
+  candidates: [
+    candidate(
+      "type 1 diabetes mellitus",
+      [
+        link("S2", 0.9, { literature: 0.2, genetic_association: 0.7 }),
+        link("GLP1R", 0.8, { clinical: 0.9, literature: 0.5 }),
+        link("S1", 0.7),
+      ],
+      ["metabolic disease", "immune system disease"],
+    ),
+    candidate("parkinson disease", [link("GLP1R", 0.4, { weird_type: 0.1 })], ["phenotype", "nervous system disease"]),
+    candidate("non-alcoholic fatty liver disease", [link("GLP1R", 0.6)]),
+    candidate("nutritional disorder", []),
+    candidate("cardiovascular disease", [link("GLP1R", 0.5)], ["metabolic disease"]),
+    // (d6 below carries only a catch-all area, which is then used as its primary area.)
+    candidate("d6", [link("GLP1R", 0.3)], ["phenotype"]),
+    candidate("d7", [link("GLP1R", 0.3)]),
+    candidate("d8", [link("GLP1R", 0.3)]),
+    candidate("d9", [link("GLP1R", 0.3)]),
+    candidate("d10", [link("GLP1R", 0.3)]),
+    candidate("d11", [link("GLP1R", 0.3)]),
+    candidate("d12", [link("GLP1R", 0.3)]),
+  ],
+};
+
+describe("candidateRows", () => {
+  const rows = candidateRows(result);
+
+  it("returns the top 10 ranked diseases in ranking order, including unlinked ones", () => {
+    expect(rows.map((r) => r.disease)).toEqual([
+      "type 1 diabetes mellitus",
+      "parkinson disease",
+      "non-alcoholic fatty liver disease",
+      "nutritional disorder",
+      "cardiovascular disease",
+      "d6",
+      "d7",
+      "d8",
+      "d9",
+      "d10",
+    ]);
+    expect(rows[3]).toEqual({
+      disease: "nutritional disorder",
+      links: [],
+      bestScore: null,
+      evidence: {},
+      therapeuticAreas: [],
+    });
+  });
+
+  it("groups links by mechanism and keeps the strongest score per evidence type across targets", () => {
+    expect(rows[0]).toEqual({
+      disease: "type 1 diabetes mellitus",
+      links: [
+        { mechanism: "Complex X inhibitor", actionType: "INHIBITOR", score: 0.9 },
+        { mechanism: "Glucagon-like peptide 1 receptor agonist", actionType: "AGONIST", score: 0.8 },
+      ],
+      bestScore: 0.9,
+      evidence: { literature: 0.5, genetic_association: 0.7, clinical: 0.9 },
+      therapeuticAreas: ["metabolic disease", "immune system disease"],
+    });
+  });
+
+  it("lists present evidence columns in display order, unknown types last", () => {
+    expect(evidenceColumns(rows)).toEqual([
+      ["genetic_association", "Genetic"],
+      ["clinical", "Clinical"],
+      ["literature", "Literature"],
+      ["weird_type", "weird type"],
+    ]);
+  });
+
+  it("colors each primary therapeutic area once, in order of first appearance, skipping catch-all areas", () => {
+    expect([...areaColors(rows)]).toEqual([
+      ["metabolic disease", "#2d6cdf"],
+      ["nervous system disease", "#d9822b"],
+      ["", "#9aa0ac"],
+      ["phenotype", "#1d9b6c"],
+    ]);
+  });
+});
+
 describe("buildGraph", () => {
   const g = buildGraph(result);
 
-  it("builds the drug node, target node, and intersection disease nodes", () => {
-    expect(g.nodes.find((n) => n.kind === "drug")).toMatchObject({
-      id: "drug:semaglutide",
-      label: "semaglutide",
+  it("draws one node per mechanism, labeled drug→mechanism edges, and only linked diseases", () => {
+    expect(g.nodes.filter((n) => n.kind === "mechanism").map((n) => n.label)).toEqual([
+      "Complex X inhibitor",
+      "Glucagon-like peptide 1 receptor agonist",
+    ]);
+    expect(g.edges.find((e) => e.target === "mechanism:Complex X inhibitor")).toEqual({
+      id: "drug:semaglutide->mechanism:Complex X inhibitor",
+      source: "drug:semaglutide",
+      target: "mechanism:Complex X inhibitor",
+      label: "INHIBITOR",
     });
-    // Only GLP1R, the single target that links to an investigated disease.
-    expect(g.nodes.filter((n) => n.kind === "target").map((n) => n.label)).toEqual(["GLP1R"]);
-    // Disease nodes = mechanism candidates ∩ investigated findings.
-    expect(g.nodes.filter((n) => n.kind === "disease").map((n) => n.label).sort()).toEqual([
-      "diabetes mellitus",
-      "non-alcoholic fatty liver disease",
-      "type 1 diabetes mellitus",
-    ]);
+    const diseases = g.nodes.filter((n) => n.kind === "disease").map((n) => n.label);
+    expect(diseases).toHaveLength(9);
+    expect(g.nodes.find((n) => n.id === "disease:type 1 diabetes mellitus")).toEqual({
+      id: "disease:type 1 diabetes mellitus",
+      kind: "disease",
+      label: "type 1 diabetes mellitus",
+      area: "metabolic disease",
+    });
+    expect(diseases).not.toContain("nutritional disorder");
+    expect(diseases).not.toContain("d11");
   });
 
-  it("draws the drug→target edge labeled by action type", () => {
-    expect(
-      g.edges.find((e) => e.source === "drug:semaglutide" && e.target === "target:GLP1R"),
-    ).toMatchObject({ label: "AGONIST" });
-  });
-
-  it("draws target→disease edges only from mechanism candidates — no invented links", () => {
-    const tdEdges = g.edges
-      .filter((e) => e.source === "target:GLP1R")
-      .map((e) => e.target)
+  it("links a disease once per mechanism, not once per gene", () => {
+    const t1dSources = g.edges
+      .filter((e) => e.target === "disease:type 1 diabetes mellitus")
+      .map((e) => e.source)
       .sort();
-    expect(tdEdges).toEqual([
-      "disease:diabetes mellitus",
-      "disease:non-alcoholic fatty liver disease",
-      "disease:type 1 diabetes mellitus",
+    expect(t1dSources).toEqual([
+      "mechanism:Complex X inhibitor",
+      "mechanism:Glucagon-like peptide 1 receptor agonist",
     ]);
-    // parkinson disease is investigated but has NO mechanism edge → not a node.
-    expect(g.nodes.some((n) => n.id === "disease:parkinson disease")).toBe(false);
-    // hypertension is a mechanism candidate but NOT investigated → not a node.
-    expect(g.nodes.some((n) => n.id === "disease:hypertension")).toBe(false);
   });
 
-  it("carries trial count and source onto disease nodes", () => {
-    const t1d = g.nodes.find((n) => n.id === "disease:type 1 diabetes mellitus");
-    expect(t1d).toMatchObject({ trialCount: 16, source: "both" });
-  });
-
-  it("returns an empty graph when mechanism is null", () => {
+  it("returns an empty graph when there is no mechanism or no saved graph", () => {
     expect(buildGraph({ ...result, mechanism: null })).toEqual({ nodes: [], edges: [] });
+    expect(buildGraph({ ...result, mechanism_graph: null })).toEqual({ nodes: [], edges: [] });
   });
 });
