@@ -5,6 +5,7 @@ import {
   candidateRows,
   evidenceColumns,
   lofConstraint,
+  organExpression,
   profileTargets,
   safetyEvents,
 } from "./graphData";
@@ -246,5 +247,20 @@ describe("target detail helpers", () => {
 
   it("lists distinct named safety events in order", () => {
     expect(safetyEvents(detail([]))).toEqual(["heart rate increase", "nausea"]);
+  });
+});
+
+describe("organExpression", () => {
+  it("keeps each organ's highest tissue, skips missing medians, and falls back to the tissue name for no organ", () => {
+    const result = organExpression([
+      { tissue: "Artery - Aorta", organ: "blood vessel", median_tpm: 86.5, specificity_score: 0.7 },
+      { tissue: "Artery - Tibial", organ: "blood vessel", median_tpm: 69.3, specificity_score: 0.76 },
+      { tissue: "Testis", organ: "testis", median_tpm: null, specificity_score: null },
+      { tissue: "Cells - EBV", organ: "", median_tpm: 2.0, specificity_score: 0.1 },
+    ]);
+    expect([...result]).toEqual([
+      ["blood vessel", { tpm: 86.5, tissue: "Artery - Aorta" }],
+      ["Cells - EBV", { tpm: 2.0, tissue: "Cells - EBV" }],
+    ]);
   });
 });

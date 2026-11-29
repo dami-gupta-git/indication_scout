@@ -5,6 +5,7 @@ import type { SupervisorOutput } from "../types";
 import { MechanismGraph } from "../graph/MechanismGraph";
 import { areaColors, candidateRows, profileTargets } from "../graph/graphData";
 import { TargetProfiles } from "../graph/TargetProfiles";
+import { ExpressionHeatmap } from "../graph/ExpressionHeatmap";
 import { AreaLegend, EvidenceHeatmap } from "../graph/EvidenceHeatmap";
 import { Markdown } from "../components/Markdown";
 
@@ -77,6 +78,14 @@ export function MechanismTab({
             an inhibitor.
           </p>
           <TargetProfiles targets={targets} />
+
+          <h4>Where the targets are expressed (GTEx)</h4>
+          <p className="caption" style={{ marginBottom: 16 }}>
+            RNA level in healthy tissue, in transcripts per million (TPM): the highest tissue within each organ. Shading is
+            relative within each target's column, so the darkest cells show where that target is most active. Hover a cell
+            for the tissue.
+          </p>
+          <ExpressionHeatmap targets={targets} />
         </>
       )}
     </div>

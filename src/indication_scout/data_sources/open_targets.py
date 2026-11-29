@@ -23,7 +23,9 @@ from indication_scout.constants import (
     DEFAULT_CACHE_DIR,
     INTERACTION_TYPE_MAP,
     OPEN_TARGETS_BASE_URL,
+    OPEN_TARGETS_BASELINE_EXPRESSION_SIZE,
     OPEN_TARGETS_COMPETITOR_LOGIC_VERSION,
+    OPEN_TARGETS_GTEX_DATASOURCE,
 )
 from indication_scout.data_sources.base_client import BaseClient, DataSourceError
 from indication_scout.data_sources.chembl import (
@@ -53,6 +55,7 @@ from indication_scout.models.model_open_targets import (
     SafetyEffect,
     SafetyLiability,
     TargetData,
+    TissueExpression,
     VariantFunctionalConsequence,
 )
 from indication_scout.utils.cache import cache_get, cache_set
@@ -445,6 +448,54 @@ class OpenTargetsClient(BaseClient):
         )
 
         return target_data
+
+    async def get_target_tissue_expression(
+        self, target_id: str
+    ) -> list[TissueExpression]:
+        """GTEx baseline RNA expression per tissue for a target, in Open Targets order."""
+        cached = cache_get(
+            "target_expression", {"target_id": target_id}, self.cache_dir
+        )
+        if cached:
+            return [TissueExpression.model_validate(t) for t in cached]
+
+        data = await self._graphql(
+            self.BASE_URL,
+            BASELINE_EXPRESSION_QUERY,
+            variables={"id": target_id, "size": OPEN_TARGETS_BASELINE_EXPRESSION_SIZE},
+        )
+        raw_target = data["data"]["target"]
+        if raw_target is None:
+            raise DataSourceError(
+                self._source_name, f"No target found for '{target_id}'"
+            )
+        baseline = raw_target["baselineExpression"]
+        rows = baseline["rows"]
+        if len(rows) < baseline["count"]:
+            raise DataSourceError(
+                self._source_name,
+                f"baselineExpression for '{target_id}' returned {len(rows)} of {baseline['count']} rows",
+            )
+
+        expression = [
+            TissueExpression(
+                tissue=row.get("tissueBiosampleFromSource"),
+                organ=(row.get("tissueBiosampleParent") or {}).get("biosampleName"),
+                median_tpm=row.get("median"),
+                specificity_score=row.get("specificity_score"),
+            )
+            for row in rows
+            if row.get("datasourceId") == OPEN_TARGETS_GTEX_DATASOURCE
+        ]
+
+        cache_set(
+            "target_expression",
+            {"target_id": target_id},
+            [t.model_dump() for t in expression],
+            self.cache_dir,
+            ttl=CACHE_TTL,
+        )
+        return expression
 
     # ------------------------------------------------------------------
     # Public accessors — convenience methods using get_drug/get_target
@@ -1094,6 +1145,23 @@ query($id: String!, $size: Int!) {
             oe oeLower oeUpper upperBin upperBin6
         }
     }
+}
+"""
+
+BASELINE_EXPRESSION_QUERY = """
+query BaselineExpression($id: String!, $size: Int!) {
+  target(ensemblId: $id) {
+    baselineExpression(page: {index: 0, size: $size}) {
+      count
+      rows {
+        datasourceId
+        median
+        specificity_score
+        tissueBiosampleFromSource
+        tissueBiosampleParent { biosampleName }
+      }
+    }
+  }
 }
 """
 

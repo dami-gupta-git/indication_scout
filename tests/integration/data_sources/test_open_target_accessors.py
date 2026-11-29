@@ -20,6 +20,20 @@ async def test_get_target_associations(open_targets_client):
     assert "gastrointestinal disease" in gastroparesis.therapeutic_areas
 
 
+async def test_get_target_tissue_expression(open_targets_client):
+    """PDE5A has one GTEx row per tissue, highest in the aorta."""
+    expression = await open_targets_client.get_target_tissue_expression(
+        "ENSG00000138735"
+    )
+
+    assert len(expression) == 51
+    top = max(expression, key=lambda t: t.median_tpm or 0)
+    assert top.tissue == "Artery - Aorta"
+    assert top.organ == "blood vessel"
+    assert 80 < top.median_tpm < 95
+    assert 0.6 < top.specificity_score < 0.8
+
+
 async def test_get_target_pathways(open_targets_client):
     """Test get_target_pathways returns pathway data with all fields."""
     pathways = await open_targets_client.get_target_data_pathways("ENSG00000113721")

@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from indication_scout.constants import DEFAULT_CACHE_DIR
+from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.data_sources.open_targets import OpenTargetsClient
 from indication_scout.models.model_open_targets import (
     ClinicalDisease,
@@ -14,6 +15,7 @@ from indication_scout.models.model_open_targets import (
     DrugSummary,
     DrugTarget,
     Indication,
+    TissueExpression,
 )
 
 
@@ -792,3 +794,62 @@ async def test_get_target_evidences_drops_cross_disease_rows(tmp_path):
 
     assert len(result["EFO_A"]) == 1
     assert result["EFO_A"][0].disease_id == "EFO_A"
+
+
+# --- get_target_tissue_expression ---
+
+
+def _expression_response(count: int, rows: list[dict]) -> dict:
+    return {"data": {"target": {"baselineExpression": {"count": count, "rows": rows}}}}
+
+
+async def test_get_target_tissue_expression_keeps_gtex_rows_only(tmp_path):
+    rows = [
+        {
+            "datasourceId": "gtex",
+            "median": 86.5,
+            "specificity_score": 0.69,
+            "tissueBiosampleFromSource": "Artery - Aorta",
+            "tissueBiosampleParent": {"biosampleName": "blood vessel"},
+        },
+        {
+            "datasourceId": "gtex",
+            "median": None,
+            "specificity_score": None,
+            "tissueBiosampleFromSource": "Testis",
+            "tissueBiosampleParent": None,
+        },
+        {
+            "datasourceId": "tabula_sapiens",
+            "median": 3.0,
+            "specificity_score": 0.1,
+            "tissueBiosampleFromSource": "lung",
+            "tissueBiosampleParent": {"biosampleName": "lung"},
+        },
+    ]
+    client = OpenTargetsClient(cache_dir=tmp_path)
+    with patch.object(
+        client, "_graphql", new=AsyncMock(return_value=_expression_response(3, rows))
+    ):
+        result = await client.get_target_tissue_expression("ENSG001")
+
+    assert result == [
+        TissueExpression(
+            tissue="Artery - Aorta",
+            organ="blood vessel",
+            median_tpm=86.5,
+            specificity_score=0.69,
+        ),
+        TissueExpression(
+            tissue="Testis", organ="", median_tpm=None, specificity_score=None
+        ),
+    ]
+
+
+async def test_get_target_tissue_expression_raises_when_rows_truncated(tmp_path):
+    client = OpenTargetsClient(cache_dir=tmp_path)
+    with patch.object(
+        client, "_graphql", new=AsyncMock(return_value=_expression_response(5, []))
+    ):
+        with pytest.raises(DataSourceError, match="returned 0 of 5 rows"):
+            await client.get_target_tissue_expression("ENSG001")

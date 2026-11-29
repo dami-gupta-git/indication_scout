@@ -114,6 +114,10 @@ DRUG_APPROVALS_PATH: Path = _PROJECT_ROOT / "drug_approvals.json"
 
 # -- Open Targets -----------------------------------------------------------
 OPEN_TARGETS_BASE_URL: str = "https://api.platform.opentargets.org/api/v4/graphql"
+# baselineExpression ignores the page index and caps size at 3000, so all rows must come in one request. Targets carry
+# about 1,400-1,500 rows (mostly single-cell); a target above the cap raises rather than silently truncating.
+OPEN_TARGETS_BASELINE_EXPRESSION_SIZE: int = 3000
+OPEN_TARGETS_GTEX_DATASOURCE: str = "gtex"
 
 # -- Open Targets overall-score recomputation (holdout leak removal) ---------
 # OT's overall association score is a weighted harmonic sum over per-datasource

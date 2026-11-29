@@ -12,7 +12,7 @@ from indication_scout.data_sources.clinical_trials import ClinicalTrialsClient
 from indication_scout.data_sources.open_targets import OpenTargetsClient
 from indication_scout.data_sources.pubmed import PubMedClient
 from indication_scout.models.model_clinical_trials import Trial
-from indication_scout.models.model_open_targets import TargetData
+from indication_scout.models.model_open_targets import TargetData, TissueExpression
 from indication_scout.models.model_pubmed_abstract import PubmedAbstract
 
 logger = logging.getLogger(__name__)
@@ -49,5 +49,15 @@ async def get_target(target_id: str) -> TargetData:
     try:
         async with OpenTargetsClient() as client:
             return await client.get_target_data(target_id)
+    except DataSourceError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/targets/{target_id}/expression")
+async def get_target_expression(target_id: str) -> list[TissueExpression]:
+    """GTEx tissue expression for a target-profile heatmap row. Expects an Ensembl ID."""
+    try:
+        async with OpenTargetsClient() as client:
+            return await client.get_target_tissue_expression(target_id)
     except DataSourceError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

@@ -4,7 +4,7 @@
 // drug whose mechanism spans many genes (metformin's complex I subunits) shows one mechanism node, not one per gene.
 // Kept framework-agnostic (plain node/edge records) so it can be unit-tested without react-flow.
 
-import type { CandidateExplanation, SupervisorOutput, TargetDetail } from "../types";
+import type { CandidateExplanation, SupervisorOutput, TargetDetail, TissueExpression } from "../types";
 
 export type NodeKind = "drug" | "mechanism" | "disease";
 
@@ -221,4 +221,21 @@ export function lofConstraint(detail: TargetDetail): LofConstraint | null {
 /** Distinct safety-liability event names for a target, in Open Targets order. */
 export function safetyEvents(detail: TargetDetail): string[] {
   return [...new Set(detail.safety_liabilities.map((l) => l.event).filter((e): e is string => !!e))];
+}
+
+export interface OrganExpression {
+  tpm: number; // highest GTEx median TPM among the organ's tissues
+  tissue: string; // the tissue holding that value
+}
+
+/** Per organ, the highest-expressing GTEx tissue. Tissues without a median are skipped; "" organs keep their tissue name. */
+export function organExpression(expression: TissueExpression[]): Map<string, OrganExpression> {
+  const byOrgan = new Map<string, OrganExpression>();
+  for (const t of expression) {
+    if (t.median_tpm === null) continue;
+    const organ = t.organ || t.tissue;
+    const current = byOrgan.get(organ);
+    if (current === undefined || t.median_tpm > current.tpm) byOrgan.set(organ, { tpm: t.median_tpm, tissue: t.tissue });
+  }
+  return byOrgan;
 }

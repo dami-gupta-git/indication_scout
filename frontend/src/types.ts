@@ -77,6 +77,14 @@ export interface SafetyLiability {
   datasource: string | null;
 }
 
+// Mirror of models/model_open_targets.py TissueExpression (GTEx, one row per tissue).
+export interface TissueExpression {
+  tissue: string;
+  organ: string; // "" when Open Targets gives no parent biosample
+  median_tpm: number | null;
+  specificity_score: number | null;
+}
+
 export interface TargetDetail {
   target_id: string;
   symbol: string;

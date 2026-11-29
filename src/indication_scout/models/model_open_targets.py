@@ -219,6 +219,27 @@ class GeneticConstraint(BaseModel):
         return values
 
 
+class TissueExpression(BaseModel):
+    """Baseline RNA expression of a target in one GTEx tissue, from the Open Targets target entity.
+
+    ``median_tpm`` is the GTEx median in transcripts per million; ``organ`` is Open Targets' parent biosample for the
+    tissue (e.g. "Artery - Aorta" → "blood vessel"), "" when it has none.
+    """
+
+    tissue: str = ""
+    organ: str = ""
+    median_tpm: float | None = None
+    specificity_score: float | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_nones(cls, values: dict) -> dict:
+        for field_name, field_info in cls.model_fields.items():
+            if values.get(field_name) is None and field_info.default is not None:
+                values[field_name] = field_info.default
+        return values
+
+
 class ClinicalDisease(BaseModel):
     """A disease entry from drugAndClinicalCandidates diseases list."""
 
