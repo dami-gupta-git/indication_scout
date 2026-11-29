@@ -1,7 +1,7 @@
 // API client for the analyses endpoints. Paths are same-origin (/api proxied to
 // uvicorn in dev, served by FastAPI in prod).
 
-import type { AnalysisCreated, AnalysisStatus } from "./types";
+import type { AnalysisCreated, AnalysisStatus, TargetDetail } from "./types";
 
 async function asJson<T>(resp: Response): Promise<T> {
   if (!resp.ok) {
@@ -53,4 +53,8 @@ export async function getExampleReportMarkdown(drug: string): Promise<string> {
   const resp = await fetch(`/api/examples/${encodeURIComponent(drug)}/report.md`);
   if (!resp.ok) throw new Error(`Report unavailable: ${resp.status}`);
   return resp.text();
+}
+
+export async function getTarget(targetId: string): Promise<TargetDetail> {
+  return asJson<TargetDetail>(await fetch(`/api/targets/${encodeURIComponent(targetId)}`));
 }

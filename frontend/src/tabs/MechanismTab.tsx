@@ -1,9 +1,10 @@
-// Mechanism tab: how the drug works, the drug → mechanism → disease graph colored by therapeutic area, and an
-// evidence heatmap for the top ranked diseases.
+// Mechanism tab: how the drug works, the drug → mechanism → disease graph colored by therapeutic area, an evidence
+// heatmap for the top ranked diseases, and a profile (gnomAD constraint, safety liabilities) of their linked targets.
 
 import type { SupervisorOutput } from "../types";
 import { MechanismGraph } from "../graph/MechanismGraph";
-import { areaColors, candidateRows } from "../graph/graphData";
+import { areaColors, candidateRows, profileTargets } from "../graph/graphData";
+import { TargetProfiles } from "../graph/TargetProfiles";
 import { AreaLegend, EvidenceHeatmap } from "../graph/EvidenceHeatmap";
 import { Markdown } from "../components/Markdown";
 
@@ -23,6 +24,7 @@ export function MechanismTab({
 
   const rows = candidateRows(result);
   const colors = areaColors(rows);
+  const targets = profileTargets(result);
 
   return (
     <div className="mechanism">
@@ -63,6 +65,18 @@ export function MechanismTab({
             cells mean no evidence of that type. Click a disease to focus it in the other tabs.
           </p>
           <EvidenceHeatmap rows={rows} colors={colors} onFocus={onFocus} />
+        </>
+      )}
+
+      {targets.length > 0 && (
+        <>
+          <h4>Target profile</h4>
+          <p className="caption" style={{ marginBottom: 16 }}>
+            The target most strongly linked to each top disease. LOEUF measures how well people tolerate losing one
+            working copy of the gene: low values mean losing it is rarely seen, which can flag on-target safety risk for
+            an inhibitor.
+          </p>
+          <TargetProfiles targets={targets} />
         </>
       )}
     </div>

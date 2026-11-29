@@ -4,7 +4,7 @@
 // drug whose mechanism spans many genes (metformin's complex I subunits) shows one mechanism node, not one per gene.
 // Kept framework-agnostic (plain node/edge records) so it can be unit-tested without react-flow.
 
-import type { CandidateExplanation, SupervisorOutput } from "../types";
+import type { CandidateExplanation, SupervisorOutput, TargetDetail } from "../types";
 
 export type NodeKind = "drug" | "mechanism" | "disease";
 
@@ -44,6 +44,8 @@ export interface CandidateRow {
 
 // Ranked diseases shown in the graph and the heatmap.
 export const MAX_TOP_CANDIDATES = 10;
+// Targets profiled: each top disease's strongest-linked target, deduplicated, at most this many.
+export const MAX_PROFILE_TARGETS = 8;
 
 // Open Targets evidence types in display order, with column labels.
 export const EVIDENCE_TYPES: [string, string][] = [
@@ -169,4 +171,54 @@ export function buildGraph(result: SupervisorOutput): GraphData {
   }
 
   return { nodes, edges };
+}
+
+export interface ProfileTarget {
+  symbol: string;
+  targetId: string;
+  mechanism: string; // "" when the target sits in no mechanism-of-action row
+  diseases: string[]; // top diseases for which this is the strongest-linked target, in ranking order
+}
+
+/** Targets to profile: the strongest-linked target of each top disease, in order of first appearance. */
+export function profileTargets(result: SupervisorOutput): ProfileTarget[] {
+  const drugTargets = result.mechanism?.drug_targets ?? {};
+  const moas = result.mechanism?.mechanisms_of_action ?? [];
+  const bySymbol = new Map<string, ProfileTarget>();
+  for (const c of topCandidates(result)) {
+    const best = c.links[0];
+    if (best === undefined) continue;
+    const existing = bySymbol.get(best.target_symbol);
+    if (existing) {
+      existing.diseases.push(c.candidate);
+      continue;
+    }
+    const targetId = drugTargets[best.target_symbol];
+    if (targetId === undefined || bySymbol.size >= MAX_PROFILE_TARGETS) continue;
+    bySymbol.set(best.target_symbol, {
+      symbol: best.target_symbol,
+      targetId,
+      mechanism: moas.find((m) => m.target_symbols.includes(best.target_symbol))?.mechanism_of_action ?? "",
+      diseases: [c.candidate],
+    });
+  }
+  return [...bySymbol.values()];
+}
+
+export interface LofConstraint {
+  loeuf: number; // upper bound of the loss-of-function observed/expected ratio; lower = less tolerant
+  oe: number | null;
+  decile: number | null; // 1–10, 1 = least tolerant
+}
+
+/** gnomAD loss-of-function constraint for a target; null when Open Targets has none (e.g. mitochondrial genes). */
+export function lofConstraint(detail: TargetDetail): LofConstraint | null {
+  const lof = detail.genetic_constraint.find((c) => c.constraint_type === "lof");
+  if (lof === undefined || lof.oe_upper === null) return null;
+  return { loeuf: lof.oe_upper, oe: lof.oe, decile: lof.upper_bin === null ? null : lof.upper_bin + 1 };
+}
+
+/** Distinct safety-liability event names for a target, in Open Targets order. */
+export function safetyEvents(detail: TargetDetail): string[] {
+  return [...new Set(detail.safety_liabilities.map((l) => l.event).filter((e): e is string => !!e))];
 }

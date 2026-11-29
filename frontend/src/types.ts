@@ -63,6 +63,28 @@ export interface MechanismGraph {
   candidates: CandidateExplanation[]; // the run's ranking order
 }
 
+// Subset of models/model_open_targets.py TargetData read by the Mechanism tab's target profile.
+export interface GeneticConstraint {
+  constraint_type: string; // "syn", "mis", "lof"
+  oe: number | null;
+  oe_lower: number | null;
+  oe_upper: number | null; // for "lof", this is LOEUF
+  upper_bin: number | null; // LOEUF decile, 0 = least tolerant of loss of function
+}
+
+export interface SafetyLiability {
+  event: string | null;
+  datasource: string | null;
+}
+
+export interface TargetDetail {
+  target_id: string;
+  symbol: string;
+  name: string;
+  genetic_constraint: GeneticConstraint[];
+  safety_liabilities: SafetyLiability[];
+}
+
 // ----- Clinical trials -----
 
 export interface Trial {

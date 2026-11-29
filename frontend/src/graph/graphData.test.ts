@@ -1,7 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { areaColors, buildGraph, candidateRows, evidenceColumns } from "./graphData";
+import {
+  areaColors,
+  buildGraph,
+  candidateRows,
+  evidenceColumns,
+  lofConstraint,
+  profileTargets,
+  safetyEvents,
+} from "./graphData";
 import sample from "../fixtures/sample-output.json";
-import type { SupervisorOutput } from "../types";
+import type { SupervisorOutput, TargetDetail } from "../types";
 
 const result = structuredClone(sample) as unknown as SupervisorOutput;
 for (const finding of result.disease_findings) {
@@ -180,5 +188,63 @@ describe("buildGraph", () => {
   it("returns an empty graph when there is no mechanism or no saved graph", () => {
     expect(buildGraph({ ...result, mechanism: null })).toEqual({ nodes: [], edges: [] });
     expect(buildGraph({ ...result, mechanism_graph: null })).toEqual({ nodes: [], edges: [] });
+  });
+});
+
+describe("profileTargets", () => {
+  it("returns each top disease's strongest target once, with its mechanism and the diseases it leads", () => {
+    const withIds = {
+      ...result,
+      mechanism: { ...result.mechanism!, drug_targets: { GLP1R: "ENSG1", S1: "ENSG2", S2: "ENSG3" } },
+    };
+    const targets = profileTargets(withIds);
+    expect(targets.map((t) => t.symbol)).toEqual(["S2", "GLP1R"]);
+    expect(targets[0]).toEqual({
+      symbol: "S2",
+      targetId: "ENSG3",
+      mechanism: "Complex X inhibitor",
+      diseases: ["type 1 diabetes mellitus"],
+    });
+    expect(targets[1].diseases).toEqual([
+      "parkinson disease",
+      "non-alcoholic fatty liver disease",
+      "cardiovascular disease",
+      "d6",
+      "d7",
+      "d8",
+      "d9",
+      "d10",
+    ]);
+  });
+});
+
+describe("target detail helpers", () => {
+  const detail = (genetic_constraint: TargetDetail["genetic_constraint"]): TargetDetail => ({
+    target_id: "ENSG1",
+    symbol: "GLP1R",
+    name: "glucagon like peptide 1 receptor",
+    genetic_constraint,
+    safety_liabilities: [
+      { event: "heart rate increase", datasource: "Lynch" },
+      { event: null, datasource: "X" },
+      { event: "heart rate increase", datasource: "Y" },
+      { event: "nausea", datasource: "Z" },
+    ],
+  });
+
+  it("reads the loss-of-function LOEUF and converts the decile to 1–10", () => {
+    const d = detail([
+      { constraint_type: "mis", oe: 0.8, oe_lower: 0.7, oe_upper: 0.9, upper_bin: null },
+      { constraint_type: "lof", oe: 0.47, oe_lower: 0.35, oe_upper: 0.63, upper_bin: 2 },
+    ]);
+    expect(lofConstraint(d)).toEqual({ loeuf: 0.63, oe: 0.47, decile: 3 });
+  });
+
+  it("returns null when there is no loss-of-function constraint", () => {
+    expect(lofConstraint(detail([]))).toBeNull();
+  });
+
+  it("lists distinct named safety events in order", () => {
+    expect(safetyEvents(detail([]))).toEqual(["heart rate increase", "nausea"]);
   });
 });
