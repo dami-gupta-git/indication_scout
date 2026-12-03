@@ -21,6 +21,8 @@ still drift as CT.gov re-tags trials.
 import logging
 from datetime import date
 
+import pytest
+
 from indication_scout.data_sources.clinical_trials import ClinicalTrialsClient
 from indication_scout.services.disease_helper import resolve_mesh_id
 
@@ -46,7 +48,10 @@ async def test_search_trials_with_resolved_mesh_term(
         descriptor_id, preferred_term, _route = resolved
 
         result = await clinical_trials_client.search_trials(
-            drug=drug, mesh_term=preferred_term, date_before=_CUTOFF
+            drug=drug,
+            mesh_term=preferred_term,
+            disease_name=indication,
+            date_before=_CUTOFF,
         )
 
         total, fetched = result.total_count, len(result.trials)
@@ -77,3 +82,27 @@ async def test_search_trials_with_resolved_mesh_term(
     assert (
         nonempty >= min_nonempty
     ), f"only {nonempty}/{len(results)} pairs returned trials: {results}"
+
+
+@pytest.mark.parametrize(
+    "date_before, expected_found",
+    [
+        (None, True),
+        (date(2021, 1, 1), False),
+    ],
+    ids=["no_cutoff", "cutoff_before_both_started"],
+)
+async def test_get_completed_trials_matches_disease_named_only_in_title(
+    clinical_trials_client: ClinicalTrialsClient, date_before, expected_found
+):
+    """STEP-HFpEF (tagged "Obesity") and STEP-HFpEF DM (tagged "Diabetes Mellitus") name heart failure only in the title.
+
+    Both started in 2021, so the start-date cutoff must still exclude them through the title clause.
+    """
+    result = await clinical_trials_client.get_completed_trials(
+        "semaglutide", "Heart Failure", "heart failure", date_before=date_before
+    )
+
+    nct_ids = {t.nct_id for t in result.trials}
+    assert ("NCT04788511" in nct_ids) is expected_found
+    assert ("NCT04916470" in nct_ids) is expected_found

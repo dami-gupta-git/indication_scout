@@ -58,6 +58,22 @@ def _mesh_cond(mesh_term: str) -> str:
     return f'AREA[ConditionMeshTerm]"{mesh_term}"'
 
 
+def _pair_cond(mesh_term: str, disease_name: str) -> str:
+    """Condition filter for a drug × disease pair: the MeSH tag, or the disease name as a phrase in either title."""
+    # A sponsor can tag a trial by its enrolled population alone (STEP-HFpEF, NCT04788511, is tagged "Obesity"), so the
+    # tag clause misses it; the disease is then named only in the title.
+    phrase = disease_name.replace('"', "").strip()
+    if not phrase:
+        raise DataSourceError(
+            "clinical_trials",
+            f"empty disease name for pair lookup (mesh_term='{mesh_term}')",
+        )
+    return (
+        f"{_mesh_cond(mesh_term)} "
+        f'OR AREA[BriefTitle]"{phrase}" OR AREA[OfficialTitle]"{phrase}"'
+    )
+
+
 class ClinicalTrialsClient(BaseClient):
     BASE_URL = CLINICAL_TRIALS_BASE_URL
     PAGE_SIZE = 100
@@ -117,13 +133,14 @@ class ClinicalTrialsClient(BaseClient):
         self,
         drug: str,
         mesh_term: str,
+        disease_name: str,
         date_before: date | None = None,
     ) -> SearchTrialsResult:
         """All-status trials for a drug × indication pair.
 
-        Indication is filtered server-side via `AREA[ConditionMeshTerm]"<mesh_term>"` (precise descriptor match, no
-        ancestor/descendant fuzziness). The drug side stays free-text via `query.intr` so trials whose intervention
-        isn't MeSH-tagged are still caught.
+        Indication is filtered server-side: `AREA[ConditionMeshTerm]"<mesh_term>"`, or `disease_name` as a phrase in the
+        brief or official title. The drug side stays free-text via `query.intr` so trials whose intervention isn't
+        MeSH-tagged are still caught.
 
         Issues status count calls, fetches up to CLINICAL_TRIALS_FETCH_MAX records sorted by enrollment, and separately
         fetches every ongoing record. The returned list is the deduplicated union, so small active studies cannot fall
@@ -134,6 +151,7 @@ class ClinicalTrialsClient(BaseClient):
         cache_params = {
             "drug": drug,
             "mesh_term": mesh_term,
+            "disease_name": disease_name,
             "date_before": date_before.isoformat() if date_before else None,
             "fetch_max": CLINICAL_TRIALS_FETCH_MAX,
             "coverage_version": "active_union_v1",
@@ -143,7 +161,7 @@ class ClinicalTrialsClient(BaseClient):
         if cached is not None:
             return SearchTrialsResult.model_validate(cached)
 
-        cond = _mesh_cond(mesh_term)
+        cond = _pair_cond(mesh_term, disease_name)
         total_task = self._count_trials_total(
             drug=drug, indication=cond, date_before=date_before
         )
@@ -304,17 +322,20 @@ class ClinicalTrialsClient(BaseClient):
         self,
         drug: str,
         mesh_term: str,
+        disease_name: str,
         date_before: date | None = None,
     ) -> TerminatedTrialsResult:
         """TERMINATED trials for a drug × indication pair.
 
-        Indication is filtered server-side via `AREA[ConditionMeshTerm]`. One count call (total terminated) plus one
+        Indication is filtered server-side via `AREA[ConditionMeshTerm]` or `disease_name` in a title. One count call
+        (total terminated) plus one
         fetch of up to CLINICAL_TRIALS_FETCH_MAX TERMINATED records sorted by enrollment desc. Each Trial carries
         `why_stopped`; stop-category classification happens at the tool layer.
         """
         cache_params = {
             "drug": drug,
             "mesh_term": mesh_term,
+            "disease_name": disease_name,
             "date_before": date_before.isoformat() if date_before else None,
             "fetch_max": CLINICAL_TRIALS_FETCH_MAX,
             "trial_schema_version": "study_type_other_names_v4",
@@ -323,7 +344,7 @@ class ClinicalTrialsClient(BaseClient):
         if cached is not None:
             return TerminatedTrialsResult.model_validate(cached)
 
-        cond = _mesh_cond(mesh_term)
+        cond = _pair_cond(mesh_term, disease_name)
         total_task = self._count_trials_total(
             drug=drug,
             indication=cond,
@@ -405,16 +426,19 @@ class ClinicalTrialsClient(BaseClient):
         self,
         drug: str,
         mesh_term: str,
+        disease_name: str,
         date_before: date | None = None,
     ) -> CompletedTrialsResult:
         """COMPLETED trials for a drug × indication pair.
 
-        Indication is filtered server-side via `AREA[ConditionMeshTerm]`. One count call (total completed) plus one
+        Indication is filtered server-side via `AREA[ConditionMeshTerm]` or `disease_name` in a title. One count call
+        (total completed) plus one
         fetch of up to CLINICAL_TRIALS_FETCH_MAX COMPLETED records sorted by enrollment desc. Phase is read off each Trial.
         """
         cache_params = {
             "drug": drug,
             "mesh_term": mesh_term,
+            "disease_name": disease_name,
             "date_before": date_before.isoformat() if date_before else None,
             "fetch_max": CLINICAL_TRIALS_FETCH_MAX,
             "trial_schema_version": "study_type_other_names_v4",
@@ -423,7 +447,7 @@ class ClinicalTrialsClient(BaseClient):
         if cached is not None:
             return CompletedTrialsResult.model_validate(cached)
 
-        cond = _mesh_cond(mesh_term)
+        cond = _pair_cond(mesh_term, disease_name)
         total_task = self._count_trials_total(
             drug=drug,
             indication=cond,

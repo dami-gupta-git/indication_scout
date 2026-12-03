@@ -5,7 +5,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from indication_scout.data_sources.base_client import DataSourceError
-from indication_scout.data_sources.clinical_trials import ClinicalTrialsClient
+from indication_scout.data_sources.clinical_trials import (
+    ClinicalTrialsClient,
+    _pair_cond,
+)
 from indication_scout.models.model_clinical_trials import (
     Intervention,
     Trial,
@@ -277,7 +280,9 @@ async def test_search_trials_assembles_counts_and_fetch(tmp_path):
             ),
         ) as mock_fetch,
     ):
-        result = await client.search_trials("bupropion", "Depressive Disorder")
+        result = await client.search_trials(
+            "bupropion", "Depressive Disorder", "depression"
+        )
 
     assert result.model_dump() == {
         "total_count": 131,
@@ -344,16 +349,16 @@ async def test_search_trials_assembles_counts_and_fetch(tmp_path):
     assert mock_fetch.await_count == 2
     exemplar_kwargs = mock_fetch.await_args_list[0].kwargs
     assert exemplar_kwargs["drug"] == "bupropion"
-    assert (
-        exemplar_kwargs["indication"] == 'AREA[ConditionMeshTerm]"Depressive Disorder"'
+    expected_cond = (
+        'AREA[ConditionMeshTerm]"Depressive Disorder" '
+        'OR AREA[BriefTitle]"depression" OR AREA[OfficialTitle]"depression"'
     )
+    assert exemplar_kwargs["indication"] == expected_cond
     assert exemplar_kwargs["sort"] == "EnrollmentCount:desc"
     assert exemplar_kwargs["max_results"] == 50
     ongoing_kwargs = mock_fetch.await_args_list[1].kwargs
     assert ongoing_kwargs["drug"] == "bupropion"
-    assert (
-        ongoing_kwargs["indication"] == 'AREA[ConditionMeshTerm]"Depressive Disorder"'
-    )
+    assert ongoing_kwargs["indication"] == expected_cond
     assert ongoing_kwargs["status_filter"] == (
         "RECRUITING|ACTIVE_NOT_RECRUITING|NOT_YET_RECRUITING|"
         "ENROLLING_BY_INVITATION|SUSPENDED"
@@ -363,9 +368,12 @@ async def test_search_trials_assembles_counts_and_fetch(tmp_path):
 
 
 async def test_search_trials_uses_same_mesh_cond_for_count_and_fetch(tmp_path):
-    """The same AREA[ConditionMeshTerm] filter is applied to every count call and the fetch."""
+    """The same tag-or-title filter is applied to every count call and the fetch."""
     client = ClinicalTrialsClient(cache_dir=tmp_path)
-    expected_cond = 'AREA[ConditionMeshTerm]"Hypertension"'
+    expected_cond = (
+        'AREA[ConditionMeshTerm]"Hypertension" '
+        'OR AREA[BriefTitle]"hypertension" OR AREA[OfficialTitle]"hypertension"'
+    )
 
     with (
         patch.object(
@@ -379,12 +387,47 @@ async def test_search_trials_uses_same_mesh_cond_for_count_and_fetch(tmp_path):
             new=AsyncMock(return_value=([], False)),
         ) as mock_fetch,
     ):
-        await client.search_trials("metformin", "Hypertension")
+        await client.search_trials("metformin", "Hypertension", "hypertension")
 
     for call in mock_count.await_args_list:
         assert call.kwargs["indication"] == expected_cond
     for call in mock_fetch.await_args_list:
         assert call.kwargs["indication"] == expected_cond
+
+
+def test_pair_cond_joins_mesh_tag_and_title_phrases():
+    """A quote in the disease name is removed so it cannot close the phrase early."""
+    assert _pair_cond("Heart Failure", ' heart "failure" ') == (
+        'AREA[ConditionMeshTerm]"Heart Failure" '
+        'OR AREA[BriefTitle]"heart failure" OR AREA[OfficialTitle]"heart failure"'
+    )
+
+
+def test_pair_cond_rejects_empty_disease_name():
+    with pytest.raises(DataSourceError, match="empty disease name"):
+        _pair_cond("Heart Failure", ' "" ')
+
+
+async def test_search_trials_cache_is_keyed_on_disease_name(tmp_path):
+    """Two disease names resolving to one MeSH term send different title phrases, so they do not share an entry."""
+    client = ClinicalTrialsClient(cache_dir=tmp_path)
+
+    with (
+        patch.object(
+            client, "_count_trials_total", new=AsyncMock(return_value=0)
+        ) as mock_count,
+        patch.object(
+            client, "_paginated_search", new=AsyncMock(return_value=([], False))
+        ),
+    ):
+        await client.search_trials("sildenafil", "Hypertension", "hypertension")
+        await client.search_trials("sildenafil", "Hypertension", "hypertension")
+        await client.search_trials(
+            "sildenafil", "Hypertension", "hypertensive disorder"
+        )
+
+    # 5 count calls per uncached lookup; the repeated name is served from cache.
+    assert mock_count.await_count == 10
 
 
 # ------------------------------------------------------------------
@@ -421,7 +464,7 @@ async def test_get_completed_trials_returns_total_and_trials(tmp_path):
         ),
     ):
         result = await client.get_completed_trials(
-            "semaglutide", "Diabetes Mellitus, Type 2"
+            "semaglutide", "Diabetes Mellitus, Type 2", "type 2 diabetes"
         )
 
     assert result.total_count == 20
@@ -430,11 +473,17 @@ async def test_get_completed_trials_returns_total_and_trials(tmp_path):
 
     assert mock_count.await_count == 1
     count_kwargs = mock_count.await_args.kwargs
+    expected_cond = (
+        'AREA[ConditionMeshTerm]"Diabetes Mellitus, Type 2" '
+        'OR AREA[BriefTitle]"type 2 diabetes" OR AREA[OfficialTitle]"type 2 diabetes"'
+    )
+    assert count_kwargs["indication"] == expected_cond
     assert count_kwargs["status_filter"] == "COMPLETED"
     assert count_kwargs.get("phase_filter") is None
 
     assert mock_fetch.await_count == 1
     fetch_kwargs = mock_fetch.await_args.kwargs
+    assert fetch_kwargs["indication"] == expected_cond
     assert fetch_kwargs["status_filter"] == "COMPLETED"
     assert fetch_kwargs["max_results"] == 50
     assert fetch_kwargs["sort"] == "EnrollmentCount:desc"
@@ -474,7 +523,9 @@ async def test_get_terminated_trials_returns_total_and_trials(tmp_path):
             new=AsyncMock(return_value=None),
         ),
     ):
-        result = await client.get_terminated_trials("metformin", "Hypertension")
+        result = await client.get_terminated_trials(
+            "metformin", "Hypertension", "hypertension"
+        )
 
     assert result.total_count == 3
     assert len(result.trials) == 1
@@ -482,10 +533,16 @@ async def test_get_terminated_trials_returns_total_and_trials(tmp_path):
     assert result.trials[0].why_stopped == "Lack of efficacy"
 
     assert mock_count.await_count == 1
+    expected_cond = (
+        'AREA[ConditionMeshTerm]"Hypertension" '
+        'OR AREA[BriefTitle]"hypertension" OR AREA[OfficialTitle]"hypertension"'
+    )
+    assert mock_count.await_args.kwargs["indication"] == expected_cond
     assert mock_count.await_args.kwargs["status_filter"] == "TERMINATED"
 
     assert mock_fetch.await_count == 1
     fetch_kwargs = mock_fetch.await_args.kwargs
+    assert fetch_kwargs["indication"] == expected_cond
     assert fetch_kwargs["status_filter"] == "TERMINATED"
     assert fetch_kwargs["max_results"] == 50
     assert fetch_kwargs["sort"] == "EnrollmentCount:desc"

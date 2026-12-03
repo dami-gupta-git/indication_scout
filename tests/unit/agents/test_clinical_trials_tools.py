@@ -109,6 +109,7 @@ async def test_search_trials_returns_search_trials_result_artifact(tmp_path):
     mock_client.search_trials.assert_awaited_once_with(
         "trastuzumab",
         "Breast Neoplasms",
+        "breast cancer",
         date_before=None,
     )
     client_constructor.assert_called_once_with(cache_dir=tmp_path)
@@ -177,6 +178,7 @@ async def test_search_trials_records_ot_synonym_route(tmp_path):
     mock_client.search_trials.assert_awaited_once_with(
         "bupropion",
         "Amphetamine-Related Disorders",
+        "methamphetamine dependence",
         date_before=None,
     )
     assert isinstance(msg.artifact, SearchTrialsResult)
@@ -215,6 +217,7 @@ async def test_search_trials_passes_date_before():
     mock_client.search_trials.assert_awaited_once_with(
         "tofacitinib",
         "Alopecia Areata",
+        "alopecia areata",
         date_before=cutoff,
     )
 
@@ -392,6 +395,7 @@ async def test_get_completed_returns_completed_trials_result_artifact():
     mock_client.get_completed_trials.assert_awaited_once_with(
         "semaglutide",
         "Diabetes Mellitus, Type 2",
+        "type 2 diabetes",
         date_before=None,
     )
     assert isinstance(msg.artifact, CompletedTrialsResult)
@@ -436,6 +440,7 @@ async def test_get_completed_passes_date_before():
     mock_client.get_completed_trials.assert_awaited_once_with(
         "drug_x",
         "Test Term",
+        "indication_y",
         date_before=cutoff,
     )
 
@@ -532,6 +537,7 @@ async def test_get_terminated_returns_terminated_trials_result_artifact():
     mock_client.get_terminated_trials.assert_awaited_once_with(
         "semaglutide",
         "Overweight",
+        "overweight",
         date_before=None,
     )
     assert isinstance(msg.artifact, TerminatedTrialsResult)
@@ -623,6 +629,7 @@ async def test_get_terminated_passes_date_before():
     mock_client.get_terminated_trials.assert_awaited_once_with(
         "drug_x",
         "Test Term",
+        "indication_y",
         date_before=cutoff,
     )
 

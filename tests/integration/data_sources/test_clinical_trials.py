@@ -212,6 +212,7 @@ async def test_search_trials_nash_trial_fields(clinical_trials_client):
     result = await clinical_trials_client.search_trials(
         drug="semaglutide",
         mesh_term="Non-alcoholic Fatty Liver Disease",
+        disease_name="non-alcoholic fatty liver disease",
     )
 
     [nash_trial] = [t for t in result.trials if t.nct_id == "NCT04971785"]
@@ -282,6 +283,7 @@ async def test_search_trials_invalid_input_returns_empty(
     result = await clinical_trials_client.search_trials(
         drug=drug,
         mesh_term=mesh_term,
+        disease_name=mesh_term,
     )
     assert result.total_count == 0
     assert result.trials == []
@@ -307,6 +309,7 @@ async def test_get_terminated_trials_nonexistent_query_returns_empty(
     outcomes = await clinical_trials_client.get_terminated_trials(
         "xyzzy_not_a_real_term_12345",
         "xyzzy_not_a_real_mesh_term_12345",
+        "xyzzy_not_a_real_disease_12345",
     )
 
     assert outcomes == TerminatedTrialsResult()

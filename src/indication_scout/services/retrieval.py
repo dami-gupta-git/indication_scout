@@ -1142,7 +1142,7 @@ class RetrievalService:
         _, mesh_term, _route = resolved
         async with ClinicalTrialsClient(cache_dir=self.cache_dir) as trials_client:
             trial_result = await trials_client.search_trials(
-                drug, mesh_term, date_before=date_before
+                drug, mesh_term, disease, date_before=date_before
             )
         nct_ids = list(
             dict.fromkeys(trial.nct_id for trial in trial_result.trials if trial.nct_id)

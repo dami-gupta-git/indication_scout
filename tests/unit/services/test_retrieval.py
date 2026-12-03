@@ -1211,7 +1211,7 @@ async def test_find_trial_linked_pmids_batches_nct_secondary_source_query(tmp_pa
 
     assert result == ["40487775"]
     trials_client.search_trials.assert_awaited_once_with(
-        "bupropion", "Alcoholism", date_before=cutoff
+        "bupropion", "Alcoholism", "alcohol dependence", date_before=cutoff
     )
     pubmed_client.search.assert_awaited_once_with(
         "NCT04167306[si] OR NCT03169244[si]",

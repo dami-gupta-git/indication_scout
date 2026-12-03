@@ -160,6 +160,7 @@ def build_clinical_trials_tools(
             result = await client.search_trials(
                 drug,
                 mesh_term,
+                indication,
                 date_before=date_before,
             )
         result.resolution_route = route
@@ -260,6 +261,7 @@ def build_clinical_trials_tools(
             result = await client.get_completed_trials(
                 drug,
                 mesh_term,
+                indication,
                 date_before=date_before,
             )
         result.trials = _drop_non_therapeutic(
@@ -349,6 +351,7 @@ def build_clinical_trials_tools(
             result = await client.get_terminated_trials(
                 drug,
                 mesh_term,
+                indication,
                 date_before=date_before,
             )
         result.trials = _drop_non_therapeutic(
