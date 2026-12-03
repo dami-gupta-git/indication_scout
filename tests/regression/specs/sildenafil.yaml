@@ -4,7 +4,10 @@
 # gold_standard/sildenafil_2026-11-17_22-07-06.json, then 2026-11-25 to gold_standard/sildenafil_2026-11-25_21-29-16.json
 # (approval prompt writes the reason first; animal papers no longer decide direction), then 2026-11-26 to
 # gold_standard/sildenafil_2026-11-26_16-54-28.json (strength capped by independent trials, trial exclusion reasons,
-# prompt-fingerprint caches, first report of parallel trials graded primary). Each assertion encodes a domain-meaningful invariant a
+# prompt-fingerprint caches, first report of parallel trials graded primary), then 2026-12-02 to
+# gold_standard/sildenafil_2026-12-02_20-48-50.json (registry lookup also matches the disease name in the title). Known
+# overstated in this golden, not pinned: major depressive disorder reads as early-phase on NCT04344678, withdrawn before
+# enrolment. Each assertion encodes a domain-meaningful invariant a
 # regression must NOT flip.
 #
 # Shift at the 2026-11-17 re-pin: Eisenmenger syndrome is no longer a candidate. The FDA approval mapping labels it

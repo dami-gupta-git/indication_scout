@@ -5,7 +5,8 @@
 # rewind replay, then to gold_standard/bupropion_2026-11-17_21-49-58.json (MeSH synonym fallback, bipolar-depression
 # trials admitted by the trial target gate), then to gold_standard/bupropion_2026-11-26_16-54-30.json (strength capped by
 # independent trials, trial exclusion reasons, prompt-fingerprint caches, first report of parallel trials graded
-# primary); all anchors below still hold. Each assertion encodes a
+# primary), then to gold_standard/bupropion_2026-12-02_20-40-39.json (registry lookup also matches the disease name in
+# the title; no stage changed). Each assertion encodes a
 # domain-meaningful invariant — a fact about bupropion's evidence base that a regression must NOT
 # silently flip.
 #
