@@ -2198,6 +2198,7 @@ async def test_synthesize_downgrades_unsupported_controlled_design_claim(svc):
         "indication_harm": None,
         "indication_harm_summary": "",
         "indication_harm_pmids": [],
+        "indication_harm_findings": [],
     }
 
 
@@ -2761,6 +2762,7 @@ async def test_synthesize_drug_identity_gate_excludes_wrong_drug_before_batch(sv
         "indication_harm": None,
         "indication_harm_summary": "",
         "indication_harm_pmids": [],
+        "indication_harm_findings": [],
     }
 
 
