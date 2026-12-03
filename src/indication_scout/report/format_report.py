@@ -149,7 +149,15 @@ def _fmt_literature(lit: LiteratureOutput) -> str:
         # report — see format_report). This flags a harm reported for THIS drug IN THIS
         # indication's context (validated concrete question). Absent when the indication's safety
         # literature is efficacy-only or empty — NOT "confirmed safe".
-        if es.indication_harm and es.indication_harm_summary:
+        if es.indication_harm and es.indication_harm_findings:
+            # One bullet per paper, each with its own PMID link.
+            lines.append("\n⚠️ **Indication-specific safety:**\n")
+            for finding in es.indication_harm_findings:
+                lines.append(
+                    f'- **{finding.adverse_outcome}** — "{finding.evidence_quote}" '
+                    f"([{finding.pmid}](https://pubmed.ncbi.nlm.nih.gov/{finding.pmid}/))"
+                )
+        elif es.indication_harm and es.indication_harm_summary:
             lines.append(
                 f"\n⚠️ **Indication-specific safety:** "
                 f"{_linkify_pmids(es.indication_harm_summary)}"

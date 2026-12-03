@@ -23,6 +23,22 @@ class GradedTrial(BaseModel):
         return values
 
 
+class IndicationHarmFinding(BaseModel):
+    """One confirmed indication-specific harm: the paper, the named adverse outcome, and the verbatim quote behind it."""
+
+    pmid: str = ""
+    adverse_outcome: str = ""
+    evidence_quote: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_nones(cls, values: dict[str, Any]) -> dict[str, Any]:
+        for field_name, field_info in cls.model_fields.items():
+            if values.get(field_name) is None and field_info.default is not None:
+                values[field_name] = field_info.default
+        return values
+
+
 class PmidJudgment(BaseModel):
     """One abstract's grade from the isolated per-paper call: its efficacy verdict for the pair, the design of the study
     THAT abstract reports, and how directly its own result answers whether the drug works for the disease.
@@ -187,6 +203,8 @@ class EvidenceSummary(BaseModel):
     indication_harm: bool | None = None
     indication_harm_summary: str = ""
     indication_harm_pmids: list[str] = []
+    # The same harms as indication_harm_summary, one entry per paper, so a reader can see which quote came from which PMID.
+    indication_harm_findings: list[IndicationHarmFinding] = []
 
     @field_validator(
         "supporting_pmids",

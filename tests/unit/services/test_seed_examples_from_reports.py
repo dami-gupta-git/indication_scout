@@ -1,7 +1,9 @@
-"""Unit tests for scripts/seed_examples_from_reports — holdout exclusion. No network/DB."""
+"""Unit tests for scripts/seed_examples_from_reports — holdout exclusion and the seed age window. No network/DB."""
 
 import importlib.util
 import json
+import time
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -91,3 +93,56 @@ def test_all_report_drugs_drops_holdout_only(seed_mod, tmp_path):
     )
 
     assert seed_mod._all_report_drugs() == ["bupropion"]
+
+
+@pytest.fixture
+def seed_dirs(seed_mod, tmp_path, monkeypatch):
+    seed_dir = tmp_path / "seed"
+    seed_dir.mkdir()
+    monkeypatch.setattr(seed_mod, "EXAMPLE_SEED_DIR", seed_dir)
+    # Every payload is accepted; validation is not what these tests check.
+    monkeypatch.setattr(
+        seed_mod.SupervisorOutput, "model_validate_json", lambda payload: None
+    )
+    return seed_dir
+
+
+def _stamp(days_ago: float) -> str:
+    return datetime.fromtimestamp(time.time() - days_ago * 86400).strftime(
+        "%Y-%m-%d_%H-%M-%S"
+    )
+
+
+def test_seed_copies_report_within_window(seed_mod, seed_dirs, tmp_path):
+    _write_report(tmp_path, f"metformin_{_stamp(5)}.json", date_before=None)
+
+    seed_mod.seed_from_reports(["metformin"])
+
+    assert (seed_dirs / "metformin.json").exists()
+    assert "metformin" in json.loads((seed_dirs / "captured_at.json").read_text())
+
+
+def test_seed_skips_report_older_than_window(seed_mod, seed_dirs, tmp_path):
+    _write_report(tmp_path, f"metformin_{_stamp(31)}.json", date_before=None)
+
+    seed_mod.seed_from_reports(["metformin"])
+
+    assert not (seed_dirs / "metformin.json").exists()
+    assert json.loads((seed_dirs / "captured_at.json").read_text()) == {}
+
+
+def test_seed_removes_expired_existing_seeds(seed_mod, seed_dirs, tmp_path):
+    now = time.time()
+    (seed_dirs / "humira.json").write_text("old")
+    (seed_dirs / "bupropion.json").write_text("recent")
+    (seed_dirs / "captured_at.json").write_text(
+        json.dumps({"humira": now - 40 * 86400, "bupropion": now - 2 * 86400})
+    )
+
+    seed_mod.seed_from_reports([])
+
+    assert not (seed_dirs / "humira.json").exists()
+    assert (seed_dirs / "bupropion.json").read_text() == "recent"
+    assert list(json.loads((seed_dirs / "captured_at.json").read_text())) == [
+        "bupropion"
+    ]

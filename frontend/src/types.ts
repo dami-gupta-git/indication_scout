@@ -200,6 +200,14 @@ export interface EvidenceSummary {
   indication_harm: boolean | null;
   indication_harm_summary: string;
   indication_harm_pmids: string[];
+  // One entry per paper behind indication_harm_summary.
+  indication_harm_findings: IndicationHarmFinding[];
+}
+
+export interface IndicationHarmFinding {
+  pmid: string;
+  adverse_outcome: string;
+  evidence_quote: string;
 }
 
 export interface LiteratureOutput {

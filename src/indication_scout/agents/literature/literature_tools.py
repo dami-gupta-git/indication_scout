@@ -169,8 +169,10 @@ def build_literature_tools(
             date_before=date_before,
         )
         # Disease-specific: does the safety literature report a harm for THIS indication?
-        harm, harm_summary, harm_pmids = await safety_svc.classify_indication_harm(
-            chembl_id, disease_name, safety_results.disease_scoped
+        harm, harm_summary, harm_pmids, harm_findings = (
+            await safety_svc.classify_indication_harm(
+                chembl_id, disease_name, safety_results.disease_scoped
+            )
         )
         store["safety_summary"] = safety.safety_summary
         store["regulatory_safety_summary"] = safety.regulatory_summary
@@ -183,6 +185,7 @@ def build_literature_tools(
         store["indication_harm"] = harm
         store["indication_harm_summary"] = harm_summary
         store["indication_harm_pmids"] = harm_pmids
+        store["indication_harm_findings"] = harm_findings
         content = (
             f"Safety evidence ({safety.safety_severity or 'severity unavailable'}): "
             f"{safety.safety_summary}"
@@ -203,6 +206,7 @@ def build_literature_tools(
             indication_harm=harm,
             indication_harm_summary=harm_summary,
             indication_harm_pmids=harm_pmids,
+            indication_harm_findings=harm_findings,
         )
 
     @tool(response_format="content_and_artifact")
@@ -250,6 +254,7 @@ def build_literature_tools(
             evidence.indication_harm = store["indication_harm"]
             evidence.indication_harm_summary = store["indication_harm_summary"]
             evidence.indication_harm_pmids = store["indication_harm_pmids"]
+            evidence.indication_harm_findings = store["indication_harm_findings"]
         logger.info(
             "[LIT] synthesize %s: strength=%s direction=%s",
             disease_name,

@@ -44,9 +44,12 @@ A **Supervisor** agent orchestrates three specialist sub-agents:
   see raw API responses. Drug identity, aliases, first approval year, and FDA-approved indications
   are built once per run and shared across candidate discovery and mechanism analysis.
 
-- **Explicit safety reasoning.** A drug-wide safety summary (deterministic severity — withdrawn /
-  black-box / serious) from Open Targets warnings and FAERS signals, plus a per-indication harm
-  flag from disease-scoped adverse-event literature ranked by Europe PMC citation count.
+- **Explicit safety reasoning.** A drug-wide safety assessment kept separate by source —
+  regulatory (openFDA label), pharmacovigilance (Open Targets warnings, FAERS signals) and
+  adverse-event literature — with a deterministic severity (withdrawn / black-box / serious /
+  moderate / none), plus a per-indication harm flag from disease-scoped adverse-event literature
+  ranked by Europe PMC citation count. Efficacy and safety are separate report fields, so one
+  cannot hide the other.
 
 - **Contamination handling.** A four-way FDA approval label per candidate — `approved` (dropped),
   `combination_only` (demoted), `contaminated` (kept, approval overlap disclosed), `none` — decided
@@ -64,12 +67,23 @@ A **Supervisor** agent orchestrates three specialist sub-agents:
   Floor/cap patterns let the model propose while deterministic code clamps to the underlying data.
   No fabricated or default values for scientific/clinical fields.
 
-- **Prompt caching.** The ReAct agent loops use Anthropic ephemeral prompt caching (system-prompt
-  and growing-history breakpoints), cutting warm-run cost ~10–20% at a ~44–49% cache hit rate. See
+- **Multiple models, matched to the job.** Three Claude tiers: a small model for high-volume
+  per-item checks (trial drug role, approved subtype, drug isolation, condition extraction), the
+  standard model for the agent loops, summaries, safety adjudication and approval checks, and a
+  larger model for hard judgments such as merging disease names. Tiers are set by `SMALL_LLM_MODEL`,
+  `LLM_MODEL` and `BIG_LLM_MODEL`. BioLORD-2023 handles embeddings.
+
+- **Prompt caching.** Every ReAct agent loop uses Anthropic ephemeral prompt caching (system-prompt
+  and growing-history breakpoints), cutting warm-run cost ~10–20% at a ~44–49% cache hit rate. The
+  system-prompt breakpoint is drug-independent, so it stays warm across runs. See
   [docs/features/anthropic_caching.md](docs/features/anthropic_caching.md).
 
+- **Demo reports.** For a small set of demo drugs (metformin, semaglutide, bupropion, sildenafil),
+  the analyse request serves a committed report captured from a live run, for up to 30 days. Any
+  other drug runs the live pipeline. Set `SEED_REPORTS_ENABLED=false` to force every request live.
+
 - **Full stack.** CLI, FastAPI backend, and React web UI; shared disk cache; snapshot regression
-  harness; async job API.
+  harness; async job API backed by a Postgres run ledger and a separate worker process.
 
 Data sources: Open Targets (GraphQL), ClinicalTrials.gov (REST v2), PubMed (NCBI E-utilities),
 Europe PMC (citation counts, and drug-scoped literature retrieval), NCBI MeSH (descriptor
@@ -245,13 +259,16 @@ cd frontend
 npm install
 ```
 
-**Run both servers** (two terminals):
+**Run the servers** (three terminals):
 
 ```bash
 # Terminal 1 — backend (port 8000)
 uvicorn indication_scout.api.main:app --reload
 
-# Terminal 2 — frontend (port 5173)
+# Terminal 2 — worker (executes submitted analyses)
+scout worker
+
+# Terminal 3 — frontend (port 5173)
 cd frontend
 npm run dev
 ```
@@ -262,8 +279,11 @@ Mechanism, Clinical Trials, Literature). A real run takes several minutes — it
 the live data sources and calls the LLM, so `ANTHROPIC_API_KEY` and both env files
 (`.env`, `.env.constants`) must be set up first (see Environment Setup above).
 
-> Single-worker only: jobs are held in an in-memory store keyed by job id, lost on
-> restart. Run uvicorn with a single worker (the default with `--reload`).
+> The API only records a run; it never executes one. A worker process (`scout worker`) claims
+> pending runs from Postgres with `FOR UPDATE SKIP LOCKED`, so several workers can share the queue.
+> Workers heartbeat while running, and a stale run is requeued up to `WORKER_MAX_ATTEMPTS`.
+> Without a worker, submitted analyses stay pending. Demo drugs served from seed reports are
+> also returned through the worker. See [docs/features/analysis_worker.md](docs/features/analysis_worker.md).
 
 The async job API the frontend uses:
 
@@ -272,7 +292,9 @@ The async job API the frontend uses:
 | `POST /api/analyses` | Start a run for a drug; returns `202` with a `job_id`. |
 | `GET /api/analyses/{job_id}` | Poll status; returns the `SupervisorOutput` payload when done. |
 | `GET /api/analyses/{job_id}/report.md` | The formatted Markdown report for a finished run. |
-| `DELETE /api/analyses/{job_id}` | Cancel a running job. |
+| `DELETE /api/analyses/{job_id}` | Cancel a pending or running job. |
+| `GET /api/examples/{drug}` | The committed demo report for a drug. |
+| `GET /api/trials/{nct_id}`, `GET /api/pubmed/{pmid}`, `GET /api/targets/{target_id}` | Drill-down records behind a report claim. |
 
 **Production build** — `npm run build` (in `frontend/`) emits a static bundle that
 FastAPI serves directly; uvicorn alone then hosts both the API and the UI on port 8000.
@@ -316,9 +338,10 @@ mypy src/                           # type checking
 src/indication_scout/
 ├── agents/          # Supervisor + literature, clinical_trials, mechanism sub-agents
 ├── api/             # FastAPI app (async analyses API; serves the React frontend in prod)
-├── cli/             # Click-based `scout` CLI
+├── cli/             # Click-based `scout` CLI (incl. `scout worker`)
 ├── data_sources/    # Async API clients (Open Targets, CT.gov, PubMed, Europe PMC, ChEMBL, FDA)
 ├── db/              # SQLAlchemy session factory
+├── graph/           # Target/model graph rendering
 ├── helpers/         # Drug-name normalization and similar helpers
 ├── models/          # Pydantic data contracts
 ├── prompts/         # LLM prompt templates
@@ -340,6 +363,7 @@ For a fully annotated tree and the data contracts, see [docs/ARCHITECTURE.md](do
 - **Generic name required**: Only the FDA-approval check resolves brand → generic; ClinicalTrials.gov and PubMed queries use the typed drug string verbatim. Entering a brand name silently loses evidence and shifts downstream ranking (e.g. `wegovy` misses ~84% of trials vs `semaglutide`, `vioxx` ~38% vs `rofecoxib`). Type the INN.
 - **Best for focused-target drugs**: Drugs with specific molecular targets (semaglutide, metformin, imatinib) yield clean signal. Pleiotropic drugs (aspirin, corticosteroids, broad-spectrum antibiotics) surface noisy candidates via their many weak associations — treat those runs as exploratory.
 - **Abstract-only indexing**: PubMed articles without an abstract (letters, editorials, conference summaries) are excluded from the vector store and will not appear in semantic search results. Only articles with a non-empty abstract are embedded and cached.
+- **Open Targets and ChEMBL may be out of date**: Both are third-party releases that can lag recent approvals, indication updates and drug records, so a report is only as current as those sources. Open Targets data also cannot be rewound, so holdout runs cannot date it (see [holdout.md](holdout.md)).
 - **Incomplete Open Targets approval data**: Open Targets does not record all approved indications for every drug. Approved indications missing from Open Targets will not be filtered from repurposing candidates and may appear as false positives. For example, tofacitinib's ulcerative colitis and ankylosing spondylitis approvals are absent from Open Targets, causing them to appear as repurposing candidates.
 
 ## Citations

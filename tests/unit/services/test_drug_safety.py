@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from indication_scout.models.model_drug_profile import DrugProfile
+from indication_scout.models.model_evidence_summary import IndicationHarmFinding
 from indication_scout.services.drug_safety import DrugSafetyService
 from indication_scout.services.retrieval import AbstractResult
 
@@ -408,7 +409,7 @@ async def test_classify_indication_harm_parses_true(safety_svc):
             new=AsyncMock(return_value=resp),
         ),
     ):
-        harm, summary, pmids = await safety_svc.classify_indication_harm(
+        harm, summary, pmids, findings = await safety_svc.classify_indication_harm(
             "CHEMBL122", "colorectal cancer", _SAFETY_ABSTRACTS
         )
 
@@ -420,6 +421,13 @@ async def test_classify_indication_harm_parses_true(safety_svc):
         "(PMID: 11696466)."
     )
     assert pmids == ["11696466"]
+    assert findings == [
+        IndicationHarmFinding(
+            pmid="11696466",
+            adverse_outcome="increased cardiovascular thrombotic events",
+            evidence_quote="Rofecoxib increased cardiovascular thrombotic events versus placebo.",
+        )
+    ]
 
 
 async def test_classify_indication_harm_false_clears_summary_and_pmids(safety_svc):
@@ -447,13 +455,14 @@ async def test_classify_indication_harm_false_clears_summary_and_pmids(safety_sv
             new=AsyncMock(return_value=resp),
         ),
     ):
-        harm, summary, pmids = await safety_svc.classify_indication_harm(
+        harm, summary, pmids, findings = await safety_svc.classify_indication_harm(
             "CHEMBL122", "migraine", _SAFETY_ABSTRACTS
         )
 
     assert harm is False
     assert summary == ""
     assert pmids == []
+    assert findings == []
 
 
 async def test_classify_indication_harm_empty_abstracts_no_llm(safety_svc):
@@ -462,13 +471,14 @@ async def test_classify_indication_harm_empty_abstracts_no_llm(safety_svc):
         "indication_scout.services.drug_safety.query_llm",
         new=AsyncMock(side_effect=AssertionError("query_llm must not be called")),
     ):
-        harm, summary, pmids = await safety_svc.classify_indication_harm(
+        harm, summary, pmids, findings = await safety_svc.classify_indication_harm(
             "CHEMBL122", "colorectal cancer", []
         )
 
     assert harm is None
     assert summary == ""
     assert pmids == []
+    assert findings == []
 
 
 async def test_classify_indication_harm_rejects_unverified_quote(safety_svc):
@@ -497,13 +507,14 @@ async def test_classify_indication_harm_rejects_unverified_quote(safety_svc):
         ),
         patch("indication_scout.services.drug_safety.cache_set") as mock_cache_set,
     ):
-        harm, summary, pmids = await safety_svc.classify_indication_harm(
+        harm, summary, pmids, findings = await safety_svc.classify_indication_harm(
             "CHEMBL122", "colorectal cancer", _SAFETY_ABSTRACTS
         )
 
     assert harm is None
     assert summary == ""
     assert pmids == []
+    assert findings == []
     # The per-paper verdict is still cached: it records what the model read, and the verbatim check
     # that rejects it is deterministic and re-runs on every read. Only the harm itself is withheld.
     assert mock_cache_set.call_count == 1
@@ -541,13 +552,14 @@ async def test_classify_indication_harm_rejects_non_patient_study(safety_svc, su
             new=AsyncMock(return_value=resp),
         ),
     ):
-        harm, summary, pmids = await safety_svc.classify_indication_harm(
+        harm, summary, pmids, findings = await safety_svc.classify_indication_harm(
             "CHEMBL122", "colorectal cancer", _SAFETY_ABSTRACTS
         )
 
     assert harm is False
     assert summary == ""
     assert pmids == []
+    assert findings == []
 
 
 async def test_indication_harm_verdict_cache_keys_on_prompt(

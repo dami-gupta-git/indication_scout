@@ -19,6 +19,7 @@ from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.data_sources.chembl import get_all_drug_names
 from indication_scout.data_sources.fda import FDAClient
 from indication_scout.models.model_drug_profile import DrugProfile
+from indication_scout.models.model_evidence_summary import IndicationHarmFinding
 from indication_scout.models.model_fda import FDALabelSafetyRecord
 from indication_scout.models.model_open_targets import AdverseEvent, DrugWarning
 from indication_scout.models.model_pubmed_abstract import PubmedAbstract
@@ -406,10 +407,10 @@ class DrugSafetyService:
         chembl_id: str,
         disease: str,
         safety_abstracts: list[AbstractResult],
-    ) -> tuple[bool | None, str, list[str]]:
-        """Adjudicate each disease-scoped abstract and aggregate confirmed harms."""
+    ) -> tuple[bool | None, str, list[str], list[IndicationHarmFinding]]:
+        """Adjudicate each disease-scoped abstract and aggregate confirmed harms (verdict, summary, PMIDs, per-paper findings)."""
         if not safety_abstracts:
-            return None, "", []
+            return None, "", [], []
 
         pref_name = (await get_all_drug_names(chembl_id, self.cache_dir))[0]
         abstracts_by_pmid = {abstract.pmid: abstract for abstract in safety_abstracts}
@@ -471,17 +472,27 @@ class DrugSafetyService:
                 f"{'; '.join(dict.fromkeys(findings))} "
                 f"(PMID{'s' if len(pmids) != 1 else ''}: {', '.join(pmids)})."
             )
+            harm_findings = [
+                IndicationHarmFinding(
+                    pmid=verdict.pmid,
+                    adverse_outcome=verdict.adverse_outcome.strip(),
+                    evidence_quote=verdict.evidence_quote.strip(),
+                )
+                for verdict in confirmed
+                if verdict.evidence_quote and verdict.adverse_outcome
+            ]
             harm: bool | None = True
         elif has_unclear:
-            return None, "", []
+            return None, "", [], []
         else:
             harm = False
             summary = ""
             pmids = []
+            harm_findings = []
 
         # No aggregate cache entry: the per-paper verdicts are already cached, and a whole-batch key
         # threw away every verdict for a disease as soon as one abstract joined or left the set.
-        return harm, summary, pmids
+        return harm, summary, pmids, harm_findings
 
     async def _get_label_safety_records(
         self, chembl_id: str

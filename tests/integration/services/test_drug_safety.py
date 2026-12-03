@@ -61,7 +61,7 @@ async def test_classify_indication_harm_true_for_colorectal(safety_svc):
     adenoma-prevention dosing — a disease-context harm."""
     abstracts = await safety_svc.safety_search("CHEMBL122", disease="colorectal cancer")
 
-    harm, summary, pmids = await safety_svc.classify_indication_harm(
+    harm, summary, pmids, findings = await safety_svc.classify_indication_harm(
         "CHEMBL122", "colorectal cancer", abstracts.disease_scoped
     )
 
@@ -71,3 +71,4 @@ async def test_classify_indication_harm_true_for_colorectal(safety_svc):
     assert summary != ""
     pool = {r.pmid for r in abstracts.disease_scoped}
     assert all(p in pool for p in pmids), f"cited PMIDs not in provenance pool: {pmids}"
+    assert [f.pmid for f in findings] == pmids

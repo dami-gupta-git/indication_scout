@@ -1,7 +1,8 @@
 """Populate seed_examples/ from the latest test_reports/{drug}_{timestamp}.json per drug.
 
 Validates each payload as SupervisorOutput, copies it to seed_examples/{drug}.json, and records its capture time in
-seed_examples/captured_at.json. Manifest entries for other drugs are left alone.
+seed_examples/captured_at.json. Only reports captured within SEED_REPORT_TTL_SECONDS are copied, and any seed already in
+the folder that is older than that is removed with its manifest entry.
 
 Usage:
     python scripts/seed_examples_from_reports.py                 # every drug in test_reports/
@@ -11,11 +12,12 @@ Usage:
 import json
 import logging
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
 from indication_scout.agents.supervisor.supervisor_output import SupervisorOutput
-from indication_scout.constants import EXAMPLE_SEED_DIR
+from indication_scout.constants import EXAMPLE_SEED_DIR, SEED_REPORT_TTL_SECONDS
 from indication_scout.helpers.drug_helpers import normalize_drug_name
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -36,8 +38,12 @@ def _is_holdout(path: Path) -> bool:
     """
     try:
         return json.loads(path.read_text()).get("date_before") is not None
-    except Exception:  # noqa: BLE001 — never seed a payload we can't confirm is production
-        logger.warning("Could not read %s to check holdout status; excluding", path.name)
+    except (
+        Exception
+    ):  # noqa: BLE001 — never seed a payload we can't confirm is production
+        logger.warning(
+            "Could not read %s to check holdout status; excluding", path.name
+        )
         return True
 
 
@@ -94,28 +100,61 @@ def seed_from_reports(drugs: list[str]) -> None:
     if manifest_path.exists():
         captured_at = json.loads(manifest_path.read_text())
 
+    now = time.time()
     for raw in drugs:
         drug = normalize_drug_name(raw)
         found = _latest_report(drug)
         if found is None:
-            logger.warning("No test_reports payload for %s; leaving existing seed", drug)
+            logger.warning(
+                "No test_reports payload for %s; leaving existing seed", drug
+            )
             continue
         src, epoch = found
+        if now - epoch > SEED_REPORT_TTL_SECONDS:
+            logger.info(
+                "Skipping %s: latest report %s is older than the seed window",
+                drug,
+                src.name,
+            )
+            continue
 
         payload = src.read_text()
         try:
             SupervisorOutput.model_validate_json(payload)
-        except Exception:  # noqa: BLE001 — never seed a payload that won't load at serve time
-            logger.exception("Payload for %s failed to validate; skipping %s", drug, src.name)
+        except (
+            Exception
+        ):  # noqa: BLE001 — never seed a payload that won't load at serve time
+            logger.exception(
+                "Payload for %s failed to validate; skipping %s", drug, src.name
+            )
             continue
 
         (EXAMPLE_SEED_DIR / f"{drug}.json").write_text(payload)
         captured_at[drug] = epoch
-        logger.info("Seeded %s from %s (captured %s)", drug, src.name,
-                    datetime.fromtimestamp(epoch).isoformat())
+        logger.info(
+            "Seeded %s from %s (captured %s)",
+            drug,
+            src.name,
+            datetime.fromtimestamp(epoch).isoformat(),
+        )
 
+    _prune_expired(captured_at, now)
     manifest_path.write_text(json.dumps(captured_at, indent=2, sort_keys=True) + "\n")
     logger.info("Updated manifest %s", manifest_path)
+
+
+def _prune_expired(captured_at: dict[str, float], now: float) -> None:
+    """Delete every seed (file and manifest entry) captured longer ago than the seed window. Mutates captured_at."""
+    for drug, epoch in sorted(captured_at.items()):
+        if now - epoch <= SEED_REPORT_TTL_SECONDS:
+            continue
+        (EXAMPLE_SEED_DIR / f"{drug}.json").unlink(missing_ok=True)
+        del captured_at[drug]
+        logger.info(
+            "Removed expired seed %s (captured %s)",
+            drug,
+            datetime.fromtimestamp(epoch).isoformat(),
+        )
 
 
 def main() -> None:

@@ -159,6 +159,9 @@ _UNRESOLVED_ACTIVE_PROGRAMS = "Unknown — registry search was not run"
 # Summary footer accounting: every disease that reached findings appears in the ranked block or exactly one footer line.
 _NOT_RANKED_REASON_COMBINATION = "demoted: approved only as a fixed-dose combination"
 _NOT_RANKED_REASON_ABSENT = "investigated but absent from the supervisor's ranking"
+# Summary when every investigated candidate failed the evidence gate.
+_NO_EVIDENCE_SUMMARY = "No candidate had literature evidence or a relevant clinical trial for this drug, so none was ranked."
+_NO_EVIDENCE_TRIAL_SEARCH_UNAVAILABLE = "trial search unavailable"
 
 
 def _safety_flag(es: EvidenceSummary | None) -> str:
@@ -2257,6 +2260,37 @@ def build_supervisor_tools(
                 reason,
             )
             not_ranked.append((canonical, reason))
+        # Every investigated candidate failed the evidence gate: the LLM's free-text explanation and the per-disease gate
+        # reasons are replaced by a fixed plain-language summary and the list of diseases checked.
+        if not validated and not not_ranked and gate_excluded:
+            checked: list[str] = []
+            for disease, _reason in gate_excluded:
+                dkey = disease.lower().strip()
+                dslot = findings_local.get(dkey) or auto_findings.get(dkey) or {}
+                if _trial_query_unresolved(dslot.get("clinical_trials")):
+                    checked.append(
+                        f"{disease} ({_NO_EVIDENCE_TRIAL_SEARCH_UNAVAILABLE})"
+                    )
+                else:
+                    checked.append(disease)
+            headings = [
+                ln
+                for ln in passthrough
+                if ln is not None and ln.startswith("Candidates assessed")
+            ]
+            no_evidence_summary = "\n\n".join(
+                headings
+                + [_NO_EVIDENCE_SUMMARY, "Diseases checked: " + ", ".join(checked)]
+            )
+            logger.warning(
+                "[TOOL] finalize_supervisor: no candidate passed the evidence gate (%d checked)",
+                len(checked),
+            )
+            return "Supervisor analysis complete.", {
+                "summary": no_evidence_summary,
+                "blurbs": [],
+            }
+
         if not_ranked:
             filtered_lines.append(
                 "Not ranked: "

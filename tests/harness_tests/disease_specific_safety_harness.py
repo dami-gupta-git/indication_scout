@@ -66,7 +66,7 @@ CASES: list[tuple[str, str, bool]] = [
 async def _classify(svc: DrugSafetyService, drug: str, disease: str) -> bool | None:
     chembl_id = await resolve_drug_name(drug, DEFAULT_CACHE_DIR)
     safety_results = await svc.safety_search(chembl_id, disease=disease)
-    verdict, _, _ = await svc.classify_indication_harm(
+    verdict, _, _, _ = await svc.classify_indication_harm(
         chembl_id,
         disease,
         safety_results.disease_scoped,

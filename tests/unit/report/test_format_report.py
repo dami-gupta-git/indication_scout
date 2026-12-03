@@ -25,7 +25,10 @@ from indication_scout.models.model_clinical_trials import (
     TerminatedTrialsResult,
     Trial,
 )
-from indication_scout.models.model_evidence_summary import EvidenceSummary
+from indication_scout.models.model_evidence_summary import (
+    EvidenceSummary,
+    IndicationHarmFinding,
+)
 from indication_scout.report.format_report import (
     _fmt_clinical_trials,
     _fmt_literature,
@@ -86,6 +89,36 @@ def test_fmt_literature_names_failed_checks_by_pmid():
         "- [456](https://pubmed.ncbi.nlm.nih.gov/456/) — disease treatment",
         "- [789](https://pubmed.ncbi.nlm.nih.gov/789/) — evidence grade",
     ]
+
+
+def test_fmt_literature_renders_one_bullet_per_indication_harm():
+    lit = LiteratureOutput(
+        evidence_summary=EvidenceSummary(
+            indication_harm=True,
+            indication_harm_summary="Disease-scoped literature reported: ... (PMIDs: 111, 222).",
+            indication_harm_pmids=["111", "222"],
+            indication_harm_findings=[
+                IndicationHarmFinding(
+                    pmid="111",
+                    adverse_outcome="Nausea",
+                    evidence_quote="Nausea was common.",
+                ),
+                IndicationHarmFinding(
+                    pmid="222",
+                    adverse_outcome="Hypoglycaemia",
+                    evidence_quote="Hypoglycaemia rose.",
+                ),
+            ],
+        )
+    )
+    out = _fmt_literature(lit)
+    assert out.splitlines()[-4:] == [
+        "⚠️ **Indication-specific safety:**",
+        "",
+        '- **Nausea** — "Nausea was common." ([111](https://pubmed.ncbi.nlm.nih.gov/111/))',
+        '- **Hypoglycaemia** — "Hypoglycaemia rose." ([222](https://pubmed.ncbi.nlm.nih.gov/222/))',
+    ]
+    assert "Indication-specific safety PMIDs" not in out
 
 
 def test_fmt_clinical_trials_reports_failed_checks():

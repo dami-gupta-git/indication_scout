@@ -8,7 +8,10 @@ from langchain_core.messages import ToolCall
 
 from indication_scout.agents.literature.literature_tools import build_literature_tools
 from indication_scout.models.model_drug_profile import DrugProfile
-from indication_scout.models.model_evidence_summary import EvidenceSummary
+from indication_scout.models.model_evidence_summary import (
+    EvidenceSummary,
+    IndicationHarmFinding,
+)
 from indication_scout.models.model_safety import DrugSafetyAssessment
 from indication_scout.services.drug_safety import SafetySearchResult
 from indication_scout.services.retrieval import AbstractResult
@@ -75,6 +78,13 @@ SAFETY_PMIDS = ["111"]
 SAFETY_SEVERITY = "serious"
 HARM_SUMMARY = "Lactic acidosis reported in T2D patients (PMID: 111)."
 HARM_PMIDS = ["111"]
+HARM_FINDINGS = [
+    IndicationHarmFinding(
+        pmid="111",
+        adverse_outcome="Lactic acidosis",
+        evidence_quote="Lactic acidosis was reported in T2D patients.",
+    )
+]
 SAFETY_ASSESSMENT = DrugSafetyAssessment(
     regulatory_summary="FDA label boxed-warning text: lactic acidosis.",
     pharmacovigilance_summary="",
@@ -105,7 +115,7 @@ def _make_safety_svc() -> MagicMock:
     safety_svc.safety_search = AsyncMock(return_value=SAFETY_RESULTS)
     safety_svc.summarize_safety = AsyncMock(return_value=SAFETY_ASSESSMENT)
     safety_svc.classify_indication_harm = AsyncMock(
-        return_value=(True, HARM_SUMMARY, HARM_PMIDS)
+        return_value=(True, HARM_SUMMARY, HARM_PMIDS, HARM_FINDINGS)
     )
     return safety_svc
 
@@ -461,6 +471,7 @@ async def test_safety_search_fetches_summarizes_and_classifies():
     assert es.indication_harm is True
     assert es.indication_harm_summary == HARM_SUMMARY
     assert es.indication_harm_pmids == HARM_PMIDS
+    assert es.indication_harm_findings == HARM_FINDINGS
     assert "Safety evidence" in msg.content
     assert "Indication-specific harm" in msg.content
 
@@ -503,7 +514,7 @@ async def test_safety_search_no_signal_content_is_explicit():
             label_data_available=False,
         )
     )
-    safety_svc.classify_indication_harm = AsyncMock(return_value=(None, "", []))
+    safety_svc.classify_indication_harm = AsyncMock(return_value=(None, "", [], []))
     tool_map = _build(svc, safety_svc)
     with _patch_resolve():
         msg = await tool_map["safety_search"].ainvoke(
@@ -627,6 +638,7 @@ async def test_synthesize_reads_abstracts_from_store_and_returns_evidence():
     assert msg.artifact.safety_pmids == SAFETY_PMIDS
     assert msg.artifact.indication_harm is True
     assert msg.artifact.indication_harm_summary == HARM_SUMMARY
+    assert msg.artifact.indication_harm_findings == HARM_FINDINGS
     assert "moderate" in msg.content
 
 

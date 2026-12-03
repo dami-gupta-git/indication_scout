@@ -2001,6 +2001,42 @@ async def test_finalize_discloses_every_investigated_disease_not_ranked():
     )
 
 
+async def test_finalize_replaces_summary_when_every_candidate_fails_evidence_gate():
+    """When no candidate survives the evidence gate, the LLM's explanation and the gate reasons are replaced by a fixed
+    plain-language summary listing the diseases checked; an unresolved trial search is noted per disease.
+    """
+    by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
+    allowed_diseases["tourette syndrome"] = ("tourette syndrome", "mechanism")
+    findings_local["tourette syndrome"] = {
+        "literature": _make_lit("none", 0, 0, direction="none"),
+        "clinical_trials": _make_ct(
+            0, 0, 0, signals=TrialSignals(dev_stage="untested")
+        ),
+    }
+    allowed_diseases["stuttering"] = ("stuttering", "mechanism")
+    findings_local["stuttering"] = {
+        "literature": _make_lit("none", 0, 0, direction="none"),
+        "clinical_trials": ClinicalTrialsOutput(
+            search=SearchTrialsResult(resolution_status="unresolved")
+        ),
+    }
+
+    msg = await _critique_then_finalize(
+        by_name,
+        [{"disease": "tourette syndrome", "prose": "no evidence."}],
+        "Candidates assessed for testdrug:\n\nNo candidates met the evidence gate (direction=none, study_count=0).",
+    )
+
+    assert msg.artifact == {
+        "summary": (
+            "Candidates assessed for testdrug:\n\n"
+            "No candidate had literature evidence or a relevant clinical trial for this drug, so none was ranked.\n\n"
+            "Diseases checked: tourette syndrome, stuttering (trial search unavailable)"
+        ),
+        "blurbs": [],
+    }
+
+
 async def test_finalize_ranks_unresolved_candidates_after_searched_ones():
     """A candidate whose registry query was unresolved is listed after every searched candidate, even when the model
     ranked it first, and its blurb carries the unresolved stage."""

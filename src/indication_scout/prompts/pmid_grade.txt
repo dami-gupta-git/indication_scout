@@ -34,6 +34,12 @@ Rules:
     against (e.g. "drug X versus {drug}", asking whether drug X is better), the result is about drug
     X. A finding that drug X beat {drug}, or matched it, says nothing about whether {drug} itself
     helps {disease} compared with no treatment: "neutral".
+- A result counts for {drug} only when the comparison isolates {drug}: {drug} alone against placebo,
+  no treatment or a comparator, or {drug} added to another treatment against that same treatment
+  without {drug}. When {drug} is given together with another active drug, the combination beating
+  placebo is NOT a benefit for {drug}. Judge {drug} by the combination against the other drug alone:
+  no significant difference there is a failure for {drug}. When the abstract reports no comparison
+  that isolates {drug}, it is "neutral".
 - Judge the abstract by its OWN reported results, never by the overall program or by a separate
   publication. An analysis the abstract itself reports (including a pooled or post-hoc analysis
   combining its patients with earlier trials) IS its own result.

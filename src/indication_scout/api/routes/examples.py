@@ -38,9 +38,10 @@ def _cache_path(drug: str) -> Path:
 
 
 def seed_example_cache() -> None:
-    """Copy committed seed snapshots into the volume cache for any example missing there.
+    """Copy committed seed snapshots into the volume cache for any example missing there or older than its seed.
 
-    Each file's mtime is set to its capture date so the TTL counts from capture, not deploy. Existing entries are untouched.
+    Each file's mtime is set to its capture date so the TTL counts from capture, not deploy. A cached entry is replaced
+    only when the seed's capture date is newer than the entry's mtime; a seed with no capture date never replaces one.
     """
     captured_path = EXAMPLE_SEED_DIR / "captured_at.json"
     if not captured_path.exists():
@@ -50,14 +51,14 @@ def seed_example_cache() -> None:
     EXAMPLE_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     for drug in EXAMPLE_DRUGS:
         dest = _cache_path(drug)
-        if dest.exists():
+        mtime = captured_at.get(drug)
+        if dest.exists() and (mtime is None or dest.stat().st_mtime >= mtime):
             continue
         src = EXAMPLE_SEED_DIR / f"{drug}.json"
         if not src.exists():
             logger.warning("No seed file for example %s at %s", drug, src)
             continue
         dest.write_text(src.read_text())
-        mtime = captured_at.get(drug)
         if mtime is not None:
             os.utime(dest, (mtime, mtime))
         logger.info("Seeded example cache for %s", drug)

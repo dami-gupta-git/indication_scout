@@ -52,8 +52,18 @@ export function LiteratureTab({
           {lit.indication_harm === true && (
             <div className="card" role="note">
               <strong>⚠️ Indication-specific safety signal</strong>
-              {lit.indication_harm_summary && <p>{lit.indication_harm_summary}</p>}
-              {lit.indication_harm_pmids.length > 0 && (
+              {lit.indication_harm_findings.length > 0 ? (
+                <ul>
+                  {lit.indication_harm_findings.map((f) => (
+                    <li key={f.pmid}>
+                      <strong>{f.adverse_outcome}</strong> — "{f.evidence_quote}" (<PmidLink pmid={f.pmid} />)
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                lit.indication_harm_summary && <p>{lit.indication_harm_summary}</p>
+              )}
+              {lit.indication_harm_findings.length === 0 && lit.indication_harm_pmids.length > 0 && (
                 <p className="pmid-list">
                   {lit.indication_harm_pmids.map((p, i) => (
                     <span key={p}>
