@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     llm_model: str = "claude-sonnet-4-6"
     small_llm_model: str = "claude-sonnet-4-6"
     big_llm_model: str = "claude-opus-4-6"
+    llm_model_opus_5_5: str = "claude-opus-5-5"
     embedding_model: str = "FremyCompany/BioLORD-2023"
 
     # App Settings

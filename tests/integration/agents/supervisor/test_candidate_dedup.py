@@ -8,6 +8,8 @@ candidate list.
 import logging
 
 from indication_scout.agents.supervisor.candidate_dedup import (
+    DiseaseSource,
+    merge_mechanism_entries,
     run_hierarchical_dedup,
 )
 
@@ -117,3 +119,115 @@ async def test_no_overlaps_returns_no_decisions():
     assert (
         output.decisions == []
     ), f"expected no overlaps in this candidate list, got {output.decisions!r}"
+
+
+async def test_merge_mechanism_entries_folds_aliases_into_established_candidates():
+    """Real merge LLM: a mechanism-route alias folds into the competitor entry for the same disease; clinically
+    distinct diseases stay separate. The survivor is the non-mechanism entry, and the group's source becomes "both".
+    """
+    allowed_diseases: dict[str, tuple[str, DiseaseSource]] = {
+        "narcolepsy": ("narcolepsy", "competitor"),
+        "narcolepsy-cataplexy syndrome": ("narcolepsy-cataplexy syndrome", "mechanism"),
+        "obesity": ("obesity", "competitor"),
+        "overweight body mass index status": (
+            "overweight body mass index status",
+            "mechanism",
+        ),
+        "mood disorder": ("mood disorder", "competitor"),
+        "bipolar disorder": ("bipolar disorder", "mechanism"),
+    }
+    allowed_efo_ids: dict[str, str] = {}
+
+    collapsed = await merge_mechanism_entries(
+        drug_name="modafinil",
+        allowed_diseases=allowed_diseases,
+        allowed_efo_ids=allowed_efo_ids,
+        approved_indications=[],
+    )
+
+    assert set(collapsed) == {
+        ("narcolepsy-cataplexy syndrome", "narcolepsy"),
+        ("overweight body mass index status", "obesity"),
+    }
+    assert allowed_diseases == {
+        "narcolepsy": ("narcolepsy", "both"),
+        "obesity": ("obesity", "both"),
+        "mood disorder": ("mood disorder", "competitor"),
+        "bipolar disorder": ("bipolar disorder", "mechanism"),
+    }
+    assert allowed_efo_ids == {}
+
+
+# Real candidate names from the 2026-12-02 sildenafil report. Each pair is a true super/subtype pair; the rest are
+# unrelated to each other and to the pairs.
+_SILDENAFIL_OVERLAP_PAIRS: list[frozenset[str]] = [
+    frozenset({"chronic kidney disease", "stage 5 chronic kidney disease"}),
+    frozenset({"heart failure", "systolic heart failure"}),
+    frozenset({"muscular dystrophy", "duchenne muscular dystrophy"}),
+    frozenset({"glioblastoma", "malignant glioma"}),
+    frozenset({"pancreatic neoplasm", "pancreatic adenocarcinoma"}),
+    frozenset({"diabetes mellitus", "type 2 diabetes mellitus"}),
+]
+_SILDENAFIL_UNRELATED: list[str] = [
+    "parkinson disease",
+    "alzheimer disease",
+    "rheumatoid arthritis",
+    "alopecia areata",
+    "cystic fibrosis",
+    "sickle cell disease",
+    "priapism",
+]
+
+
+async def test_sildenafil_hierarchical_dedup_collapses_each_pair_and_keeps_unrelated():
+    """Each super/subtype pair loses exactly one entry; unrelated diseases are never dropped. The survivor per pair
+    is the LLM's call and is not pinned."""
+    candidates: list[tuple[str, str, str | None]] = [
+        (name, "competitor" if i % 2 else "mechanism", None)
+        for i, name in enumerate(
+            [n for pair in _SILDENAFIL_OVERLAP_PAIRS for n in sorted(pair)]
+            + _SILDENAFIL_UNRELATED
+        )
+    ]
+
+    output = await run_hierarchical_dedup(
+        drug_name="sildenafil",
+        mechanism_targets=[("PDE5A", "INHIBITOR")],
+        candidates=candidates,
+    )
+
+    all_dropped = {name for d in output.decisions for name in d.dropped}
+    for pair in _SILDENAFIL_OVERLAP_PAIRS:
+        assert len(all_dropped & pair) == 1, (
+            f"expected exactly one of {sorted(pair)} dropped, got {all_dropped & pair!r}; "
+            f"decisions={output.decisions!r}"
+        )
+    assert all_dropped <= set().union(*_SILDENAFIL_OVERLAP_PAIRS), (
+        f"only pair members may be dropped, got {all_dropped - set().union(*_SILDENAFIL_OVERLAP_PAIRS)!r}; "
+        f"decisions={output.decisions!r}"
+    )
+
+
+async def test_merge_mechanism_entries_keeps_distinct_dependence_disorders_separate():
+    """Real merge LLM: distinct substance-dependence disorders (bupropion candidates) are never folded into each
+    other. Only the two umbrella synonyms may merge, so nothing else may appear in the collapsed list.
+    """
+    allowed_diseases: dict[str, tuple[str, DiseaseSource]] = {
+        "cocaine dependence": ("cocaine dependence", "competitor"),
+        "methamphetamine dependence": ("methamphetamine dependence", "mechanism"),
+        "nicotine dependence": ("nicotine dependence", "mechanism"),
+        "alcohol dependence": ("alcohol dependence", "competitor"),
+        "cannabis dependence": ("cannabis dependence", "mechanism"),
+        "opioid use disorder": ("opioid use disorder", "competitor"),
+    }
+    expected_untouched = dict(allowed_diseases)
+
+    collapsed = await merge_mechanism_entries(
+        drug_name="bupropion",
+        allowed_diseases=allowed_diseases,
+        allowed_efo_ids={},
+        approved_indications=[],
+    )
+
+    assert collapsed == []
+    assert allowed_diseases == expected_untouched

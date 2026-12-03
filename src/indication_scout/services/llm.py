@@ -147,16 +147,31 @@ def parse_last_json_object(response: str) -> dict | None:
     return None
 
 
+def _answer_text(content: list[Any], stop_reason: str | None) -> str:
+    """Text of the first text block. Models that always reason (Opus 5.5) put a thinking block ahead of it."""
+    for block in content:
+        if isinstance(block, TextBlock):
+            return block.text
+    raise DataSourceError(
+        "llm", f"No text block in LLM response (stop_reason={stop_reason})"
+    )
+
+
 async def query_llm(
-    prompt: str, system: str = "", max_tokens: int | None = None
+    prompt: str,
+    system: str = "",
+    max_tokens: int | None = None,
+    model: str | None = None,
 ) -> str:
     # Streamed so a caller can raise max_tokens past the SDK's non-streaming ceiling (the synthesis call does).
+    # `model` overrides the configured model for this call.
+    model = model or _model
     async with client.messages.stream(
-        model=_model,
+        model=model,
         max_tokens=max_tokens or _settings.llm_max_tokens,
         system=system or omit,
         messages=[{"role": "user", "content": prompt}],
-        extra_body=_request_body(_model),
+        extra_body=_request_body(model),
     ) as stream:
         response = await stream.get_final_message()
     record_anthropic_response(response)
@@ -170,28 +185,28 @@ async def query_llm(
         raise DataSourceError(
             "llm", f"Empty content in LLM response (stop_reason={response.stop_reason})"
         )
-    # The first block is read as text today; a non-text first block raises AttributeError either way.
-    return cast(TextBlock, response.content[0]).text
+    return _answer_text(response.content, response.stop_reason)
 
 
-async def query_big_llm(prompt: str, system: str = "") -> str:
+async def query_big_llm(prompt: str, system: str = "", model: str | None = None) -> str:
     """Query the big (Opus-tier) model. Used where a judgement must be stable and Sonnet's is not:
     the competitor merge's REMOVE rule (Sonnet removed type 1 diabetes 3/3 and Eisenmenger 2/3 on
-    identical input; Opus kept both 3/3 with identical remove lists)."""
+    identical input; Opus kept both 3/3 with identical remove lists). `model` overrides the configured big model for
+    this call."""
+    model = model or _big_model
     response = await client.messages.create(
-        model=_big_model,
+        model=model,
         max_tokens=_settings.llm_max_tokens,
         system=system or omit,
         messages=[{"role": "user", "content": prompt}],
-        extra_body=_request_body(_big_model),
+        extra_body=_request_body(model),
     )
     record_anthropic_response(response)
     if not response.content:
         raise DataSourceError(
             "llm", f"Empty content in LLM response (stop_reason={response.stop_reason})"
         )
-    # The first block is read as text today; a non-text first block raises AttributeError either way.
-    return cast(TextBlock, response.content[0]).text
+    return _answer_text(response.content, response.stop_reason)
 
 
 async def query_small_llm(

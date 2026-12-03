@@ -209,8 +209,11 @@ async def llm_normalize_disease_batch(raw_terms: list[str]) -> dict[str, str]:
 async def merge_duplicate_diseases(
     diseases: list[str],
     drug_indications: list[str],
+    model: str | None = None,
 ) -> MergeResult:
     """Ask the big LLM to collapse synonymous/duplicate disease terms.
+
+    `model` overrides the configured big model for this call (and its cache key).
 
     Returns a MergeResult with a `merge` map (canonical → list of aliases) and a `remove` list (terms to drop, e.g.
     already-approved indications). Cached by the fingerprint of the rendered prompt.
@@ -224,15 +227,14 @@ async def merge_duplicate_diseases(
         .read_text()
         .format(disease_names=diseases, drug_indications=drug_indications)
     )
-    cache_params = {
-        "prompt_fingerprint": prompt_fingerprint(_settings.big_llm_model, "", prompt)
-    }
+    model = model or _settings.big_llm_model
+    cache_params = {"prompt_fingerprint": prompt_fingerprint(model, "", prompt)}
     cached = cache_get("disease_merge", cache_params, DEFAULT_CACHE_DIR)
     if cached is not None:
         # Validated too: a cache entry written before this check, or hand-edited, can hold any shape.
         return _validated_merge_result(cached, len(diseases), source="cache")
 
-    response = await query_big_llm(prompt)
+    response = await query_big_llm(prompt, model=model)
     # The model often prefaces the JSON with reasoning, so take the last complete JSON object; a reply with none is an error.
     parsed = parse_last_json_object(response)
     if parsed is None:
