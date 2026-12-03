@@ -152,10 +152,10 @@ def _fmt_literature(lit: LiteratureOutput) -> str:
         if es.indication_harm and es.indication_harm_findings:
             # One bullet per paper, each with its own PMID link.
             lines.append("\n⚠️ **Indication-specific safety:**\n")
-            for finding in es.indication_harm_findings:
+            for harm in es.indication_harm_findings:
                 lines.append(
-                    f'- **{finding.adverse_outcome}** — "{finding.evidence_quote}" '
-                    f"([{finding.pmid}](https://pubmed.ncbi.nlm.nih.gov/{finding.pmid}/))"
+                    f'- **{harm.adverse_outcome}** — "{harm.evidence_quote}" '
+                    f"([{harm.pmid}](https://pubmed.ncbi.nlm.nih.gov/{harm.pmid}/))"
                 )
         elif es.indication_harm and es.indication_harm_summary:
             lines.append(

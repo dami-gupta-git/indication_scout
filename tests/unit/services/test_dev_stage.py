@@ -335,7 +335,8 @@ def test_floor_demotes_terminated_for_cause_past_a_completed_phase2_phase3(
 ):
     """The metformin x heart failure case: an operationally-terminated Phase 3 beside a COMPLETED Phase 2/Phase 3.
     The unsupported for-cause guess demotes to completed_phase3, not to phase3_unknown_status (when an unknown-status
-    trial is also listed) or completed_phase2. An active pure Phase 3 still takes the pair to active_phase3."""
+    trial is also listed) or completed_phase2. An active pure Phase 3 still takes the pair to active_phase3.
+    """
     trials = [
         Trial(
             nct_id="N1",
