@@ -36,7 +36,6 @@ describe("buildGridRows", () => {
       verdict: "Live but bottlenecked",
       strength: "moderate",
       totalTrials: 16,
-      competitors: 10,
       recruiting: 6,
       source: "both",
     });
@@ -63,8 +62,8 @@ describe("sortGridRows", () => {
 
   it("sinks null cells to the bottom regardless of direction", () => {
     const withNull = [
-      { disease: "a", source: "both", verdict: "", strength: null, totalTrials: 5, competitors: null, recruiting: null },
-      { disease: "b", source: "both", verdict: "", strength: null, totalTrials: null, competitors: null, recruiting: null },
+      { disease: "a", source: "both", verdict: "", strength: null, totalTrials: 5, recruiting: null },
+      { disease: "b", source: "both", verdict: "", strength: null, totalTrials: null, recruiting: null },
     ] as ReturnType<typeof buildGridRows>;
     expect(sortGridRows(withNull, "totalTrials", "asc").map((r) => r.disease)).toEqual(["a", "b"]);
     expect(sortGridRows(withNull, "totalTrials", "desc").map((r) => r.disease)).toEqual(["a", "b"]);

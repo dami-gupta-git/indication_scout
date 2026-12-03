@@ -1,5 +1,5 @@
 // Cross-disease comparison grid: one sortable row per investigated disease, with
-// verdict, evidence strength, trial counts, competitors, recruiting, and source.
+// verdict, evidence strength, trial counts, recruiting, and source.
 // Clicking a row focuses that disease across the other tabs (shared focus state).
 
 import { useMemo, useState } from "react";
@@ -19,7 +19,6 @@ const COLUMNS: Column[] = [
   { key: "verdict", label: "Verdict", numeric: false },
   { key: "strength", label: "Literature strength", numeric: false },
   { key: "totalTrials", label: "Trials", numeric: true },
-  { key: "competitors", label: "Competitors", numeric: true },
   { key: "recruiting", label: "Recruiting", numeric: true },
 ];
 
@@ -138,7 +137,6 @@ export function ComparisonGrid({
                 <td>{row.verdict ? <VerdictTag verdict={row.verdict} /> : <span className="muted">—</span>}</td>
                 <td>{row.strength ? <StrengthBadge strength={row.strength} /> : <span className="muted">—</span>}</td>
                 <td className="num">{row.totalTrials ?? "—"}</td>
-                <td className="num">{row.competitors ?? "—"}</td>
                 <td className="num">{row.recruiting ?? "—"}</td>
               </tr>
             );

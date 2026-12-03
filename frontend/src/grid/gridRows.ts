@@ -12,7 +12,6 @@ export interface GridRow {
   verdict: string; // "" when no blurb / un-ranked candidate
   strength: EvidenceStrength | null; // null when no literature evidence summary
   totalTrials: number | null; // relevance-reviewed count; null when unavailable
-  competitors: number | null; // null when no landscape data
   recruiting: number | null; // relevance-reviewed count; null when unavailable
 }
 
@@ -55,9 +54,6 @@ export function buildGridRows(result: SupervisorOutput): GridRow[] {
         verdict: f.blurb?.verdict ?? "",
         strength: f.literature?.evidence_summary?.strength ?? null,
         totalTrials: coverage ? coverage.relevant_records : null,
-        competitors: f.clinical_trials?.landscape
-          ? f.clinical_trials.landscape.competitors.length
-          : null,
         recruiting: coverage ? (coverage.relevant_by_status["RECRUITING"] ?? 0) : null,
       };
     });
