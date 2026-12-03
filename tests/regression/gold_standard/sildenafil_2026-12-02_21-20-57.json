@@ -6814,8 +6814,8 @@
           "coverage_complete": true,
           "relevant_by_status": {
             "COMPLETED": 9,
-            "UNKNOWN": 2,
-            "WITHDRAWN": 1
+            "WITHDRAWN": 1,
+            "UNKNOWN": 2
           }
         },
         "completed_coverage": {
@@ -12912,8 +12912,8 @@
           "unreviewed_records": 0,
           "coverage_complete": true,
           "relevant_by_status": {
-            "COMPLETED": 1,
-            "UNKNOWN": 1
+            "UNKNOWN": 1,
+            "COMPLETED": 1
           }
         },
         "completed_coverage": {
@@ -14141,26 +14141,28 @@
           }
         ],
         "evidence_summary": {
-          "summary": "The preponderance of evidence from controlled trials and other studies supports sildenafil as effective for improving lower urinary tract symptoms (LUTS) associated with benign prostatic hyperplasia (BPH), primarily through reductions in IPSS scores and quality of life measures. A large 12-week double-blind placebo-controlled trial demonstrated significant IPSS improvement with sildenafil versus placebo (-6.32 vs -1.93, p<0.0001) [PMID: 17296414], and a post-hoc analysis confirmed LUTS improvement independent of BMI or baseline severity [PMID: 18597830]. While flow rate improvements are inconsistent across studies and one study found sildenafil monotherapy inferior to tamsulosin for voiding parameters [PMID: 19855976], the overall weight of controlled evidence favors sildenafil's benefit on LUTS symptom scores.",
-          "study_count": 10,
+          "summary": "The preponderance of evidence from randomized controlled trials and controlled studies supports sildenafil as effective for improving lower urinary tract symptoms. Multiple placebo-controlled trials demonstrated significant reductions in IPSS scores with sildenafil versus placebo (PMIDs 17296414, 18597830, 28590828), and a self-controlled trial showed sildenafil improved IPSS, PVR, and QoL comparably or better than FDA-approved tadalafil for BPH (PMID 37245088). The mixed-verdict studies (PMIDs 19855976, 17258855, 17296414) reflect comparisons where sildenafil monotherapy was less effective than alpha-blocker combinations on some voiding parameters, but sildenafil monotherapy itself still produced statistically significant LUTS improvements in each case, and the single contradicting study (PMID 21602833) showed sildenafil monotherapy failed to improve IPSS significantly only when compared to a combination regimen, not versus placebo.",
+          "study_count": 11,
           "strength": "strong",
           "direction": "supports",
           "evidence_basis": "drug_specific",
           "is_observational": false,
           "is_animal_only": false,
           "key_findings": [
-            "In a 12-week double-blind placebo-controlled RCT (n=369), sildenafil produced significant improvements in IPSS (-6.32 vs -1.93, p<0.0001), BPH Impact Index (-2.0 vs -0.9, p<0.0001), and quality of life scores versus placebo, though no significant difference in urinary flow rates was observed [PMID: 17296414].",
-            "A post-hoc analysis of the same placebo-controlled trial confirmed that sildenafil improved LUTS scores significantly across all BMI categories and was particularly effective in men with severe LUTS (-8.6 vs -2.4, p<0.0001), with no significant effect on maximal urinary flow rate [PMID: 18597830].",
-            "A multicenter double-blind RCT found sildenafil 25 mg qd and 25 mg bid significantly improved IPSS versus placebo (p=0.020 and p=0.025, respectively), and sildenafil 50 mg qd specifically improved nocturia significantly versus placebo (p=0.027), without significant changes in Qmax or PVR [PMID: 28590828].",
-            "A pilot RCT found sildenafil 25 mg monotherapy significantly improved IPSS (-11.8%) compared to baseline, though alfuzosin alone (-15.6%) and the combination (-24.1%) produced greater IPSS improvements (p<0.03) [PMID: 17258855].",
-            "A randomized controlled uroflowmetric study showed a single 50 mg dose of sildenafil significantly increased Qmax (15.6 to 19.3 cc/s, p<0.0001) and average flow rate (7.3 to 9.1 cc/s, p<0.0001) compared to untreated controls [PMID: 18649004].",
-            "An uncontrolled clinic-based study of 48 men found sildenafil use was associated with a mean IPSS improvement of 4.6 points (p=0.013) and quality of life improvement of 1.4 points (p=0.025), with 60% of men showing IPSS improvement [PMID: 16839322].",
-            "A prospective controlled open randomized study of 30 BPH/LUTS patients found sildenafil significantly improved mean IPSS (12.8 to 8.6, 32.8% change), reduced post-voiding residuum (49.4 to 40.2 mL), and increased maximal urine flow (11.8 to 12.8 mL/s) [PMID: 29693865].",
-            "A single-arm self-controlled trial (n=33) found sildenafil significantly improved PVR, IPSS, and IPSS-QoL index (all p<0.001), and sildenafil was more effective than tadalafil in reducing PVR (p<0.001) and improving IPSS-QoL index (p=0.027) [PMID: 37245088].",
-            "A randomized trial comparing sildenafil, tamsulosin, and their combination found sildenafil monotherapy improved IPSS by 28.2% versus 36.2% for tamsulosin alone, with the combination not superior to tamsulosin alone for voiding symptoms, though sildenafil significantly improved sexual function scores (65% SHIM improvement) [PMID: 19855976].",
-            "An open comparative multicenter study found that sildenafil monotherapy (on demand) significantly improved IIEF-5 scores but did not produce statistically significant improvements in IPSS or QoL scores, whereas the combination with doxazosin GITS improved all three outcomes [PMID: 21602833]."
+            "In a 12-week double-blind placebo-controlled RCT, sildenafil significantly improved IPSS (-6.32 vs -1.93, p<0.0001) and BPH Impact Index (-2.0 vs -0.9, p<0.0001) versus placebo, though urinary flow rates did not differ between groups (PMID 17296414).",
+            "A post-hoc analysis of the same placebo-controlled RCT confirmed sildenafil improved LUTS scores significantly versus placebo across all BMI categories and in men with severe LUTS (-8.6 vs -2.4, p<0.0001), independent of baseline BMI or LUTS severity (PMID 18597830).",
+            "A multicenter double-blind RCT found sildenafil 25 mg qd and 25 mg bid significantly improved IPSS versus placebo (p=0.020 and p=0.025, respectively), and sildenafil 50 mg qd specifically improved nocturia significantly versus placebo (p=0.027), without significant changes in Qmax or PVR (PMID 28590828).",
+            "A single-arm self-controlled clinical trial showed both sildenafil and tadalafil significantly improved PVR, IPSS, and IPSS-QoL (all p<0.001), with sildenafil more effective than tadalafil in reducing PVR (p<0.001) and improving IPSS-QoL index (p=0.027) (PMID 37245088).",
+            "An RCT of sildenafil for ureteral stent-related symptoms found total USSQ scores and all domains (except work performance) were significantly lower in the sildenafil group versus control (p<0.001), with dysuria and urgency significantly more common in controls (PMID 29766318).",
+            "A randomized controlled uroflowmetric study showed a single 50 mg dose of sildenafil significantly increased Qmax (15.6 to 19.3 cc/s, p<0.0001) and Qavg (7.3 to 9.1 cc/s, p<0.0001) in men with ED and BPH-LUTS versus untreated controls (PMID 18649004).",
+            "An uncontrolled prospective study of 48 men found sildenafil improved mean IPSS by 4.6 points (p=0.013) and QoL score by 1.4 points (p=0.025), with 60% of men showing IPSS improvement (PMID 16839322).",
+            "A prospective controlled open randomized study of 30 BPH/LUTS patients found sildenafil significantly improved IPSS (12.8 to 8.6, 32.8% change), reduced post-voiding residuum (49.4 to 40.2 mL), and increased maximal urine flow (11.8 to 12.8 mL/s) (PMID 29693865).",
+            "In a three-arm RCT, sildenafil monotherapy produced a significant 28.2% improvement in IPSS, though this was less than tamsulosin monotherapy (36.2%) or combination therapy (40.1%), and Qmax and PRV improvements were also smaller with sildenafil alone (PMID 19855976).",
+            "A pilot RCT found sildenafil monotherapy produced a significant but smaller IPSS improvement (-11.8%) compared to alfuzosin (-15.6%) or combination (-24.1%), and frequency, nocturia, PVR, and Qmax were not significantly improved with sildenafil alone (PMID 17258855).",
+            "An open comparative multicenter study found that sildenafil monotherapy (on-demand) significantly improved IIEF-5 scores but did not significantly improve IPSS or QoL scores, whereas the combination of sildenafil plus doxazosin GITS improved all three outcomes (PMID 21602833)."
           ],
           "supporting_pmids": [
+            "29766318",
             "19855976",
             "18597830",
             "17296414",
@@ -14174,9 +14176,11 @@
           "contradicting_pmids": [
             "19855976",
             "17296414",
+            "17258855",
             "21602833"
           ],
           "relevant_pmids": [
+            "29766318",
             "19855976",
             "18597830",
             "17296414",
@@ -14190,7 +14194,6 @@
           ],
           "contaminated_pmids": [
             "25010303",
-            "29766318",
             "19143907",
             "22211956",
             "17887993",
@@ -14889,12 +14892,12 @@
       "blurb": {
         "stage": "No relevant trials found among reviewed ClinicalTrials.gov records",
         "literature": "strong, supports, RCT-backed / controlled",
-        "blocker": "No registered trial programme identified for this indication; sildenafil is not approved for LUTS/BPH, leaving a formal regulatory pathway undefined.",
+        "blocker": "No registered trial programme found for this indication; sildenafil is not approved for LUTS/BPH, leaving a formal regulatory pathway undefined.",
         "active_programs": "None active",
-        "key_risk": "Inconsistent objective flow-rate improvements and demonstrated inferiority to tamsulosin on voiding parameters may limit clinical positioning even if symptom-score benefits are real.",
+        "key_risk": "Absence of a dedicated development programme means the robust RCT signal has not been translated into a regulatory submission, and the indication may remain unlicensed indefinitely.",
         "verdict": "Studied outside the registry",
         "watch": "",
-        "prose": "Controlled trial evidence, including a large double-blind placebo-controlled RCT, demonstrates meaningful IPSS improvement with sildenafil versus placebo in LUTS/BPH, though the benefit appears confined largely to symptom scores rather than objective urodynamic measures. No reviewed ClinicalTrials.gov record covers this drug-disease pair, and no active programme has been identified, but the clinical signal remains undecided and cannot be considered closed."
+        "prose": "Multiple placebo-controlled RCTs and a head-to-head comparison with FDA-approved tadalafil demonstrate that sildenafil produces statistically significant improvements in IPSS, PVR, and quality of life in men with lower urinary tract symptoms, yet no reviewed ClinicalTrials.gov record captures a trial studying this drug-disease pair. No closure verdict has been reached, and the clinical signal remains live despite the absence of a formal registered development programme."
       }
     },
     {
@@ -41372,7 +41375,7 @@
           }
         ],
         "evidence_summary": {
-          "summary": "The preponderance of controlled trial evidence does not support sildenafil as an effective treatment for COPD. Three randomized controlled trials found no improvement in exercise capacity, ventilatory efficiency, or quality of life with sildenafil (PMIDs: 39389522, 23429918, 22360383), and one crossover trial found worsened gas exchange and quality of life (PMID: 22360383). The single positive RCT (PMID: 21545068) is outweighed by the consistent negative findings across multiple well-designed controlled studies, and the hemodynamic benefit observed in one study did not translate to improved exercise capacity (PMID: 18342559).",
+          "summary": "The preponderance of controlled trial evidence does not support sildenafil as an effective treatment for COPD. Four randomized controlled trials found no meaningful improvement in exercise capacity, gas exchange, or quality of life with sildenafil (PMIDs: 39389522, 23429918, 22360383, 18342559), with one trial even showing worsened gas exchange and quality of life (PMID: 22360383). The single supporting trial (PMID: 21545068) reported a large improvement in six-minute walk distance in severe COPD, but this finding is outweighed by the consistent null or negative results across the other four controlled studies.",
           "study_count": 5,
           "strength": "strong",
           "direction": "contradicts",
@@ -41380,15 +41383,14 @@
           "is_observational": false,
           "is_animal_only": false,
           "key_findings": [
-            "Acute oral sildenafil (50 mg or 100 mg) failed to improve gas exchange efficiency, excess exercise ventilation, dyspnea, or exercise tolerance in a randomized placebo-controlled crossover trial of 24 patients with mild-to-moderate COPD (PMID: 39389522).",
-            "In a double-blind RCT of 63 patients with severe COPD and moderately increased pulmonary arterial pressure, sildenafil added to pulmonary rehabilitation did not improve cycle endurance time, 6-minute walk distance, incremental exercise performance, or quality of life compared to placebo (PMID: 23429918).",
-            "In a randomized double-blind placebo-controlled crossover trial, sildenafil had no effect on 6-minute walk distance or peak oxygen consumption, and significantly worsened the alveolar-arterial oxygen gradient, symptoms, and quality of life in COPD patients with emphysema without pulmonary hypertension (PMID: 22360383).",
-            "Although sildenafil attenuated exercise-induced increases in mean pulmonary artery pressure in COPD patients, this hemodynamic effect was not accompanied by improved stroke volume, cardiac output, or maximal exercise capacity (PMID: 18342559).",
-            "One randomized double-blind placebo-controlled trial of 37 patients with severe COPD reported a significant improvement in 6-minute walk distance (median change +190 m vs. 0 m for placebo) and reduced pulmonary artery pressure after 12 weeks of sildenafil (PMID: 21545068), but this positive finding is inconsistent with the broader body of controlled evidence."
+            "Acute oral sildenafil (50 mg or 100 mg) failed to improve gas exchange efficiency, excess exercise ventilation, dyspnea, or exercise tolerance in patients with mild-to-moderate COPD in a randomized crossover trial (PMID: 39389522).",
+            "In a double-blind RCT of severe COPD patients with moderately increased pulmonary arterial pressure undergoing pulmonary rehabilitation, sildenafil did not improve cycle endurance time, incremental exercise performance, six-minute walk distance, or quality of life compared to placebo (PMID: 23429918).",
+            "In a randomized crossover trial of COPD patients with emphysema, sildenafil had no effect on six-minute walk distance or peak oxygen consumption, and significantly worsened the alveolar-arterial oxygen gradient, symptoms, and quality of life while increasing adverse events (PMID: 22360383).",
+            "A single-dose study using right heart catheterization found that sildenafil attenuated exercise-induced increases in mean pulmonary artery pressure in COPD patients, but this was not accompanied by improved stroke volume, cardiac output, or maximal exercise capacity (PMID: 18342559).",
+            "One randomized, double-blind, placebo-controlled trial in severe COPD reported a significant improvement in six-minute walk distance (median change +190 m vs. 0 m for placebo) and a reduction in pulmonary artery pressure after 12 weeks of sildenafil (PMID: 21545068)."
           ],
           "supporting_pmids": [
-            "21545068",
-            "18342559"
+            "21545068"
           ],
           "contradicting_pmids": [
             "39389522",
@@ -41429,7 +41431,8 @@
           "neutral_pmids": [],
           "contradicting_trial_pmids": [
             "39389522",
-            "23429918"
+            "23429918",
+            "18342559"
           ],
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
@@ -43444,10 +43447,10 @@
         "literature": "strong, contradicts, RCT-backed / controlled, ⚠️ safety signal reported for this indication",
         "blocker": "No pivotal programme active; one non-pivotal trial ongoing (NCT05061368) with no regulatory pathway in view",
         "active_programs": "No pivotal program active; 1 non-pivotal active (NCT05061368)",
-        "key_risk": "Controlled trial evidence consistently shows no efficacy benefit and worsened outcomes in at least one study, closing the hypothesis",
+        "key_risk": "Preponderance of controlled trial evidence shows no efficacy, with one trial demonstrating worsened outcomes",
         "verdict": "Closed signal",
         "watch": "",
-        "prose": "Multiple randomized controlled trials, including a crossover study that found worsened gas exchange and quality of life, have collectively refuted sildenafil as an effective treatment for COPD, outweighing the single positive RCT in the literature. The signal is closed on the basis of contradicting human clinical evidence, and no pivotal programme is active to revisit the question."
+        "prose": "Multiple randomized controlled trials found no meaningful benefit of sildenafil in COPD across exercise capacity, gas exchange, and quality of life, with one trial reporting harm, and only a single outlier study suggested benefit. On the combined weight of the clinical literature and registry evidence, this signal is closed — human controlled trial data contradicts efficacy for this indication."
       }
     },
     {
@@ -49518,8 +49521,8 @@
               "max_phase": "Phase 3",
               "trial_count": 2,
               "statuses": [
-                "NOT_YET_RECRUITING",
-                "ACTIVE_NOT_RECRUITING"
+                "ACTIVE_NOT_RECRUITING",
+                "NOT_YET_RECRUITING"
               ],
               "total_enrollment": 610,
               "most_recent_start": "2027-03-01"
