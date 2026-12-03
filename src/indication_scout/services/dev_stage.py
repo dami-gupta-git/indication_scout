@@ -197,8 +197,18 @@ def _has_unknown_phase3_band(trials: list[Trial]) -> bool:
     return False
 
 
+def _has_completed_phase2_phase3(trials: list[Trial]) -> bool:
+    """A COMPLETED combined Phase 2/Phase 3 trial is on record."""
+    for t in trials:
+        if (t.overall_status or "").strip().lower() != "completed":
+            continue
+        if (t.phase or "").strip().lower() in _PHASE2_PHASE3:
+            return True
+    return False
+
+
 def _has_completed_phase2_band(trials: list[Trial]) -> bool:
-    """A COMPLETED Phase 2 (or Phase 1/Phase 2, Phase 2/Phase 3) trial is on record."""
+    """A COMPLETED Phase 2 (or Phase 1/Phase 2) trial is on record."""
     for t in trials:
         if (t.overall_status or "").strip().lower() != "completed":
             continue
@@ -207,9 +217,6 @@ def _has_completed_phase2_band(trials: list[Trial]) -> bool:
             "phase2",
             "phase 1/phase 2",
             "phase 1/phase2",
-            "phase 2/phase 3",
-            "phase2/phase3",
-            "phase 2/phase3",
         ):
             return True
     return False
@@ -252,7 +259,9 @@ def _enforce_tier_floor(tier: str, trials: list[Trial]) -> str:
     4. phase3_terminated_for_cause is honored ONLY when a Phase-3-band trial actually has a
        safety/efficacy why_stopped. The judge is reason-blind (it sees only phase+status), so an
        unsupported guess is demoted to the highest applicable tier from the remaining evidence
-       (completed P3 -> active P3 -> genuinely-unknown-status P3 -> completed P2 -> early).
+       (completed P3 -> active P3 -> completed P2/3 -> genuinely-unknown-status P3 -> completed P2 -> early).
+       A completed Phase 2/3 counts as completed_phase3 only after the active-pure-Phase-3 check, the same order
+       the prompt's Phase 2/Phase 3 rule gives.
        Operational/withdrawn Phase 3s do NOT route into phase3_unknown_status — "status unknown"
        must not be asserted about a trial whose status is actually known.
 
@@ -270,6 +279,8 @@ def _enforce_tier_floor(tier: str, trials: list[Trial]) -> str:
             return "completed_phase3"
         if _has_active_phase3_band(trials):
             return "active_phase3"
+        if _has_completed_phase2_phase3(trials):
+            return "completed_phase3"
         if _has_unknown_phase3_band(trials):
             return "phase3_unknown_status"
         if _has_completed_phase2_band(trials):

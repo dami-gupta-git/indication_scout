@@ -5,6 +5,8 @@ handling. The live LLM call is mocked; the live judgment is exercised in the int
 import re
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from indication_scout.models.model_clinical_trials import Trial
 from indication_scout.services.dev_stage import (
     DEV_STAGE_TIERS,
@@ -311,6 +313,40 @@ def test_floor_demotes_operational_terminated_phase3_to_completed_phase2_not_unk
     assert (
         _enforce_tier_floor("phase3_terminated_for_cause", trials) == "completed_phase2"
     )
+
+
+@pytest.mark.parametrize(
+    "extra_trials, expected_tier",
+    [
+        ([], "completed_phase3"),
+        (
+            [Trial(nct_id="N3", phase="Phase 2/Phase 3", overall_status="UNKNOWN")],
+            "completed_phase3",
+        ),
+        (
+            [Trial(nct_id="N3", phase="Phase 3", overall_status="RECRUITING")],
+            "active_phase3",
+        ),
+    ],
+    ids=["alone", "with_unknown_phase2_phase3", "with_active_pure_phase3"],
+)
+def test_floor_demotes_terminated_for_cause_past_a_completed_phase2_phase3(
+    extra_trials, expected_tier
+):
+    """The metformin x heart failure case: an operationally-terminated Phase 3 beside a COMPLETED Phase 2/Phase 3.
+    The unsupported for-cause guess demotes to completed_phase3, not to phase3_unknown_status (when an unknown-status
+    trial is also listed) or completed_phase2. An active pure Phase 3 still takes the pair to active_phase3."""
+    trials = [
+        Trial(
+            nct_id="N1",
+            phase="Phase 3",
+            overall_status="Terminated",
+            why_stopped="Slow recruitment.",
+        ),
+        Trial(nct_id="N2", phase="Phase 2/Phase 3", overall_status="COMPLETED"),
+        *extra_trials,
+    ]
+    assert _enforce_tier_floor("phase3_terminated_for_cause", trials) == expected_tier
 
 
 def test_floor_demotes_lone_operational_terminated_phase3_to_early_phase():
