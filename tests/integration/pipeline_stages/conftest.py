@@ -1,7 +1,7 @@
 """Shared fixtures for the semaglutide pipeline-stage tests.
 
 Each test in this folder runs one stage of the pipeline for semaglutide, starting from fixed inputs, and checks it
-against the pinned gold report (tests/regression/gold_standard/semaglutide_2026-12-02_20-33-17.json) and the invariants
+against the pinned gold report (tests/regression/gold_standard/semaglutide_2026-12-02_21-27-02.json) and the invariants
 in tests/regression/specs/semaglutide.yaml. A failure points at the stage that produced it, not an upstream one.
 
 The model comes from settings.llm_model (LLM_MODEL in .env), the same setting query_llm reads, so one env change

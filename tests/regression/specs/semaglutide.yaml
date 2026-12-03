@@ -3,7 +3,7 @@
 # Authored against gold_standard/semaglutide_2026-09-14_16-14-46.json (golden re-pinned to 2026-11-16_20-51-08, then to 2026-11-17_21-51-32, then 2026-11-25_19-33-50 (narrower combination rule), then
 # 2026-11-26_15-27-06 (strength capped by independent trials, trial exclusion reasons, prompt-fingerprint caches,
 # first report of parallel trials graded primary; Alzheimer disease stays strong on EVOKE/EVOKE+), then
-# 2026-12-02_20-33-17 (registry lookup also matches the disease name in the title; heart failure reaches Phase 3
+# 2026-12-02_21-27-02 (registry lookup also matches the disease name in the title; heart failure reaches Phase 3
 # completed on STEP-HFpEF). Known wrong in this golden, not pinned: eye disorder reads as active Phase 3 on NCT03811561,
 # a diabetic retinopathy outcomes study in type 2 diabetes. Each assertion encodes a
 # domain-meaningful invariant a regression must NOT flip.
