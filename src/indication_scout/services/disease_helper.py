@@ -10,7 +10,7 @@ import logging
 import random
 import sys
 from pathlib import Path
-from typing import Any, Literal, TypedDict
+from typing import Any, TypedDict
 
 import aiohttp
 
@@ -32,6 +32,7 @@ from indication_scout.data_sources.base_client import (
 )
 from indication_scout.data_sources.open_targets import OpenTargetsClient
 from indication_scout.data_sources.pubmed import PubMedClient
+from indication_scout.models.model_disease import MeshRoute
 from indication_scout.services.llm import (
     parse_last_json_object,
     prompt_fingerprint,
@@ -449,8 +450,6 @@ def _mesh_semaphore() -> asyncio.Semaphore:
     return _MESH_RESOLVER_SEMAPHORE
 
 
-# Which step of resolve_mesh_id produced the descriptor.
-MeshRoute = Literal["label", "canonical", "ot_synonym"]
 
 
 async def resolve_mesh_id(indication: str) -> tuple[str, str, MeshRoute] | None:

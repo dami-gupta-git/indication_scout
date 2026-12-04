@@ -1098,3 +1098,83 @@ async def test_get_target_evidences_other_graphql_error_raises(tmp_path):
     with patch.object(client, "_graphql", mock_gql):
         with pytest.raises(DataSourceError, match="Query is too complex"):
             await client.get_target_evidences("ENSG00000000001", ["EFO_A"])
+
+
+# --- get_disease_records ---
+
+_MS_NODE = {
+    "id": "MONDO_0005301",
+    "name": "multiple sclerosis",
+    "obsoleteTerms": ["EFO_0003885"],
+    "dbXRefs": ["DOID:2377", "MESH:D009103", "UMLS:C0026769"],
+    "synonyms": [
+        {"relation": "hasExactSynonym", "terms": ["Disseminated Sclerosis", "MS"]},
+        {"relation": "hasNarrowSynonym", "terms": ["generalized multiple sclerosis"]},
+    ],
+}
+_MYELOFIBROSIS_NODE = {
+    "id": "MONDO_0044903",
+    "name": "myelofibrosis",
+    "obsoleteTerms": ["HP_0011974"],
+    "dbXRefs": [],
+    "synonyms": [{"relation": "hasExactSynonym", "terms": ["myelofibrosis"]}],
+}
+
+
+def _diseases_page(rows: list[dict]) -> dict:
+    return {"data": {"diseases": {"count": len(rows), "rows": rows}}}
+
+
+async def test_get_disease_records_parses_rows(tmp_path):
+    client = OpenTargetsClient(cache_dir=tmp_path)
+    with patch.object(
+        client, "_graphql", new=AsyncMock(return_value=_diseases_page([_MS_NODE]))
+    ):
+        [record] = await client.get_disease_records(["MONDO_0005301"])
+
+    assert record.id == "MONDO_0005301"
+    assert record.label == "multiple sclerosis"
+    assert record.retired_ids == ["EFO_0003885"]
+    assert record.mesh_xrefs == ["D009103"]
+    assert record.exact_synonyms == ["Disseminated Sclerosis", "MS"]
+
+
+async def test_get_disease_records_returns_request_order(tmp_path):
+    client = OpenTargetsClient(cache_dir=tmp_path)
+    # Open Targets returns rows sorted by ID, not in request order.
+    page = _diseases_page([_MS_NODE, _MYELOFIBROSIS_NODE])
+    with patch.object(client, "_graphql", new=AsyncMock(return_value=page)):
+        records = await client.get_disease_records(["MONDO_0044903", "MONDO_0005301"])
+
+    assert [r.id for r in records] == ["MONDO_0044903", "MONDO_0005301"]
+    assert [r.label for r in records] == ["myelofibrosis", "multiple sclerosis"]
+
+
+async def test_get_disease_records_raises_on_missing_id(tmp_path):
+    client = OpenTargetsClient(cache_dir=tmp_path)
+    # A retired ID is omitted from the page without an error.
+    with (
+        patch.object(
+            client, "_graphql", new=AsyncMock(return_value=_diseases_page([_MS_NODE]))
+        ),
+        pytest.raises(
+            DataSourceError, match=r"not returned for IDs: \['EFO_0003885'\]"
+        ),
+    ):
+        await client.get_disease_records(["MONDO_0005301", "EFO_0003885"])
+
+
+async def test_get_disease_records_fetches_only_uncached_ids(tmp_path):
+    client = OpenTargetsClient(cache_dir=tmp_path)
+    with patch.object(
+        client, "_graphql", new=AsyncMock(return_value=_diseases_page([_MS_NODE]))
+    ):
+        await client.get_disease_records(["MONDO_0005301"])
+
+    second = AsyncMock(return_value=_diseases_page([_MYELOFIBROSIS_NODE]))
+    with patch.object(client, "_graphql", new=second):
+        records = await client.get_disease_records(["MONDO_0005301", "MONDO_0044903"])
+
+    assert second.await_count == 1
+    assert second.await_args.args[2]["ids"] == ["MONDO_0044903"]
+    assert [r.id for r in records] == ["MONDO_0005301", "MONDO_0044903"]

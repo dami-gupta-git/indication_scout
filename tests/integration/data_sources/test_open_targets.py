@@ -645,3 +645,48 @@ async def test_kit_neoplasm_evidences_skipped(tmp_path):
     assert result["MONDO_0005070"] == []
     assert len(result["MONDO_0011719"]) == 200
     assert all(r.disease_id == "MONDO_0011719" for r in result["MONDO_0011719"])
+
+
+# --- get_disease_records ---
+
+
+async def test_disease_records_carry_retired_ids_and_mesh(tmp_path):
+    """A batch returns each record in request order with its retired IDs, MeSH cross-references and exact synonyms."""
+    from indication_scout.data_sources.open_targets import OpenTargetsClient
+
+    async with OpenTargetsClient(cache_dir=tmp_path) as client:
+        records = await client.get_disease_records(["MONDO_0044903", "MONDO_0005301"])
+
+    assert len(records) == 2
+    myelofibrosis, ms = records
+
+    assert myelofibrosis.id == "MONDO_0044903"
+    assert myelofibrosis.label == "myelofibrosis"
+    assert myelofibrosis.retired_ids == ["HP_0011974"]
+    assert myelofibrosis.mesh_xrefs == []
+    assert myelofibrosis.exact_synonyms == ["myelofibrosis"]
+
+    assert ms.id == "MONDO_0005301"
+    assert ms.label == "multiple sclerosis"
+    assert ms.retired_ids == ["EFO_0003885"]
+    assert ms.mesh_xrefs == ["D009103"]
+    assert ms.exact_synonyms == [
+        "Disseminated Sclerosis",
+        "MS",
+        "MS (Multiple Sclerosis)",
+        "MULTIPLE SCLEROSIS ACUTE FULMINATING",
+        "Multiple Sclerosis, Acute Fulminating",
+        "Sclerosis, Disseminated",
+        "Sclerosis, Multiple",
+    ]
+
+
+async def test_disease_records_reject_retired_id(tmp_path):
+    """EFO_0003885 was replaced by MONDO_0005301 and is no longer served; asking for it raises."""
+    from indication_scout.data_sources.open_targets import OpenTargetsClient
+
+    async with OpenTargetsClient(cache_dir=tmp_path) as client:
+        with pytest.raises(
+            DataSourceError, match=r"not returned for IDs: \['EFO_0003885'\]"
+        ):
+            await client.get_disease_records(["EFO_0003885"])

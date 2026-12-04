@@ -38,6 +38,7 @@ from indication_scout.data_sources.chembl import (
     get_drug_family_chembl_ids,
 )
 from indication_scout.helpers.drug_helpers import normalize_drug_name
+from indication_scout.models.model_disease import OpenTargetsDiseaseRecord
 from indication_scout.models.model_open_targets import (
     AdverseEvent,
     Association,
@@ -650,6 +651,58 @@ class OpenTargetsClient(BaseClient):
         )
 
         return result
+
+    async def get_disease_records(
+        self, disease_ids: list[str]
+    ) -> list[OpenTargetsDiseaseRecord]:
+        """Fetch disease records by ID, in request order, asking Open Targets only for the IDs not yet cached.
+
+        Raises DataSourceError naming every requested ID that Open Targets did not return. A retired ID is not served, so
+        a missing ID means a retired one reached the client.
+        """
+        wanted = list(dict.fromkeys(disease_ids))
+        records: dict[str, OpenTargetsDiseaseRecord] = {}
+        uncached: list[str] = []
+        for disease_id in wanted:
+            cached = cache_get(
+                "disease_record", {"disease_id": disease_id}, self.cache_dir
+            )
+            if cached:
+                records[disease_id] = OpenTargetsDiseaseRecord.model_validate(cached)
+            else:
+                uncached.append(disease_id)
+
+        if uncached:
+            data = await self._graphql(
+                self.BASE_URL,
+                DISEASE_RECORDS_QUERY,
+                {"ids": uncached, "completeSize": OPEN_TARGETS_COMPLETE_PAGE_SIZE},
+            )
+            rows = self._complete_rows(data["data"]["diseases"], "diseases")
+            requested = set(uncached)
+            for raw in rows:
+                # Open Targets returns rows sorted by ID; keep only what was asked for.
+                if raw["id"] not in requested:
+                    continue
+                record = OpenTargetsDiseaseRecord.from_open_targets(raw)
+                records[record.id] = record
+                cache_set(
+                    "disease_record",
+                    {"disease_id": record.id},
+                    record.model_dump(),
+                    self.cache_dir,
+                    ttl=CACHE_TTL,
+                )
+            missing = [
+                disease_id for disease_id in uncached if disease_id not in records
+            ]
+            if missing:
+                raise DataSourceError(
+                    self._source_name,
+                    f"disease records not returned for IDs: {missing}",
+                )
+
+        return [records[disease_id] for disease_id in wanted]
 
     async def get_disease_synonyms(self, disease_name: str) -> DiseaseSynonyms:
         """Fetch exact and related synonyms for a disease by name."""
@@ -1268,6 +1321,24 @@ query($id: String!, $completeSize: Int!) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+"""
+
+DISEASE_RECORDS_QUERY = """
+query($ids: [String!]!, $completeSize: Int!) {
+    diseases(efoIds: $ids, page: {index: 0, size: $completeSize}) {
+        count
+        rows {
+            id
+            name
+            obsoleteTerms
+            dbXRefs
+            synonyms {
+                relation
+                terms
             }
         }
     }
