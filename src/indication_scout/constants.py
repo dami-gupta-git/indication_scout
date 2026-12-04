@@ -115,7 +115,17 @@ SEED_REPORT_SPINNER_SECONDS: int = 10
 DRUG_APPROVALS_PATH: Path = _PROJECT_ROOT / "drug_approvals.json"
 
 # -- Open Targets -----------------------------------------------------------
-OPEN_TARGETS_BASE_URL: str = "https://api.platform.opentargets.org/api/v4/graphql"
+# Pinned to the 26.12 release host; the default host was still serving 26.09 on 2026-12-03.
+OPEN_TARGETS_BASE_URL: str = "https://api.2612.platform.opentargets.org/graphql"
+# From 26.12, list fields are pages that default to 10 rows and give no error when cut off. "Complete" sizes must cover
+# every row (the client raises when count exceeds rows); "capped" sizes deliberately keep only the top rows.
+# Largest counts seen on 26.12: drug indications 204 (metformin), target candidates 99 (EGFR), disease candidates 1,398
+# (neoplasm), drug warnings 5, mouse phenotypes 253 (TP53). The target query is rejected as "too complex" above 2,000.
+OPEN_TARGETS_COMPLETE_PAGE_SIZE: int = 2000
+OPEN_TARGETS_EVIDENCES_PAGE_SIZE: int = 200  # capped, per target-disease pair
+OPEN_TARGETS_ADVERSE_EVENTS_PAGE_SIZE: int = 100  # capped
+# 26.12 server error for evidences on some broad diseases (opentargets/issues#4770). Such a pair is skipped, not raised.
+OPEN_TARGETS_EVIDENCES_QUERY_SIZE_ERROR: str = "Max query size exceeded"
 # baselineExpression ignores the page index and caps size at 3000, so all rows must come in one request. Targets carry
 # about 1,400-1,500 rows (mostly single-cell); a target above the cap raises rather than silently truncating.
 OPEN_TARGETS_BASELINE_EXPRESSION_SIZE: int = 3000

@@ -586,3 +586,62 @@ async def test_clinical_datatype_is_single_datasource(open_targets_client):
         )
         checked += 1
     assert checked >= 5, "expected at least 5 clinical-datatype associations to verify"
+
+
+# --- Open Targets 26.12 migration ---
+
+
+@pytest.mark.parametrize(
+    "query_name, variables",
+    [
+        ("DRUG_QUERY", {"id": "CHEMBL1201587", "completeSize": 2000, "aeSize": 100}),
+        ("TARGET_QUERY", {"id": "ENSG00000141510", "size": 500, "completeSize": 2000}),
+        ("DISEASE_DRUGS_QUERY", {"id": "MONDO_0005070", "completeSize": 2000}),
+        (
+            "EVIDENCES_QUERY",
+            {"id": "ENSG00000169442", "efoIds": ["MONDO_0005301"], "size": 200},
+        ),
+        ("BASELINE_EXPRESSION_QUERY", {"id": "ENSG00000169442", "size": 3000}),
+    ],
+)
+async def test_changed_queries_run_on_configured_host(
+    open_targets_client, query_name, variables
+):
+    """Each query reshaped for 26.12 runs on the configured host with no GraphQL errors, including the largest
+    pages it requests (TP53's target node and the neoplasm disease-drug list)."""
+    from indication_scout.data_sources import open_targets as ot
+
+    data = await open_targets_client._graphql(
+        open_targets_client.BASE_URL, getattr(ot, query_name), variables
+    )
+    assert "errors" not in data
+    assert data["data"] is not None
+
+
+async def test_alemtuzumab_multiple_sclerosis_indication(tmp_path):
+    """26.12 restores MONDO_0005301 "multiple sclerosis"; 26.09 mapped it to a symptom-measurement trait."""
+    from indication_scout.data_sources.open_targets import OpenTargetsClient
+
+    async with OpenTargetsClient(cache_dir=tmp_path) as client:
+        drug = await client.get_drug("CHEMBL1201587")
+
+    [ms] = [i for i in drug.indications if i.disease_id == "MONDO_0005301"]
+    assert ms.disease_name == "multiple sclerosis"
+    assert ms.max_clinical_stage == "APPROVAL"
+    assert not any("symptom measurement" in i.disease_name for i in drug.indications)
+
+
+async def test_kit_neoplasm_evidences_skipped(tmp_path):
+    """KIT x neoplasm fails on 26.12 with the query-size error (opentargets/issues#4770) and is skipped; KIT x GIST
+    in the same call still returns its capped 200 records. If neoplasm returns records, OT has fixed the error.
+    """
+    from indication_scout.data_sources.open_targets import OpenTargetsClient
+
+    async with OpenTargetsClient(cache_dir=tmp_path) as client:
+        result = await client.get_target_evidences(
+            "ENSG00000157404", ["MONDO_0005070", "MONDO_0011719"]
+        )
+
+    assert result["MONDO_0005070"] == []
+    assert len(result["MONDO_0011719"]) == 200
+    assert all(r.disease_id == "MONDO_0011719" for r in result["MONDO_0011719"])

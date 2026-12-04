@@ -79,8 +79,8 @@ def test_parse_drug_data_mechanisms_of_action(tmp_path):
             ]
         },
         "indications": {"rows": []},
-        "drugWarnings": [],
-        "adverseEvents": {"rows": [], "criticalValue": None},
+        "drugWarnings": {"count": 0, "rows": []},
+        "adverseEvents": {"rows": [], "stats": {"criticalValue": None}},
     }
 
     client = OpenTargetsClient(cache_dir=tmp_path)
@@ -117,8 +117,8 @@ def test_parse_drug_data_mechanisms_of_action_empty_when_no_moa(tmp_path):
         "maximumClinicalStage": None,
         "mechanismsOfAction": None,
         "indications": {"rows": []},
-        "drugWarnings": [],
-        "adverseEvents": {"rows": [], "criticalValue": None},
+        "drugWarnings": {"count": 0, "rows": []},
+        "adverseEvents": {"rows": [], "stats": {"criticalValue": None}},
     }
 
     client = OpenTargetsClient(cache_dir=tmp_path)
@@ -399,8 +399,8 @@ def test_parse_drug_data_indication_id(tmp_path):
                 },
             ]
         },
-        "drugWarnings": [],
-        "adverseEvents": {"rows": [], "criticalValue": None},
+        "drugWarnings": {"count": 0, "rows": []},
+        "adverseEvents": {"rows": [], "stats": {"criticalValue": None}},
     }
 
     client = OpenTargetsClient(cache_dir=tmp_path)
@@ -576,7 +576,7 @@ def test_parse_target_data_populates_function_descriptions(tmp_path):
         "interactions": {"rows": []},
         "drugAndClinicalCandidates": {"rows": []},
         "expressions": [],
-        "mousePhenotypes": [],
+        "mousePhenotypes": {"count": 0, "rows": []},
         "safetyLiabilities": [],
         "geneticConstraint": [],
     }
@@ -601,7 +601,7 @@ def test_parse_target_data_missing_function_descriptions_defaults_to_empty(tmp_p
         "interactions": {"rows": []},
         "drugAndClinicalCandidates": {"rows": []},
         "expressions": [],
-        "mousePhenotypes": [],
+        "mousePhenotypes": {"count": 0, "rows": []},
         "safetyLiabilities": [],
         "geneticConstraint": [],
     }
@@ -808,21 +808,21 @@ async def test_get_target_tissue_expression_keeps_gtex_rows_only(tmp_path):
         {
             "datasourceId": "gtex",
             "median": 86.5,
-            "specificity_score": 0.69,
+            "specificityScore": 0.69,
             "tissueBiosampleFromSource": "Artery - Aorta",
             "tissueBiosampleParent": {"biosampleName": "blood vessel"},
         },
         {
             "datasourceId": "gtex",
             "median": None,
-            "specificity_score": None,
+            "specificityScore": None,
             "tissueBiosampleFromSource": "Testis",
             "tissueBiosampleParent": None,
         },
         {
             "datasourceId": "tabula_sapiens",
             "median": 3.0,
-            "specificity_score": 0.1,
+            "specificityScore": 0.1,
             "tissueBiosampleFromSource": "lung",
             "tissueBiosampleParent": {"biosampleName": "lung"},
         },
@@ -853,3 +853,248 @@ async def test_get_target_tissue_expression_raises_when_rows_truncated(tmp_path)
     ):
         with pytest.raises(DataSourceError, match="returned 0 of 5 rows"):
             await client.get_target_tissue_expression("ENSG001")
+
+
+# --- 26.12 paged response shapes ---
+
+
+def _drug_raw(indications: dict, warnings: dict, adverse_events: dict) -> dict:
+    return {
+        "id": "CHEMBL1234",
+        "drugType": "Small molecule",
+        "maximumClinicalStage": "APPROVAL",
+        "mechanismsOfAction": None,
+        "indications": indications,
+        "drugWarnings": warnings,
+        "adverseEvents": adverse_events,
+    }
+
+
+def _target_raw(drug_candidates: dict, mouse_phenotypes: dict) -> dict:
+    return {
+        "id": "ENSG00000000001",
+        "approvedSymbol": "TEST",
+        "approvedName": "test target",
+        "functionDescriptions": [],
+        "associatedDiseases": {"rows": []},
+        "pathways": [],
+        "interactions": {"rows": []},
+        "drugAndClinicalCandidates": drug_candidates,
+        "mousePhenotypes": mouse_phenotypes,
+        "safetyLiabilities": [],
+        "geneticConstraint": [],
+    }
+
+
+def test_parse_drug_data_paged_warnings_and_adverse_event_stats(tmp_path):
+    """Drug warnings come from the page's rows and the critical value from adverseEvents.stats."""
+    raw = _drug_raw(
+        indications={"count": 0, "rows": []},
+        warnings={
+            "count": 1,
+            "rows": [
+                {
+                    "warningType": "Black Box Warning",
+                    "description": "Serious infections",
+                    "toxicityClass": "infectious disease",
+                    "country": "United States",
+                    "year": 2014,
+                    "efoId": "EFO_0005741",
+                    "efoTerm": "infectious disease",
+                }
+            ],
+        },
+        adverse_events={
+            "rows": [{"name": "neutropenia", "count": 42, "logLR": 109.5}],
+            "stats": {"criticalValue": 12.25},
+        },
+    )
+
+    result = OpenTargetsClient(cache_dir=tmp_path)._parse_drug_data(raw)
+
+    [w] = result.warnings
+    assert w.warning_type == "Black Box Warning"
+    assert w.description == "Serious infections"
+    assert w.toxicity_class == "infectious disease"
+    assert w.country == "United States"
+    assert w.year == 2014
+    assert w.efo_id == "EFO_0005741"
+    [ae] = result.adverse_events
+    assert ae.name == "neutropenia"
+    assert ae.count == 42
+    assert ae.log_likelihood_ratio == 109.5
+    assert result.adverse_events_critical_value == 12.25
+
+
+def test_parse_target_data_paged_candidates_and_phenotypes(tmp_path):
+    """Drug candidates and mouse phenotypes come from their pages' rows."""
+    raw = _target_raw(
+        drug_candidates={
+            "count": 1,
+            "rows": [
+                {
+                    "id": "hash1",
+                    "maxClinicalStage": "PHASE_3",
+                    "drug": {
+                        "id": "CHEMBL999",
+                        "name": "TESTDRUG",
+                        "drugType": "Protein",
+                    },
+                    "diseases": [],
+                }
+            ],
+        },
+        mouse_phenotypes={
+            "count": 1,
+            "rows": [
+                {
+                    "modelPhenotypeId": "MP:0001234",
+                    "modelPhenotypeLabel": "test phenotype",
+                    "modelPhenotypeClasses": [
+                        {"id": "MP:000", "label": "test category"}
+                    ],
+                    "biologicalModels": [],
+                }
+            ],
+        },
+    )
+
+    result = OpenTargetsClient(cache_dir=tmp_path)._parse_target_data(raw)
+
+    [summary] = result.drug_summaries
+    assert summary.id == "hash1"
+    assert summary.drug_id == "CHEMBL999"
+    assert summary.drug_name == "testdrug"
+    assert summary.drug_type == "Protein"
+    assert summary.max_clinical_stage == "PHASE_3"
+    assert summary.diseases == []
+    [p] = result.mouse_phenotypes
+    assert p.phenotype_id == "MP:0001234"
+    assert p.phenotype_label == "test phenotype"
+    assert p.phenotype_categories == ["test category"]
+    assert p.biological_models == []
+
+
+_SHORT_PAGE = {"count": 3, "rows": []}
+_EMPTY_PAGE = {"count": 0, "rows": []}
+_EMPTY_AE = {"rows": [], "stats": {"criticalValue": None}}
+
+
+@pytest.mark.parametrize(
+    "parse, raw, field",
+    [
+        (
+            "_parse_drug_data",
+            _drug_raw(_SHORT_PAGE, _EMPTY_PAGE, _EMPTY_AE),
+            "indications",
+        ),
+        (
+            "_parse_drug_data",
+            _drug_raw(_EMPTY_PAGE, _SHORT_PAGE, _EMPTY_AE),
+            "drugWarnings",
+        ),
+        (
+            "_parse_target_data",
+            _target_raw(_SHORT_PAGE, _EMPTY_PAGE),
+            "drugAndClinicalCandidates",
+        ),
+        (
+            "_parse_target_data",
+            _target_raw(_EMPTY_PAGE, _SHORT_PAGE),
+            "mousePhenotypes",
+        ),
+    ],
+)
+def test_complete_page_raises_when_rows_truncated(tmp_path, parse, raw, field):
+    """A page that must be complete raises when count exceeds the rows returned."""
+    client = OpenTargetsClient(cache_dir=tmp_path)
+    with pytest.raises(DataSourceError, match=f"{field} returned 0 of 3 rows"):
+        getattr(client, parse)(raw)
+
+
+def test_parse_disease_drugs_raises_when_rows_truncated(tmp_path):
+    """Disease drug candidates must be complete too."""
+    client = OpenTargetsClient(cache_dir=tmp_path)
+    with pytest.raises(
+        DataSourceError, match="drugAndClinicalCandidates returned 0 of 3 rows"
+    ):
+        client._parse_disease_drugs(
+            {"disease": {"drugAndClinicalCandidates": _SHORT_PAGE}}
+        )
+
+
+async def test_get_target_evidences_requests_capped_page(tmp_path):
+    """Evidences request a 200-row page per pair; a larger count is the cap, not an error."""
+    client = OpenTargetsClient(cache_dir=tmp_path)
+    mock_gql = AsyncMock(
+        return_value={
+            "data": {
+                "target": {
+                    "evidences": {
+                        "count": 5000,
+                        "rows": [_evidence_row("EFO_A", "GoF", "protect")],
+                    }
+                }
+            }
+        }
+    )
+    with patch.object(client, "_graphql", mock_gql):
+        result = await client.get_target_evidences("ENSG00000000001", ["EFO_A"])
+
+    assert mock_gql.await_args.kwargs["variables"] == {
+        "id": "ENSG00000000001",
+        "efoIds": ["EFO_A"],
+        "size": 200,
+    }
+    [record] = result["EFO_A"]
+    assert record.disease_id == "EFO_A"
+    assert record.direction_on_target == "GoF"
+    assert record.direction_on_trait == "protect"
+
+
+async def test_get_target_evidences_skips_query_size_error_uncached(tmp_path, caplog):
+    """A pair failing with OT's query-size error returns [], logs a warning and is not cached; other pairs are kept."""
+    client = OpenTargetsClient(cache_dir=tmp_path)
+
+    async def fake_graphql(url, query, variables=None):
+        if variables["efoIds"] == ["MONDO_0005070"]:
+            raise DataSourceError(
+                "open_targets",
+                "GraphQL: ['bad response: Code: 62. DB::Exception: Max query size exceeded']",
+            )
+        return {
+            "data": {
+                "target": {
+                    "evidences": {"rows": [_evidence_row("EFO_A", "GoF", "protect")]}
+                }
+            }
+        }
+
+    mock_gql = AsyncMock(side_effect=fake_graphql)
+    with patch.object(client, "_graphql", mock_gql), caplog.at_level("WARNING"):
+        result = await client.get_target_evidences(
+            "ENSG00000157404", ["MONDO_0005070", "EFO_A"]
+        )
+        assert result["MONDO_0005070"] == []
+        assert len(result["EFO_A"]) == 1
+        assert mock_gql.await_count == 2
+
+        # Second call: EFO_A comes from cache, the skipped pair is fetched again.
+        await client.get_target_evidences("ENSG00000157404", ["MONDO_0005070", "EFO_A"])
+        assert mock_gql.await_count == 3
+        assert mock_gql.await_args.kwargs["variables"]["efoIds"] == ["MONDO_0005070"]
+
+    assert "too large for ENSG00000157404 x MONDO_0005070" in caplog.text
+
+
+async def test_get_target_evidences_other_graphql_error_raises(tmp_path):
+    """Any GraphQL error other than the query-size one still raises."""
+    client = OpenTargetsClient(cache_dir=tmp_path)
+    mock_gql = AsyncMock(
+        side_effect=DataSourceError(
+            "open_targets", "GraphQL: ['Query is too complex.']"
+        )
+    )
+    with patch.object(client, "_graphql", mock_gql):
+        with pytest.raises(DataSourceError, match="Query is too complex"):
+            await client.get_target_evidences("ENSG00000000001", ["EFO_A"])

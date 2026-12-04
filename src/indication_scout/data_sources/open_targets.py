@@ -22,9 +22,13 @@ from indication_scout.constants import (
     CLINICAL_STAGE_RANK,
     DEFAULT_CACHE_DIR,
     INTERACTION_TYPE_MAP,
+    OPEN_TARGETS_ADVERSE_EVENTS_PAGE_SIZE,
     OPEN_TARGETS_BASE_URL,
     OPEN_TARGETS_BASELINE_EXPRESSION_SIZE,
     OPEN_TARGETS_COMPETITOR_LOGIC_VERSION,
+    OPEN_TARGETS_COMPLETE_PAGE_SIZE,
+    OPEN_TARGETS_EVIDENCES_PAGE_SIZE,
+    OPEN_TARGETS_EVIDENCES_QUERY_SIZE_ERROR,
     OPEN_TARGETS_GTEX_DATASOURCE,
 )
 from indication_scout.data_sources.base_client import BaseClient, DataSourceError
@@ -482,7 +486,7 @@ class OpenTargetsClient(BaseClient):
                 tissue=row.get("tissueBiosampleFromSource"),
                 organ=(row.get("tissueBiosampleParent") or {}).get("biosampleName"),
                 median_tpm=row.get("median"),
-                specificity_score=row.get("specificity_score"),
+                specificity_score=row.get("specificityScore"),
             )
             for row in rows
             if row.get("datasourceId") == OPEN_TARGETS_GTEX_DATASOURCE
@@ -578,6 +582,10 @@ class OpenTargetsClient(BaseClient):
             )
             new_serialized: dict[str, list[dict[str, Any]]] = {}
             for efo_id, records in zip(missing, fresh, strict=True):
+                if records is None:
+                    # Skipped pair: no evidence this run, and left uncached so a later run refetches it.
+                    results[efo_id] = []
+                    continue
                 results[efo_id] = records
                 new_serialized[efo_id] = [r.model_dump() for r in records]
             _save_target_evidences(
@@ -588,13 +596,31 @@ class OpenTargetsClient(BaseClient):
 
     async def _fetch_evidences_single(
         self, target_id: str, efo_id: str
-    ) -> list[EvidenceRecord]:
-        """Fetch evidence records for a single (target, disease) pair (no cache)."""
-        data = await self._graphql(
-            self.BASE_URL,
-            EVIDENCES_QUERY,
-            variables={"id": target_id, "efoIds": [efo_id]},
-        )
+    ) -> list[EvidenceRecord] | None:
+        """Fetch evidence records for a single (target, disease) pair (no cache).
+
+        Returns None when OT fails the pair with its query-size server error (opentargets/issues#4770); any other error
+        raises.
+        """
+        try:
+            data = await self._graphql(
+                self.BASE_URL,
+                EVIDENCES_QUERY,
+                variables={
+                    "id": target_id,
+                    "efoIds": [efo_id],
+                    "size": OPEN_TARGETS_EVIDENCES_PAGE_SIZE,
+                },
+            )
+        except DataSourceError as e:
+            if OPEN_TARGETS_EVIDENCES_QUERY_SIZE_ERROR not in str(e):
+                raise
+            logger.warning(
+                "Open Targets evidences query too large for %s x %s; skipping this pair",
+                target_id,
+                efo_id,
+            )
+            return None
         raw_target = (data.get("data") or {}).get("target") or {}
         rows = (raw_target.get("evidences") or {}).get("rows") or []
 
@@ -610,7 +636,9 @@ class OpenTargetsClient(BaseClient):
             return [DrugSummary.model_validate(d) for d in cached]
 
         data = await self._graphql(
-            self.BASE_URL, DISEASE_DRUGS_QUERY, {"id": disease_id}
+            self.BASE_URL,
+            DISEASE_DRUGS_QUERY,
+            {"id": disease_id, "completeSize": OPEN_TARGETS_COMPLETE_PAGE_SIZE},
         )
         result = self._parse_disease_drugs(data["data"])
 
@@ -711,7 +739,11 @@ class OpenTargetsClient(BaseClient):
         data = await self._graphql(
             self.BASE_URL,
             DRUG_QUERY,
-            variables={"id": chembl_id},
+            variables={
+                "id": chembl_id,
+                "completeSize": OPEN_TARGETS_COMPLETE_PAGE_SIZE,
+                "aeSize": OPEN_TARGETS_ADVERSE_EVENTS_PAGE_SIZE,
+            },
         )
         raw_drug = data["data"]["drug"]
         if raw_drug is None:
@@ -726,7 +758,11 @@ class OpenTargetsClient(BaseClient):
         data = await self._graphql(
             self.BASE_URL,
             TARGET_QUERY,
-            variables={"id": target_id, "size": self.PAGE_SIZE},
+            variables={
+                "id": target_id,
+                "size": self.PAGE_SIZE,
+                "completeSize": OPEN_TARGETS_COMPLETE_PAGE_SIZE,
+            },
         )
         raw_target = data["data"]["target"]
         if raw_target is None:
@@ -818,7 +854,7 @@ class OpenTargetsClient(BaseClient):
                 year=w.get("year"),
                 efo_id=w.get("efoId"),
             )
-            for w in raw.get("drugWarnings", [])
+            for w in self._complete_rows(raw.get("drugWarnings"), "drugWarnings")
         ]
 
         indications = [
@@ -828,7 +864,7 @@ class OpenTargetsClient(BaseClient):
                 disease_name=(row["disease"]["name"] or "").lower(),
                 max_clinical_stage=row.get("maxClinicalStage"),
             )
-            for row in (raw.get("indications") or {}).get("rows", [])
+            for row in self._complete_rows(raw.get("indications"), "indications")
         ]
 
         adverse_events = [
@@ -845,9 +881,9 @@ class OpenTargetsClient(BaseClient):
             indications=indications,
             targets=targets,
             adverse_events=adverse_events,
-            adverse_events_critical_value=(raw.get("adverseEvents") or {}).get(
-                "criticalValue"
-            ),
+            adverse_events_critical_value=(
+                (raw.get("adverseEvents") or {}).get("stats") or {}
+            ).get("criticalValue"),
         )
 
     def _parse_target_data(self, raw: dict) -> TargetData:
@@ -867,10 +903,15 @@ class OpenTargetsClient(BaseClient):
             ],
             drug_summaries=[
                 self._parse_drug_summary(d)
-                for d in (raw.get("drugAndClinicalCandidates") or {}).get("rows", [])
+                for d in self._complete_rows(
+                    raw.get("drugAndClinicalCandidates"), "drugAndClinicalCandidates"
+                )
             ],
             mouse_phenotypes=[
-                self._parse_phenotype(p) for p in raw.get("mousePhenotypes", [])
+                self._parse_phenotype(p)
+                for p in self._complete_rows(
+                    raw.get("mousePhenotypes"), "mousePhenotypes"
+                )
             ],
             safety_liabilities=[
                 self._parse_safety_liability(sl)
@@ -1018,8 +1059,23 @@ class OpenTargetsClient(BaseClient):
     def _parse_disease_drugs(self, data: dict) -> list[DrugSummary]:
         """Parse disease drugs — one entry per drug."""
         disease = data.get("disease") or {}
-        rows = (disease.get("drugAndClinicalCandidates") or {}).get("rows", [])
+        rows = self._complete_rows(
+            disease.get("drugAndClinicalCandidates"), "drugAndClinicalCandidates"
+        )
         return [self._parse_drug_summary(row) for row in rows]
+
+    def _complete_rows(self, page: dict | None, field: str) -> list[dict]:
+        """Rows of a paged field that must be complete; raises when the page holds fewer rows than its count."""
+        if not page:
+            return []
+        rows = page.get("rows") or []
+        count = page.get("count")
+        if count is not None and count > len(rows):
+            raise DataSourceError(
+                self._source_name,
+                f"{field} returned {len(rows)} of {count} rows; raise OPEN_TARGETS_COMPLETE_PAGE_SIZE",
+            )
+        return rows
 
 
 # ------------------------------------------------------------------
@@ -1035,7 +1091,7 @@ query($q: String!) {
 """
 
 DRUG_QUERY = """
-query($id: String!) {
+query($id: String!, $completeSize: Int!, $aeSize: Int!) {
     drug(chemblId: $id) {
         id drugType
         maximumClinicalStage
@@ -1047,34 +1103,32 @@ query($id: String!) {
             }
         }
 
-        indications {
+        indications(page: {index: 0, size: $completeSize}) {
+            count
             rows {
                 id maxClinicalStage
                 disease { id name }
-                clinicalReports {
-                    id source clinicalStage
-                    title type trialOverallStatus trialLiterature { id type }
-                    drugs { drugFromSource drug { id name } }
-                    diseases { diseaseFromSource disease { id name } }
-                }
             }
         }
 
-        drugWarnings {
-            warningType description toxicityClass
-            country year efoId efoTerm
+        drugWarnings(page: {index: 0, size: $completeSize}) {
+            count
+            rows {
+                warningType description toxicityClass
+                country year efoId efoTerm
+            }
         }
 
-        adverseEvents(page: {index: 0, size: 100}) {
+        adverseEvents(page: {index: 0, size: $aeSize}) {
             rows { name count logLR }
-            criticalValue
+            stats { criticalValue }
         }
     }
 }
 """
 
 TARGET_QUERY = """
-query($id: String!, $size: Int!) {
+query($id: String!, $size: Int!, $completeSize: Int!) {
     target(ensemblId: $id) {
         id approvedSymbol approvedName functionDescriptions
 
@@ -1100,7 +1154,8 @@ query($id: String!, $size: Int!) {
             }
         }
 
-        drugAndClinicalCandidates {
+        drugAndClinicalCandidates(page: {index: 0, size: $completeSize}) {
+            count
             rows {
                 id maxClinicalStage
                 drug {
@@ -1113,21 +1168,18 @@ query($id: String!, $size: Int!) {
                     }
                 }
                 diseases { diseaseFromSource disease { id name } }
-                clinicalReports {
-                    id source clinicalStage
-                    title type trialOverallStatus trialLiterature { id type }
-                    drugs { drugFromSource drug { id name } }
-                    diseases { diseaseFromSource disease { id name } }
-                }
             }
         }
 
-        mousePhenotypes {
-            modelPhenotypeId modelPhenotypeLabel
-            modelPhenotypeClasses { id label }
-            biologicalModels {
-                allelicComposition geneticBackground
-                id literature
+        mousePhenotypes(page: {index: 0, size: $completeSize}) {
+            count
+            rows {
+                modelPhenotypeId modelPhenotypeLabel
+                modelPhenotypeClasses { id label }
+                biologicalModels {
+                    allelicComposition geneticBackground
+                    id literature
+                }
             }
         }
 
@@ -1156,7 +1208,7 @@ query BaselineExpression($id: String!, $size: Int!) {
       rows {
         datasourceId
         median
-        specificity_score
+        specificityScore
         tissueBiosampleFromSource
         tissueBiosampleParent { biosampleName }
       }
@@ -1184,9 +1236,9 @@ query($id: String!, $index: Int!, $size: Int!) {
 """
 
 EVIDENCES_QUERY = """
-query($id: String!, $efoIds: [String!]!) {
+query($id: String!, $efoIds: [String!]!, $size: Int!) {
     target(ensemblId: $id) {
-        evidences(efoIds: $efoIds, size: 200) {
+        evidences(efoIds: $efoIds, page: {index: 0, size: $size}) {
             rows {
                 datatypeId
                 score
@@ -1201,9 +1253,10 @@ query($id: String!, $efoIds: [String!]!) {
 """
 
 DISEASE_DRUGS_QUERY = """
-query($id: String!) {
+query($id: String!, $completeSize: Int!) {
     disease(efoId: $id) {
-        drugAndClinicalCandidates {
+        drugAndClinicalCandidates(page: {index: 0, size: $completeSize}) {
+            count
             rows {
                 id maxClinicalStage
                 drug {
@@ -1214,12 +1267,6 @@ query($id: String!) {
                             targets { id approvedSymbol }
                         }
                     }
-                }
-                clinicalReports {
-                    id source clinicalStage
-                    title type trialOverallStatus trialLiterature { id type }
-                    drugs { drugFromSource drug { id name } }
-                    diseases { diseaseFromSource disease { id name } }
                 }
             }
         }
