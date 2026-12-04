@@ -42,7 +42,7 @@ class TrialSignals(BaseModel):
     # Development-stage tier and the "what is still moving" line, both from judge_dev_stage over the relevant
     # trials; the supervisor renders them verbatim. dev_stage is one of: phase3_terminated_for_cause,
     # completed_phase3, active_phase3, phase3_unknown_status, completed_phase2, exploratory_phase4_only,
-    # early_phase, untested. active_programs is free text or "None active".
+    # early_phase, withdrawn_only, untested. active_programs is free text or "None active".
     dev_stage: str = "untested"
     active_programs: str = "None active"
 

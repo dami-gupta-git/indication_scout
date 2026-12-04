@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from indication_scout.agents.clinical_trials.clinical_trials_output import TrialSignals
 from indication_scout.models.model_clinical_trials import Trial
 from indication_scout.services.dev_stage import (
     DEV_STAGE_TIERS,
@@ -16,6 +17,7 @@ from indication_scout.services.dev_stage import (
     _has_completed_phase3_band,
     _parse_tier,
     _render_active_programs,
+    dev_stage_phrase,
     judge_dev_stage,
 )
 
@@ -485,3 +487,65 @@ async def test_judge_template_edit_is_separate_cache_entry(tmp_path, monkeypatch
     monkeypatch.setattr(dev_stage, "_STAGE_PROMPT", dev_stage._STAGE_PROMPT + " ")
     await judge_dev_stage(_T, tmp_path, drug="d", indication="i")
     assert mock.await_count == 2
+
+
+# --- Withdrawn trials (withdrawn before enrolling; no patient was dosed) ---
+
+
+@pytest.mark.parametrize(
+    "nct_id, phase, enrollment",
+    [
+        # sildenafil x major depressive disorder
+        ("NCT04344678", "Not Applicable", 0),
+        # duloxetine x parkinson disease
+        ("NCT02857244", "Phase 2", 0),
+        # humira x asthma: the registry still shows the planned enrollment
+        ("NCT00512863", "Phase 2", 272),
+    ],
+)
+async def test_judge_only_withdrawn_trials_is_withdrawn_only_without_llm(
+    tmp_path, nct_id, phase, enrollment
+):
+    """A pair whose only relevant trials were withdrawn is not 'early phase'; there is nothing to judge."""
+    trials = [
+        Trial(
+            nct_id=nct_id,
+            phase=phase,
+            overall_status="WITHDRAWN",
+            enrollment=enrollment,
+        )
+    ]
+    with patch(
+        "indication_scout.services.dev_stage.query_llm",
+        new=AsyncMock(return_value='{"tier": "early_phase", "reason": "r"}'),
+    ) as mock_llm:
+        j = await judge_dev_stage(trials, tmp_path, drug="d", indication="i")
+    assert j == StageJudgment(tier="withdrawn_only", active_programs="None active")
+    mock_llm.assert_not_awaited()
+
+
+async def test_judge_leaves_withdrawn_trial_out_of_the_stage_prompt(tmp_path):
+    """semaglutide x PCOS: a withdrawn Phase 1 beside a recruiting Phase 3. The stage rests on the Phase 3 alone."""
+    trials = [
+        Trial(nct_id="NCT06222437", phase="Phase 1", overall_status="WITHDRAWN"),
+        Trial(nct_id="NCT05819853", phase="Phase 3", overall_status="RECRUITING"),
+    ]
+    with patch(
+        "indication_scout.services.dev_stage.query_llm",
+        new=AsyncMock(return_value='{"tier": "active_phase3", "reason": "r"}'),
+    ) as mock_llm:
+        j = await judge_dev_stage(trials, tmp_path, drug="d", indication="i")
+    assert j == StageJudgment(
+        tier="active_phase3", active_programs="1 Phase 3 active (NCT05819853)"
+    )
+    prompt = mock_llm.await_args.args[0]
+    assert "- NCT05819853: phase=Phase 3, status=RECRUITING" in prompt
+    assert "NCT06222437" not in prompt
+
+
+def test_withdrawn_only_phrase():
+    assert "withdrawn_only" in DEV_STAGE_TIERS
+    assert (
+        dev_stage_phrase(TrialSignals(dev_stage="withdrawn_only"))
+        == "Only withdrawn trials on record (withdrawn before enrolling any patient)"
+    )

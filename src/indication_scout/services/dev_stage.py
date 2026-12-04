@@ -52,6 +52,7 @@ DEV_STAGE_PHRASE = {
         "development program for this indication)"
     ),
     "early_phase": "Early-phase only, no completed pivotal readout",
+    "withdrawn_only": "Only withdrawn trials on record (withdrawn before enrolling any patient)",
     "untested": "No relevant trials found among reviewed ClinicalTrials.gov records",
 }
 
@@ -388,6 +389,11 @@ def _none_active_line(trials: list[Trial]) -> str:
     return "None active"
 
 
+def _enrolling_trials(trials: list[Trial]) -> list[Trial]:
+    """Trials that are not WITHDRAWN. A withdrawn trial was stopped before enrolling, so it is no evidence of stage."""
+    return [t for t in trials if _normalize_status(t.overall_status) != "WITHDRAWN"]
+
+
 def _format_trials(trials: list[Trial]) -> str:
     return "\n".join(
         f"- {t.nct_id}: phase={t.phase or 'unknown'}, "
@@ -434,7 +440,9 @@ async def judge_dev_stage(
     only nct_id + phase + overall_status are sent to the model. The model's tier is cached per the
     fingerprint of the rendered prompt so a pair is judged once within the TTL window; the tier floor
     is applied on every call. Returns tier="untested" /
-    active_programs="None active" when there are no trials. On a parse failure the raw output
+    active_programs="None active" when there are no trials. WITHDRAWN trials are left out of the judgment and the
+    floor; when every relevant trial is withdrawn the tier is "withdrawn_only" and the model is not called. On a
+    parse failure the raw output
     is logged and the same safe floor is returned (never fabricates a higher tier).
     """
     # active_programs is ALWAYS deterministic (counting/listing NCTs is mechanical, not judgment).
@@ -442,10 +450,13 @@ async def judge_dev_stage(
     floor = StageJudgment(tier="untested", active_programs="None active")
     if not relevant_trials:
         return floor
+    stage_trials = _enrolling_trials(relevant_trials)
+    if not stage_trials:
+        return StageJudgment(tier="withdrawn_only", active_programs=active_programs)
 
     # Sorted so two orderings of the same trial set render the same prompt and share one cache entry.
     prompt = _STAGE_PROMPT.format(
-        trials=_format_trials(sorted(relevant_trials, key=lambda t: t.nct_id or ""))
+        trials=_format_trials(sorted(stage_trials, key=lambda t: t.nct_id or ""))
     )
     # drug/indication are included for cache readability only.
     cache_params = {
@@ -480,10 +491,10 @@ async def judge_dev_stage(
             indication,
             response,
         )
-        floor_tier = _enforce_tier_floor("untested", relevant_trials)
+        floor_tier = _enforce_tier_floor("untested", stage_trials)
         return StageJudgment(tier=floor_tier, active_programs=active_programs)
 
-    floored_tier = _enforce_tier_floor(tier, relevant_trials)
+    floored_tier = _enforce_tier_floor(tier, stage_trials)
     if floored_tier != tier:
         logger.warning(
             "judge_dev_stage: floored tier %r -> %r for %s x %s (deterministic invariant)",
