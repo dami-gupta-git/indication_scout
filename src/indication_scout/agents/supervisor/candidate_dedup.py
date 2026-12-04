@@ -244,22 +244,32 @@ def _apply_collapse(
 
     Sources merge to "both" when the collapsed entries came from different routes, matching the exact-match passes.
     An EFO ID pointing at a dropped key is repointed at the survivor so later ID lookups still resolve.
+    The survivor takes the earliest list slot of the group, so a collapse never demotes a disease the competitor
+    route ranked high.
     """
     survivor_name, survivor_source = allowed_diseases[survivor_key]
-    sources = {allowed_diseases[k][1] for k in [survivor_key, *dropped_keys]}
+    group = {survivor_key, *dropped_keys}
+    sources = {allowed_diseases[k][1] for k in group}
     if len(sources) > 1:
         survivor_source = "both"
-    allowed_diseases[survivor_key] = (survivor_name, survivor_source)
 
     collapsed: list[tuple[str, str]] = []
     for key in dropped_keys:
         if key == survivor_key:
             continue
-        dropped_name = allowed_diseases[key][0]
         for efo_id in [e for e, v in allowed_efo_ids.items() if v == key]:
             allowed_efo_ids[efo_id] = survivor_key
-        allowed_diseases.pop(key, None)
-        collapsed.append((dropped_name, survivor_name))
+        collapsed.append((allowed_diseases[key][0], survivor_name))
+
+    # Rebuild in place: the survivor goes where the group's first entry was; the group's other entries are dropped.
+    rebuilt: dict[str, tuple[str, DiseaseSource]] = {}
+    for key, value in allowed_diseases.items():
+        if key not in group:
+            rebuilt[key] = value
+        elif survivor_key not in rebuilt:
+            rebuilt[survivor_key] = (survivor_name, survivor_source)
+    allowed_diseases.clear()
+    allowed_diseases.update(rebuilt)
     return collapsed
 
 
@@ -273,8 +283,8 @@ def collapse_synonym_entries(
     Only exact synonyms collapse; parent/child pairs are left alone. Acts only where a group has two or more entries,
     so a lone entry is never renamed.
 
-    Survivor is the entry carrying the group's canonical name, else the earliest entry (competitor entries are
-    inserted in score order, so this keeps the best-ranked spelling). Sources merge to "both" when the entries came
+    Survivor is the entry carrying the group's canonical name, else the earliest entry. Either way it takes the
+    group's earliest list slot (competitor entries are inserted in score order, so this keeps the best rank). Sources merge to "both" when the entries came
     from different routes, and EFO IDs pointing at a dropped key are repointed at the survivor.
 
     Mutates both dicts in place. Returns (dropped_name, survivor_name) pairs in collapse order, for logging.

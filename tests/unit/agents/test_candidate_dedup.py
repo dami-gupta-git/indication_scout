@@ -308,6 +308,37 @@ def test_collapse_without_canonical_name_keeps_earliest_entry():
     assert efo_ids == {"EFO_0000530": "graft vs host disease"}
 
 
+def test_collapse_onto_late_canonical_entry_keeps_earliest_slot():
+    """A canonical-named survivor inserted late takes the slot of the group's top-ranked entry."""
+    allowed = {
+        "multiple myeloma": ("multiple myeloma", "competitor"),
+        "non-hodgkin lymphoma": ("non-hodgkin lymphoma", "competitor"),
+        "plasma cell myeloma": ("plasma cell myeloma", "mechanism"),
+        "breast cancer": ("breast cancer", "mechanism"),
+    }
+    efo_ids = {
+        "MONDO_0009693": "multiple myeloma",
+        "EFO_0005952": "non-hodgkin lymphoma",
+        "EFO_0001378": "plasma cell myeloma",
+        "MONDO_0007254": "breast cancer",
+    }
+
+    collapsed = collapse_synonym_entries(allowed, efo_ids)
+
+    assert collapsed == [("multiple myeloma", "plasma cell myeloma")]
+    assert list(allowed.items()) == [
+        ("plasma cell myeloma", ("plasma cell myeloma", "both")),
+        ("non-hodgkin lymphoma", ("non-hodgkin lymphoma", "competitor")),
+        ("breast cancer", ("breast cancer", "mechanism")),
+    ]
+    assert efo_ids == {
+        "MONDO_0009693": "plasma cell myeloma",
+        "EFO_0005952": "non-hodgkin lymphoma",
+        "EFO_0001378": "plasma cell myeloma",
+        "MONDO_0007254": "breast cancer",
+    }
+
+
 async def test_mechanism_merge_folds_alias_into_established_candidate():
     """A mechanism name the merge calls an alias folds into the existing candidate, which keeps its own name."""
     allowed = {
