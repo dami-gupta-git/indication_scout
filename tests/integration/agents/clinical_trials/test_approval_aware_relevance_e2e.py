@@ -39,7 +39,9 @@ _BUP_CUTOFF = date(2025, 1, 1)
 
 # A PAH trial that the systemic-hypertension query over-recalls for sildenafil. PAH is an approved
 # sildenafil indication, so under approved={PAH} it must be classified contaminated (TEST 1).
-_SILD_PAH_NCT = "NCT01181284"
+# NCT00430716: interventional sildenafil monotherapy in PAH, started 2008. Replaced NCT01181284 (2026-12-03), which the
+# registry records as observational and which no longer reaches the shown set.
+_SILD_PAH_NCT = "NCT00430716"
 # Therapeutic-intent mismatch (TEST 2): sildenafil studied FOR erectile dysfunction (approved) in a
 # HYPERTENSIVE population — hypertension is only the population, not the target => contaminated.
 _SILD_ED_IN_HTN_NCT = "NCT02620995"
