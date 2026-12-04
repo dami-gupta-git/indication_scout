@@ -36,7 +36,9 @@
     {
       "drug": "semaglutide",
       "disease": "stroke",
-      "aliases": ["stroke disorder"],
+      "aliases": [
+        "stroke disorder"
+      ],
       "decision": "valid",
       "rationale": "Registered acute-stroke treatment trials make this a legitimate candidate."
     },
@@ -142,7 +144,9 @@
     {
       "drug": "sildenafil",
       "disease": "stroke",
-      "aliases": ["stroke disorder"],
+      "aliases": [
+        "stroke disorder"
+      ],
       "decision": "valid",
       "rationale": "A dedicated registered treatment study supports an unapproved candidate."
     },
@@ -207,7 +211,7 @@
       "disease": "eisenmenger syndrome",
       "aliases": [],
       "decision": "invalid",
-      "rationale": "Eisenmenger syndrome is a form of pulmonary arterial hypertension, which sildenafil is already approved for, so it is an existing use under a narrower name rather than a repurposing opportunity. PROVISIONAL \u2014 labelled under time pressure, needs review."
+      "rationale": "Eisenmenger syndrome is a form of pulmonary arterial hypertension, which sildenafil is already approved for, so it is an existing use under a narrower name rather than a repurposing opportunity. PROVISIONAL — labelled under time pressure, needs review."
     },
     {
       "drug": "bupropion",
@@ -268,7 +272,9 @@
     {
       "drug": "bupropion",
       "disease": "stroke",
-      "aliases": ["stroke disorder"],
+      "aliases": [
+        "stroke disorder"
+      ],
       "decision": "unstable",
       "rationale": "Ranking-position instability, not a validated repurposing candidate: only intermittently reaches the top 5 across otherwise-unchanged runs."
     },
@@ -313,6 +319,32 @@
       "aliases": [],
       "decision": "unstable",
       "rationale": "Ranking-position instability, not a validated repurposing candidate: only intermittently reaches the top 5 across otherwise-unchanged runs."
+    },
+    {
+      "drug": "metformin",
+      "disease": "insulin resistance",
+      "aliases": [],
+      "decision": "invalid",
+      "rationale": "Insulin resistance is the physiological state treated by the approved type 2 diabetes use, not a separate indication. PROVISIONAL — assigned from general knowledge and the 2026-11-29 review, needs expert review."
+    },
+    {
+      "drug": "metformin",
+      "disease": "infertility",
+      "aliases": [
+        "female infertility"
+      ],
+      "decision": "valid",
+      "rationale": "Controlled human studies against placebo and clomiphene support an unapproved candidate. PROVISIONAL — assigned from general knowledge and the 2026-11-29 review, needs expert review."
+    },
+    {
+      "drug": "sildenafil",
+      "disease": "lower urinary tract symptom",
+      "aliases": [
+        "lower urinary tract symptoms",
+        "LUTS"
+      ],
+      "decision": "valid",
+      "rationale": "Sildenafil's label covers erectile dysfunction and pulmonary arterial hypertension, not lower urinary tract symptoms; several placebo-controlled RCTs support it. PROVISIONAL — assigned from general knowledge, needs expert review."
     }
   ]
 }
