@@ -169,7 +169,9 @@ async def test_trial_check_prompt_matches_baseline(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     model = AsyncMock(return_value="{}")
+    # The approved-use check goes to its own model through query_llm; the others to query_small_llm.
     monkeypatch.setattr(llm, "query_small_llm", model)
+    monkeypatch.setattr(llm, "query_llm", model)
 
     await _prompt_cases(tmp_path)[check]()
 

@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from indication_scout.config import get_settings
 from indication_scout.models.model_clinical_trials import PrimaryOutcome, Trial
 from indication_scout.services import llm, trial_approved_subtype
 from tests.unit.services.cached_llm_contract import (
@@ -34,7 +33,7 @@ async def test_trial_approved_subtype_cache_contract(
             "drug": "semaglutide",
             "disease": "heart failure",
             "approved": ["MASH", "obesity"],
-            "small_llm_model": get_settings().small_llm_model,
+            "llm_model": "claude-opus-5-5",
         },
         reply={"verdict": " APPROVED_SUBTYPE "},
         cached_value="approved_subtype",
@@ -45,6 +44,7 @@ async def test_trial_approved_subtype_cache_contract(
         scenario=scenario,
         tmp_path=tmp_path,
         monkeypatch=monkeypatch,
+        model="claude-opus-5-5",
     )
 
 
@@ -67,13 +67,14 @@ async def test_approved_subtype_cache_distinguishes_candidates(
             '{"verdict": "approved_subtype"}',
         ]
     )
-    monkeypatch.setattr(llm, "query_small_llm", model)
+    monkeypatch.setattr(llm, "query_llm", model)
     judge = trial_approved_subtype.judge_trials_approved_subtype
     approved = ["nicotine dependence"]
 
     for candidate, excluded in [("ADHD", False), ("nicotine dependence", True)]:
         result = await judge("bupropion", candidate, [trial], approved, tmp_path)
         assert result == {trial.nct_id: excluded}
+        assert model.await_args.kwargs == {"model": "claude-opus-5-5"}
         prompt = model.await_args.args[0]
         assert f"Candidate indication: {candidate}\n" in prompt
         assert all(outcome.measure in prompt for outcome in trial.primary_outcomes)

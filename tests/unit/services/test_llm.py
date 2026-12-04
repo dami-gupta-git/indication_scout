@@ -254,3 +254,48 @@ async def test_cached_small_llm_check_keys_on_prompt_and_model(
     assert await check(template.format(drug=drug), '{"verdict": "not_treats"}') == (
         ("not_treats", 1) if expect_call else ("treats", 0)
     )
+
+
+async def test_cached_small_llm_check_with_model_calls_that_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A per-check model sends the call through query_llm and keys the cache on that model, so an answer cached under
+    the small model is not reused.
+    """
+    parse, read = llm.fixed_set_readers("verdict", {"treats", "not_treats"})
+    monkeypatch.setattr(llm, "_small_model", "small-a")
+    small = AsyncMock(return_value='{"verdict": "treats"}')
+    big = AsyncMock(return_value='{"verdict": "not_treats"}')
+    monkeypatch.setattr(llm, "query_small_llm", small)
+    monkeypatch.setattr(llm, "query_llm", big)
+
+    async def check(model: str | None) -> str | None:
+        return await llm.cached_small_llm_check(
+            namespace="test_check",
+            cache_params={"key": "a"},
+            prompt="test prompt",
+            parse_reply=parse,
+            read_cache=read,
+            cache_dir=tmp_path,
+            log_label="test check",
+            model=model,
+        )
+
+    assert await check(None) == "treats"
+    assert await check("opus-x") == "not_treats"
+    assert await check("opus-x") == "not_treats"
+    small.assert_awaited_once_with("test prompt")
+    big.assert_awaited_once_with("test prompt", model="opus-x")
+    assert (
+        cache_get(
+            "test_check",
+            {
+                "key": "a",
+                "prompt_fingerprint": llm.prompt_fingerprint(
+                    "opus-x", "", "test prompt"
+                ),
+            },
+            tmp_path,
+        )
+        == "not_treats"
+    )

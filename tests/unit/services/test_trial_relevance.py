@@ -88,14 +88,14 @@ async def test_approved_subtype_cache_is_keyed_on_the_approved_list(tmp_path):
     yes = AsyncMock(
         return_value=json.dumps({"reason": "r", "verdict": "approved_subtype"})
     )
-    with patch("indication_scout.services.llm.query_small_llm", new=yes):
+    with patch("indication_scout.services.llm.query_llm", new=yes):
         assert await judge_trials_approved_subtype(
             "semaglutide", "heart failure", [TRIAL], ["MASH", "obesity"], tmp_path
         ) == {"NCT00000001": True}
     no = AsyncMock(
         return_value=json.dumps({"reason": "r", "verdict": "not_approved_subtype"})
     )
-    with patch("indication_scout.services.llm.query_small_llm", new=no):
+    with patch("indication_scout.services.llm.query_llm", new=no):
         # Same list in another order: served from the cache.
         assert await judge_trials_approved_subtype(
             "semaglutide", "heart failure", [TRIAL], ["obesity", "MASH"], tmp_path
@@ -110,7 +110,7 @@ async def test_approved_subtype_cache_is_keyed_on_the_approved_list(tmp_path):
 
 async def test_approved_subtype_with_no_approved_list_makes_no_call(tmp_path):
     llm = AsyncMock()
-    with patch("indication_scout.services.llm.query_small_llm", new=llm):
+    with patch("indication_scout.services.llm.query_llm", new=llm):
         assert await judge_trials_approved_subtype(
             "metformin", "prediabetes", [TRIAL], [], tmp_path
         ) == {"NCT00000001": False}
@@ -119,7 +119,7 @@ async def test_approved_subtype_with_no_approved_list_makes_no_call(tmp_path):
 
 async def test_approved_subtype_unreadable_answer_is_none(tmp_path):
     with patch(
-        "indication_scout.services.llm.query_small_llm",
+        "indication_scout.services.llm.query_llm",
         new=AsyncMock(return_value="not json"),
     ):
         assert await judge_trials_approved_subtype(

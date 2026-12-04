@@ -267,15 +267,16 @@ async def cached_small_llm_check[T](
     cache_dir: Path,
     log_label: str,
     semaphore: asyncio.Semaphore | None = None,
+    model: str | None = None,
 ) -> T | None:
     """Return a cached or judged value. A reply parser returns the value and its disk representation.
 
     The key carries the fingerprint of the rendered prompt and model, so an edit to the template or to the data formatted
-    into it misses the old entry.
+    into it misses the old entry. `model` sends the call to that model through `query_llm` instead of the small model.
     """
     cache_params = {
         **cache_params,
-        "prompt_fingerprint": prompt_fingerprint(_small_model, "", prompt),
+        "prompt_fingerprint": prompt_fingerprint(model or _small_model, "", prompt),
     }
     cached = read_cache(cache_get(namespace, cache_params, cache_dir))
     if cached is not None:
@@ -283,7 +284,10 @@ async def cached_small_llm_check[T](
 
     async with semaphore if semaphore is not None else nullcontext():
         try:
-            response = await query_small_llm(prompt)
+            if model is None:
+                response = await query_small_llm(prompt)
+            else:
+                response = await query_llm(prompt, model=model)
         except DataSourceError as exc:
             logger.warning("%s: LLM call failed: %s", log_label, exc)
             return None

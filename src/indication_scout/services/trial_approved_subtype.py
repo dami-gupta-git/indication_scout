@@ -50,7 +50,7 @@ async def judge_trials_approved_subtype(
             "drug": drug.strip().lower(),
             "disease": disease,
             "approved": approved,
-            "small_llm_model": _settings.small_llm_model,
+            "llm_model": _settings.approved_subtype_llm_model,
         }
         verdict = await cached_small_llm_check(
             namespace=APPROVED_SUBTYPE_NS,
@@ -70,6 +70,7 @@ async def judge_trials_approved_subtype(
             cache_dir=cache_dir,
             log_label=f"trial_approved_subtype: {drug} x {disease} / {trial.nct_id}",
             semaphore=semaphore,
+            model=_settings.approved_subtype_llm_model,
         )
         return trial.nct_id, None if verdict is None else verdict == "approved_subtype"
 

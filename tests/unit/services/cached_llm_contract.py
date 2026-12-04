@@ -41,28 +41,32 @@ async def assert_cached_check(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     accepts_wrong_cache: bool = False,
+    model: str | None = None,
 ) -> None:
     """Assert the caller's result, model calls and exact on-disk cache contract.
 
     ``params`` are the identity params; the key also carries the fingerprint of the prompt the caller sends, which a probe
-    call with an unusable reply (never cached) captures first.
+    call with an unusable reply (never cached) captures first. ``model`` is the model a caller sends its check to through
+    ``query_llm``; without it the check goes to ``query_small_llm``.
     """
+    query_name = "query_small_llm" if model is None else "query_llm"
+    call_kwargs = {} if model is None else {"model": model}
     probe = AsyncMock(return_value=json.dumps(invalid_reply))
-    monkeypatch.setattr(llm_service, "query_small_llm", probe)
-    monkeypatch.setattr(module, "query_small_llm", probe, raising=False)
+    monkeypatch.setattr(llm_service, query_name, probe)
+    monkeypatch.setattr(module, query_name, probe, raising=False)
     await invoke()
     assert list(tmp_path.rglob("*.json")) == []
     prompt = probe.await_args.args[0]
     params = {
         **params,
         "prompt_fingerprint": llm_service.prompt_fingerprint(
-            llm_service._small_model, "", prompt
+            model or llm_service._small_model, "", prompt
         ),
     }
 
     llm = AsyncMock(return_value=json.dumps(reply))
-    monkeypatch.setattr(llm_service, "query_small_llm", llm)
-    monkeypatch.setattr(module, "query_small_llm", llm, raising=False)
+    monkeypatch.setattr(llm_service, query_name, llm)
+    monkeypatch.setattr(module, query_name, llm, raising=False)
     path = tmp_path / namespace / f"{cache_key(namespace, params)}.json"
 
     if scenario == "wrong_cache":
@@ -97,7 +101,7 @@ async def assert_cached_check(
         return
 
     assert await invoke() == result
-    llm.assert_awaited_once_with(prompt)
+    llm.assert_awaited_once_with(prompt, **call_kwargs)
     assert list(tmp_path.rglob("*.json")) == [path]
     entry = json.loads(path.read_text())
     datetime.fromisoformat(entry.pop("cached_at"))
