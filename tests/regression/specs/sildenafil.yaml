@@ -8,8 +8,16 @@
 # gold_standard/sildenafil_2026-12-02_21-20-57.json (registry lookup also matches the disease name in the title), then
 # 2026-12-03 to gold_standard/sildenafil_2026-12-03_21-15-38.json (withdrawn trials no longer count toward the stage; major
 # depressive disorder, whose only trial NCT04344678 was withdrawn before enrolment, reads as only withdrawn trials on
-# record). Each assertion encodes a domain-meaningful invariant a
-# regression must NOT flip.
+# record), then 2026-12-03 to gold_standard/sildenafil_2026-12-03_23-59-39.json (Open Targets 26.12, approved-use trial
+# check on Opus 5.5). Known wrong in this golden, not pinned: hypertensive disorder counts pulmonary-hypertension trials
+# (NCT00492531, sickle cell disease; NCT05201144, newborns with diaphragmatic hernia) as evidence, and its closure rests
+# on the first; the trial-target check accepts pulmonary hypertension under the "hypertensive disorder" umbrella. Each
+# assertion encodes a domain-meaningful invariant a regression must NOT flip.
+#
+# Shift at the 2026-12-03 Open Targets 26.12 re-pin: 26.12 drops infertility, stroke and coronary artery disorder from
+# tadalafil's PDE5A candidates, so infertility falls from 9th to 41st in the competitor order, past the 16-slot
+# investigation cap. COPD is no longer a candidate. Their ranking, harm and strength anchors are removed; infertility
+# stays a surfaced candidate.
 #
 # Shift at the 2026-11-17 re-pin: Eisenmenger syndrome is no longer a candidate. The FDA approval mapping labels it
 # approved (pulmonary arterial hypertension associated with congenital heart disease is within the Revatio
@@ -62,10 +70,6 @@ required_in_ranked:
   - bucket: ranking
     indication: raynaud disease
   - bucket: ranking
-    indication: infertility
-  - bucket: ranking
-    indication: chronic obstructive pulmonary disease
-  - bucket: ranking
     indication: covid-19
 
 candidate_set_contains:
@@ -74,7 +78,6 @@ candidate_set_contains:
     - heart failure
     - raynaud disease
     - infertility
-    - chronic obstructive pulmonary disease
     - covid-19
     - benign prostatic hyperplasia
 
@@ -123,28 +126,12 @@ safety_severity:
   - indication: covid-19
     allowed: [serious]
 
-# Disease-specific harm flag — the indication-scoped literature reports a harm for sildenafil in each
-# of these contexts (worsened gas exchange in COPD). The Eisenmenger pin (sudden death, PMID 17822253) was dropped: the case report does not
-# attribute the death to sildenafil, and the author-attribution rule (2026-09-08) rejects it. The
-# heart-failure pin was dropped on 2026-09-10: the per-paper harm judge v2 grades PMID 25782985
-# (contractility reduced vs placebo) as "safety_assessed_only".
-indication_harm:
-  - indication: chronic obstructive pulmonary disease
-    expected: true
-  # Headache with sildenafil in women treated for infertility is a known mild side effect, not an indication-specific
-  # harm (harm check rules of 2026-11-26).
-  - indication: infertility
-    expected: false
-
 # Drug-level collapsed safety signal must surface (empty = collapse regression).
 drug_safety:
   summary_present: true
 
-# Strength ceilings from the independent-trial cap (2026-11-26): no controlled trial behind either pair.
-# Alzheimer disease rests on observational studies and animal work; stroke on one observational study and one
-# gerbil study.
+# Strength ceiling from the independent-trial cap (2026-11-26): no controlled trial behind the pair. Alzheimer disease
+# rests on observational studies and animal work.
 max_strength:
   - indication: alzheimer disease
-    at_most: weak
-  - indication: stroke disorder
     at_most: weak

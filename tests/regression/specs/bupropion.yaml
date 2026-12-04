@@ -6,7 +6,10 @@
 # trials admitted by the trial target gate), then to gold_standard/bupropion_2026-11-26_16-54-30.json (strength capped by
 # independent trials, trial exclusion reasons, prompt-fingerprint caches, first report of parallel trials graded
 # primary), then to gold_standard/bupropion_2026-12-02_21-21-07.json (registry lookup also matches the disease name in
-# the title; no stage changed). Each assertion encodes a
+# the title; no stage changed), then to gold_standard/bupropion_2026-12-03_23-53-27.json (Open Targets 26.12, approved-use trial check on Opus 5.5: the
+# "multiple sclerosis symptom measurement" candidate is gone, fatigue and methamphetamine dependence are investigated,
+# and parkinson disease falls from 9th to 41st in the competitor order, past the 16-slot investigation cap). Each
+# assertion encodes a
 # domain-meaningful invariant — a fact about bupropion's evidence base that a regression must NOT
 # silently flip.
 #
@@ -173,12 +176,6 @@ indication_harm:
 # Drug-level collapsed safety signal must surface (empty = collapse regression).
 drug_safety:
   summary_present: true
-
-# Strength ceilings from the independent-trial cap (2026-11-26): the evidence cannot support more.
-# Parkinson disease rests on one uncontrolled 20-patient study (PMID 6431314).
-max_strength:
-  - indication: parkinson disease
-    at_most: weak
 
 # Exclusion reasons recorded by the trial relevance checks (2026-11-26). NCT02893371 is an observational record
 # covering ~30 drugs that the registry says was entered in error; it must stay out on its study type.

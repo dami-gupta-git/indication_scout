@@ -6,10 +6,16 @@
 # gold_standard/metformin_2026-11-26_15-28-48.json (strength capped by independent trials, trial exclusion reasons,
 # prompt-fingerprint caches, first report of parallel trials graded primary), then 2026-12-02 to
 # gold_standard/metformin_2026-12-02_21-27-29.json (registry lookup also matches the disease name in the title; heart
-# failure reads Phase 2/Phase 3 completed after the stage-floor fix). Known gaps in this golden, not pinned: the
+# failure reads Phase 2/Phase 3 completed after the stage-floor fix; known gaps in that golden, not pinned: the
 # 50-trial enrollment cap drops previously relevant trials from insulin resistance, polycystic ovary syndrome and breast
-# cancer; three withdrawn trials count as relevant (miscarriage, infertility). Each assertion encodes a domain-meaningful invariant a
-# regression must NOT flip.
+# cancer; three withdrawn trials count as relevant (miscarriage, infertility)), then 2026-12-04 to
+# gold_standard/metformin_2026-12-03_23-59-01.json (Open Targets 26.12; the approved-use trial check runs on Opus 5.5).
+# Each assertion encodes a domain-meaningful invariant a regression must NOT flip.
+#
+# Shift at the 2026-12-04 Open Targets 26.12 re-pin: heart failure falls from 4th to 51st in the competitor order and
+# sepsis from 8th to 37th, both past the 16-slot investigation cap, and obesity is no longer a candidate. Their ranking,
+# candidate, safety and strength anchors are removed. Prediabetes syndrome, gestational diabetes, endometrial cancer and
+# liver disorder are investigated instead.
 #
 # Shift at the 2026-11-17 re-pin, all from Open Targets release 26.09 or the investigation cap, not from code:
 # hepatic steatosis, prediabetes syndrome and cardiovascular disorder are no longer metformin candidates, so their
@@ -69,8 +75,6 @@ required_in_ranked:
   - bucket: ranking
     indication: polycystic ovary syndrome
   - bucket: ranking
-    indication: heart failure
-  - bucket: ranking
     indication: breast cancer
   - bucket: ranking
     indication: miscarriage
@@ -87,7 +91,6 @@ candidate_set_contains:
     - preeclampsia
     - atherosclerosis
     - polycystic ovary syndrome
-    - obesity
     - metabolic syndrome
     - breast cancer
     - gestational diabetes
@@ -127,14 +130,7 @@ required_pmids_cited:
 safety_severity:
   - indication: polycystic ovary syndrome
     allowed: [black_box, serious]
-  - indication: heart failure
-    allowed: [black_box, serious]
 
 # Drug-level collapsed safety signal must surface (empty = collapse regression).
 drug_safety:
   summary_present: true
-
-# Strength ceilings from the independent-trial cap (2026-11-26): sepsis rests on observational studies only.
-max_strength:
-  - indication: sepsis
-    at_most: weak
