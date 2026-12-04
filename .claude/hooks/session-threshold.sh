@@ -46,6 +46,7 @@ sections. Format in skills/session.md.
 
 Then: has anything been *settled* since the last entry that is expensive to rediscover and invisible
 from the code? Gotchas, decisions whose reasoning leaves no trace in the repo (including decisions
-not to build something), and standing rules all qualify. If so, append it to for_me/findings.md.
+not to build something), and standing rules all qualify. If so, add it as the next numbered entry:
+a short version in for_me/findings.md and the full text under the same number in for_me/findings_details.md.
 Most of the time the answer is nothing — that is the normal outcome, not a failure.
 EOF

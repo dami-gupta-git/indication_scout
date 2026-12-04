@@ -23,10 +23,10 @@ At the start of every session, for context, first read these files
 
 ## Findings Workflow
 
-- When a non-obvious finding is confirmed (API behaviour, naming discrepancy, architectural decision, pattern, project rule), append it to `for_me/findings.md` under the appropriate section with a date. Items should be short and to-the-point.
+- When a non-obvious finding is confirmed (API behaviour, naming discrepancy, architectural decision, pattern, project rule), add it as the next numbered entry under the appropriate section with a date, in two places: a one- or two-sentence version in `for_me/findings.md`, and the full text under the same number and title in `for_me/findings_details.md`. Numbers run across the whole file and are never reused.
 - The test is that it must be expensive to rediscover *and* invisible from the code. Gotchas, decisions whose reasoning leaves no trace (including decisions not to build something), and standing rules qualify. Anything the code or git history already tells you does not.
 - Write only what is settled. A hypothesis that survived one test is not a finding — it needs verification across many cases, not one.
-- `for_me/findings.md` is the single source of truth for findings, decisions, and patterns — not `MEMORY.md`.
+- `for_me/findings.md` and `for_me/findings_details.md` are the single source of truth for findings, decisions, and patterns — not `MEMORY.md`.
 
 ## Project State Workflow
 
