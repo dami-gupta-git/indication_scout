@@ -14228,7 +14228,7 @@
           "indication_harm_pmids": [],
           "indication_harm_findings": []
         },
-        "summary": "Strong evidence supports sildenafil repurposing for lower urinary tract symptoms (LUTS), particularly in men with benign prostatic hyperplasia (BPH). Multiple randomized controlled trials and meta-analyses demonstrate significant improvements in IPSS scores, storage and voiding subscores, and quality of life. The PDE5 inhibitor mechanism (smooth muscle relaxation via cGMP elevation) is biologically plausible for both bladder outlet and detrusor dysfunction. Safety signals include headache, dyspnoea, and fluid retention per FAERS pharmacovigilance data."
+        "summary": "Strong evidence supports sildenafil repurposing for lower urinary tract symptoms (LUTS), particularly in men with benign prostatic hyperplasia (BPH). PDE5 inhibition relaxes smooth muscle in the bladder neck and prostate via the NO/cGMP pathway, improving urinary flow and reducing LUTS scores. Safety signals include headache, dyspnoea, and fluid retention per FAERS pharmacovigilance data."
       },
       "clinical_trials": {
         "search": {
@@ -15714,7 +15714,7 @@
           "indication_harm_pmids": [],
           "indication_harm_findings": []
         },
-        "summary": "Sildenafil in coronary artery disorder: moderate, mixed evidence. PDE5 inhibition improves coronary vasodilation and reduces ischemic burden in some studies, but safety concerns (headache, dyspnoea, fluid retention) and hemodynamic risks in CAD patients warrant caution. No strong clinical trial evidence for repurposing."
+        "summary": "Evidence strength: moderate, direction: mixed"
       },
       "clinical_trials": {
         "search": {
@@ -17271,7 +17271,7 @@
           "indication_harm_pmids": [],
           "indication_harm_findings": []
         },
-        "summary": "Sildenafil in stroke disorder: weak supporting evidence from retrieved abstracts. Safety signals include headache, dyspnoea, and fluid retention from FAERS pharmacovigilance data."
+        "summary": "Sildenafil in stroke disorder: weak supporting evidence from PubMed abstracts. Safety signals include headache, dyspnoea, and fluid retention from FAERS pharmacovigilance data."
       },
       "clinical_trials": {
         "search": {
@@ -20648,7 +20648,7 @@
           "indication_harm_pmids": [],
           "indication_harm_findings": []
         },
-        "summary": "Evidence synthesis complete for sildenafil in chronic kidney disease."
+        "summary": "Evidence synthesis complete for sildenafil in chronic kidney disease. Strength: weak, direction: supports. Safety signals identified from FAERS include headache, dyspnoea, fluid retention, and pulmonary hypertension associations."
       },
       "clinical_trials": {
         "search": {
@@ -22676,9 +22676,9 @@
             "sildenafil"
           ]
         },
-        "summary": "One relevant trial has been identified for sildenafil in major depressive disorder. NCT04344678 was a Not Applicable–phase study titled 'The Phosphodiesterase 5 Inhibitor Sildenafil as an Adjunct to Antidepressants in Major Depressive Disorder Patients,' which was withdrawn due to institutional and funding constraints before any participants were enrolled. No additional relevant trials are currently on record for this indication.",
+        "summary": "One trial is on record for sildenafil in major depressive disorder: NCT04344678, a Not Applicable-phase study titled 'The Phosphodiesterase 5 Inhibitor Sildenafil as an Adjunct to Antidepressants in Major Depressive Disorder Patients.' This trial was withdrawn before enrolling any patients due to institutional and funding constraints.",
         "closure": "live",
-        "closure_reason": "The only relevant trial was withdrawn for operational reasons (institutional and funding constraints), not for safety or benefit:risk concerns, so no real negative has been established.",
+        "closure_reason": "The sole trial was withdrawn for operational reasons (institutional and funding constraints) before any patient was enrolled, which does not constitute a negative efficacy or safety finding.",
         "relevant_nct_ids": [
           "NCT04344678"
         ],
@@ -22703,19 +22703,19 @@
           "phase3_terminated_for_cause": false,
           "terminated_phase3_nct_ids": [],
           "superseded_registrations": {},
-          "dev_stage": "early_phase",
+          "dev_stage": "withdrawn_only",
           "active_programs": "None active"
         }
       },
       "blurb": {
-        "stage": "Early-phase only, no completed pivotal readout",
+        "stage": "Only withdrawn trials on record (withdrawn before enrolling any patient)",
         "literature": "weak, supports, animal/in-vitro only",
-        "blocker": "Evidence gap — hypothesis rests entirely on preclinical data with no human clinical validation, and no trials are currently active.",
+        "blocker": "Evidence limited to preclinical animal studies with no active clinical trials and no current registered development programme for this indication.",
         "active_programs": "None active",
-        "key_risk": "Preclinical antidepressant effects may not translate to humans, leaving the hypothesis unconfirmed at any clinical stage.",
+        "key_risk": "Preclinical antidepressant signals may not translate to efficacy in humans, leaving the hypothesis entirely unvalidated in clinical populations.",
         "verdict": "Live but bottlenecked",
         "watch": "",
-        "prose": "Sildenafil has shown antidepressant-like activity in a rodent model of treatment-resistant depression, with modulation of BDNF, monoamines, and corticosterone, but this support remains weak as it is confined to animal work with no human trial data. The one relevant registered trial was withdrawn for operational rather than scientific or safety reasons, keeping the signal live, though no trials are currently active to advance it."
+        "prose": "The repurposing hypothesis for sildenafil in major depressive disorder remains live, supported by rodent preclinical data showing antidepressant-like effects and relevant neurobiological modulation, though the sole registered trial was withdrawn before enrolment for operational reasons rather than any efficacy or safety concern. No trials are currently active and no human clinical data exist to confirm the preclinical findings, leaving the signal dependent on future clinical investigation to advance."
       }
     },
     {
@@ -39704,8 +39704,8 @@
           "unreviewed_records": 82,
           "coverage_complete": false,
           "relevant_by_status": {
-            "COMPLETED": 2,
-            "TERMINATED": 1
+            "TERMINATED": 1,
+            "COMPLETED": 2
           }
         },
         "completed_coverage": {
@@ -39742,8 +39742,8 @@
               "max_phase": "Phase 4",
               "trial_count": 3,
               "statuses": [
-                "RECRUITING",
-                "NOT_YET_RECRUITING"
+                "NOT_YET_RECRUITING",
+                "RECRUITING"
               ],
               "total_enrollment": 422,
               "most_recent_start": "2027-07-15"
@@ -42959,8 +42959,8 @@
           "coverage_complete": true,
           "relevant_by_status": {
             "COMPLETED": 1,
-            "UNKNOWN": 1,
-            "RECRUITING": 1
+            "RECRUITING": 1,
+            "UNKNOWN": 1
           }
         },
         "completed_coverage": {
@@ -44520,7 +44520,7 @@
           "indication_harm_pmids": [],
           "indication_harm_findings": []
         },
-        "summary": "Sildenafil in Duchenne Muscular Dystrophy: Moderate evidence, direction contradicts repurposing hypothesis."
+        "summary": "Sildenafil in Duchenne Muscular Dystrophy: Evidence synthesis complete. Moderate evidence strength with a contradicting direction based on retrieved PubMed abstracts and safety signals."
       },
       "clinical_trials": {
         "search": {
@@ -45604,8 +45604,8 @@
               "max_phase": "Phase 3",
               "trial_count": 2,
               "statuses": [
-                "RECRUITING",
-                "ACTIVE_NOT_RECRUITING"
+                "ACTIVE_NOT_RECRUITING",
+                "RECRUITING"
               ],
               "total_enrollment": 109,
               "most_recent_start": "2026-09-01"
@@ -45689,8 +45689,8 @@
               "max_phase": "Phase 2",
               "trial_count": 2,
               "statuses": [
-                "RECRUITING",
-                "NOT_YET_RECRUITING"
+                "NOT_YET_RECRUITING",
+                "RECRUITING"
               ],
               "total_enrollment": 104,
               "most_recent_start": "2026-08"
@@ -46897,7 +46897,7 @@
             }
           ]
         },
-        "summary": "Sildenafil in Acute Kidney Injury: Evidence synthesis complete. Moderate evidence contradicts repurposing. Safety signals include organ dysfunction risk in AKI patients. See EvidenceSummary for full details."
+        "summary": "Evidence synthesis complete for sildenafil in acute kidney injury."
       },
       "clinical_trials": {
         "search": {
@@ -49899,7 +49899,7 @@
     "acute kidney injury",
     "endothelial dysfunction"
   ],
-  "summary": "Candidates assessed for sildenafil:\n\n1. raynaud disease — strong RCT-level literature, supports; Phase 3 completed\n2. heart failure — strong RCT-level literature, mixed; Phase 3 completed\n3. infertility — strong literature, supports; Phase 2/Phase 3 completed (no standalone Phase 3)\n4. covid-19 — moderate literature, mixed; Phase 3 on record (status unknown), Phase 1/Phase 2 completed\n5. lower urinary tract symptom — strong literature, supports; no CT.gov registry trials found (off-registry evidence)\n6. coronary artery disorder — moderate literature, mixed; no relevant trials found in reviewed registry records\n7. stroke disorder — weak literature, supports; early-phase only, one terminated trial\n8. alzheimer disease — weak literature, supports; no relevant trials found in reviewed registry records\n9. chronic kidney disease — weak literature, supports (animal/in-vitro only); no relevant trials found in reviewed registry records\n10. major depressive disorder — weak literature, supports (animal/in-vitro only); withdrawn trials only, never dosed a patient\n11. hypertensive disorder — strong literature, supports; early-phase only (Phase 1 highest), safety signal reported\n12. chronic obstructive pulmonary disease — strong literature, contradicts (drug tested and failed); Phase 2 completed, no Phase 3, safety signal present\n13. duchenne muscular dystrophy — moderate literature, contradicts; Early Phase 1 completed, no Phase 2 or Phase 3\n14. acute kidney injury — moderate literature, contradicts; no relevant trials found in reviewed registry records, safety signal reported\n15. endothelial dysfunction\nClosed signals: hypertensive disorder, chronic obstructive pulmonary disease, duchenne muscular dystrophy, acute kidney injury\nEvidence gate exclusions: astrocytoma (excluding glioblastoma) — 0 relevant trials and no usable literature signal (direction=none, study_count=0)",
+  "summary": "Candidates assessed for sildenafil:\n\n1. raynaud disease — strong RCT-level literature, supports; Phase 3 completed\n2. heart failure — strong RCT-level literature, mixed; Phase 3 completed, Phase 4 activity on record\n3. infertility — strong RCT-level literature, supports; Phase 2/Phase 3 completed (no standalone Phase 3)\n4. covid-19 — moderate literature, mixed; Phase 3 on record (status unknown), Phase 1/Phase 2 highest completed phase\n5. lower urinary tract symptom — strong literature, supports; no CT.gov trials found (off-registry evidence likely)\n6. coronary artery disorder — moderate literature, mixed; no CT.gov trials found\n7. stroke disorder — weak literature, supports; early-phase only, 1 terminated trial on record\n8. alzheimer disease — weak literature, supports; no CT.gov trials found\n9. chronic kidney disease — weak literature, supports; animal/in-vitro only, no CT.gov trials found\n10. major depressive disorder — weak literature, supports; animal/in-vitro only, withdrawn only (no patients dosed)\n11. hypertensive disorder — strong literature, supports; early-phase only (Phase 1 highest), safety signal reported\n12. chronic obstructive pulmonary disease — strong RCT-level literature, contradicts (drug tested and failed); Phase 2 completed, safety signal present\n13. duchenne muscular dystrophy — moderate literature, contradicts (drug tested and failed); Early Phase 1 completed\n14. acute kidney injury — moderate literature, contradicts (drug reported to cause or worsen condition); no CT.gov trials found, safety signal reported\n15. endothelial dysfunction\nClosed signals: hypertensive disorder, chronic obstructive pulmonary disease, duchenne muscular dystrophy, acute kidney injury\nEvidence gate exclusions: astrocytoma (excluding glioblastoma) — 0 relevant trials and no usable literature signal (direction=none, study_count=0)",
   "date_before": null,
   "is_investigate": false,
   "drug_safety_summary": "Open Targets/FAERS pharmacovigilance signals: headache (logLR 774.6; 1212 reports), pulmonary arterial hypertension (logLR 620.1; 252 reports), dyspnoea (logLR 538.0; 1041 reports), pulmonary hypertension (logLR 458.5; 234 reports), fluid retention (logLR 424.2; 284 reports). These are reporting associations, not proof of causation.",

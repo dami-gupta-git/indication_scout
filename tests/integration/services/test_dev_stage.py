@@ -76,7 +76,7 @@ _CASES = [
     (
         "withdrawn_phase3_never_ran",
         [_t("NCT_A", "Phase 3", "Withdrawn")],
-        {"early_phase", "untested"},
+        {"withdrawn_only"},
     ),
     (
         "unknown_status_phase3",

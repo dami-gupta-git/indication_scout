@@ -896,7 +896,7 @@ async def test_finalize_does_not_treat_unresolved_trial_query_as_zero_evidence()
 
 async def test_fact_critic_flags_withdrawn_only_pair():
     """A pair whose ONLY on-record trial is withdrawn must surface a WITHDRAWN-before-enrolling
-    clause in the critic FACT — dev_stage stays untested (withdrawn is orthogonal). Guards the
+    clause in the critic FACT beside the withdrawn_only dev_stage. Guards the
     humira×asthma misorder: a withdrawn-only pair must not read as a live registered trial.
     """
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
@@ -904,12 +904,12 @@ async def test_fact_critic_flags_withdrawn_only_pair():
     allowed_diseases["asthma"] = ("asthma", "competitor")
     findings_local["asthma"] = {
         "literature": _make_lit("weak", 1, 1, direction="supports"),
-        # 1 trial total, all withdrawn; no completed/terminated; dev_stage untested.
+        # 1 trial total, all withdrawn; no completed/terminated; dev_stage withdrawn_only.
         "clinical_trials": _make_ct(
             1,
             0,
             0,
-            signals=TrialSignals(dev_stage="untested"),
+            signals=TrialSignals(dev_stage="withdrawn_only"),
             by_status={"WITHDRAWN": 1},
         ),
     }
@@ -936,8 +936,11 @@ async def test_fact_critic_flags_withdrawn_only_pair():
         )
 
     assert "WITHDRAWN before enrolling" in captured["prompt"]
-    # dev_stage untouched: the withdrawn clause is additive, not a stage override.
-    assert "dev_stage = untested" in captured["prompt"]
+    # The withdrawn clause is additive to the stage, not a stage override.
+    assert (
+        "dev_stage = withdrawn_only (Only withdrawn trials on record (withdrawn before enrolling any patient))"
+        in captured["prompt"]
+    )
 
 
 async def test_fact_critic_accepts_repairs_after_prose_reasoning():
