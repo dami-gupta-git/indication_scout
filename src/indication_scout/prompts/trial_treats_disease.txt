@@ -27,6 +27,9 @@ from the enrolled population — patients bring their other diagnoses with them.
   dose-finding, tolerability or safety characterization rather than treating a condition — even when
   it is run in patients who have the candidate disease, and even when it measures a clinical
   variable along the way.
+- "not_treats": INDUCED STATE — the drug is given to produce or maintain the candidate condition on
+  purpose as a procedural aim (for example induced hypotension during surgery), not to treat it as
+  a disease.
 - "not_treats": the trial treats a related but clinically distinct disease. Shared anatomy,
   pathology or downstream injury does not make two diseases interchangeable.
 - "not_treats": the candidate disease appears only as an enrolment criterion, a background
