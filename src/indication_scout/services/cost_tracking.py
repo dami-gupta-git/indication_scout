@@ -31,9 +31,9 @@ class ModelPrices:
     cache_read: Decimal
 
 
-PRICE_TABLE_VERIFIED_DATE = "2026-09-12"
+PRICE_TABLE_VERIFIED_DATE = "2026-12-04"
 
-# Anthropic Claude API list prices verified on 2026-09-12. Unknown models are
+# Anthropic Claude API list prices verified on 2026-12-04. Unknown models are
 # recorded by token count but do not receive an inferred monetary cost.
 MODEL_PRICES: dict[str, ModelPrices] = {
     "claude-sonnet-4-6": ModelPrices(
@@ -49,6 +49,13 @@ MODEL_PRICES: dict[str, ModelPrices] = {
         cache_write_5m=Decimal("6.25"),
         cache_write_1h=Decimal("10"),
         cache_read=Decimal("0.50"),
+    ),
+    "claude-opus-5-5": ModelPrices(
+        input=Decimal("4"),
+        output=Decimal("20"),
+        cache_write_5m=Decimal("5"),
+        cache_write_1h=Decimal("8"),
+        cache_read=Decimal("0.20"),
     ),
 }
 
