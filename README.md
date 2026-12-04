@@ -168,7 +168,7 @@ Required environment variables:
 | `OPENFDA_API_KEY` | No | OpenFDA API key |
 | `LLM_MODEL` | No | Primary LLM model (default: `claude-sonnet-4-6`) |
 | `SMALL_LLM_MODEL` | No | Lightweight LLM model (default: `claude-sonnet-4-6`) |
-| `BIG_LLM_MODEL` | No | Heavyweight LLM model (default: `claude-opus-4-6`) |
+| `BIG_LLM_MODEL` | No | Heavyweight LLM model (default: `claude-opus-5-5`) |
 | `EMBEDDING_MODEL` | No | Embedding model (default: `FremyCompany/BioLORD-2023`) |
 | `SEED_REPORTS_ENABLED` | No | Serve a committed seed report instead of running the agents (default: `true`); set `false` to force every request through the live pipeline |
 | `TRACING_ENABLED` | No | Opt-in OpenTelemetry → Langfuse tracing (default: `false`); `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` accompany it |

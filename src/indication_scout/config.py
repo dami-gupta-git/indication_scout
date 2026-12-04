@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     # LLM Settings
     llm_model: str = "claude-sonnet-4-6"
     small_llm_model: str = "claude-sonnet-4-6"
-    big_llm_model: str = "claude-opus-4-6"
+    big_llm_model: str = "claude-opus-5-5"
     llm_model_opus_5_5: str = "claude-opus-5-5"
     # The approved-use trial check runs on this model, not small_llm_model: Sonnet 4.6 flipped its verdict on STEP-HFpEF
     # between runs; Opus 5.5 answered the same on every repeat over the cached cases (2026-12-03).
