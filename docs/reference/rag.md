@@ -24,11 +24,11 @@ the most relevant papers, not just keyword matches.
 ## Architecture
 
 Implemented as `RetrievalService` in `services/retrieval.py`, orchestrated by `runners/rag_runner.py`.
-Processes a drug across its top disease indications (capped at `settings.literature_top_k`).
+Processes a drug across its top disease indications (capped at `settings.competitor_candidate_cap`).
 `RetrievalService.get_drug_competitors(chembl_id, date_before)` fetches raw competitor data from
 `OpenTargetsClient` (which returns `CompetitorRawData`), uses an LLM call (`merge_duplicate_diseases`
 in `services/disease_helper.py`) to deduplicate disease names, removes overly broad terms, sorts by
-competitor count, and slices to the top `literature_top_k`. It returns `dict[str, set[str]]`
+competitor count, and slices to the top `competitor_candidate_cap`. It returns `dict[str, set[str]]`
 (disease name → set of competitor drug names).
 
 ```
@@ -37,7 +37,7 @@ Drug name
   v
 RetrievalService.get_drug_competitors  -->  raw data from OpenTargetsClient
   |                                          + LLM merge/dedup
-  |                                          + sort + top-literature_top_k slice
+  |                                          + sort + top-competitor_candidate_cap slice
   v
 RetrievalService.build_drug_profile    -->  DrugProfile (name, synonyms, targets, mechanisms, ATC)
   |

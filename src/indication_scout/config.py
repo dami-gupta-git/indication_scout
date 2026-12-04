@@ -100,8 +100,10 @@ class Settings(BaseSettings):
     db_pool_size: int
     db_max_overflow: int
 
+    # Competitor candidates: the merged competitor-disease list is cut to this many, ranked by competitor count.
+    competitor_candidate_cap: int
+
     # Literature / RAG
-    literature_top_k: int
     # Literature screening switches. Deep screening off reads a fixed window of LITERATURE_SHALLOW_DEPTH papers instead
     # of the adaptive screen to LITERATURE_SCREEN_MAX_DEPTH; recent pass off appends no recent papers.
     literature_deep_screening: bool

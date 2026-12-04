@@ -140,6 +140,8 @@ tests/
 - Always use the **logging** module; never use `print()` (including in tests).
 - Use `logging.getLogger(__name__)` or follow the existing `indication_scout.<module>` naming convention.
 - Do not remove existing code unless explicitly asked.
+- When a change replaces code, delete the old version. Do not keep it alongside the new one as a wrapper, alias, or
+  compatibility path for old callers; move every caller to the new code instead.
 - Do not refactor or "clean up" code unless explicitly asked.
 - Prioritize **correctness** and safety over speed or brevity of implementation.
 - Prefer small, incremental changes over large rewrites, unless explicitly requested.

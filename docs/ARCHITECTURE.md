@@ -501,7 +501,7 @@ Settings:
     # Tunable limits (no defaults — must be present in .env.constants)
     default_timeout: float
     default_max_retries: int
-    literature_top_k: int
+    competitor_candidate_cap: int
     pubmed_max_results: int
     pubmed_search_default_max_results: int
     pubmed_esummary_batch_size: int

@@ -1,4 +1,9 @@
-"""Retrieval service: PubMed fetch/embed/cache and semantic search via pgvector."""
+"""Retrieval service: a drug's competitor candidate diseases and drug profile, and the literature pipeline.
+
+The competitor candidates come from Open Targets with the model merge of duplicate names; the drug profile from Open
+Targets and ChEMBL. The literature pipeline writes PubMed queries, fetches, embeds and caches abstracts, searches them
+via pgvector, and has the model judge papers and summarise the evidence.
+"""
 
 import asyncio
 import calendar
@@ -908,7 +913,7 @@ class AbstractResult(BaseModel):
 
 
 class RetrievalService:
-    """Stateful retrieval service bound to a specific cache directory.
+    """Competitor candidates, drug profile and literature pipeline for a drug, bound to a specific cache directory.
 
     Instantiate with the appropriate cache_dir for the calling context
     (e.g. DEFAULT_CACHE_DIR for production, TEST_CACHE_DIR for tests).
@@ -1022,7 +1027,7 @@ class RetrievalService:
         sorted_data = dict(
             sorted(top_40.items(), key=lambda item: len(item[1]), reverse=True)
         )
-        top_15 = dict(list(sorted_data.items())[: _settings.literature_top_k])
+        top_15 = dict(list(sorted_data.items())[: _settings.competitor_candidate_cap])
         for disease in top_15:
             # Read back by DrugSafetyService.safety_search (services/drug_safety.py); keep the namespace and key shape identical.
             cache_set(
