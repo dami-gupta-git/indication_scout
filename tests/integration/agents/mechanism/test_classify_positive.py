@@ -41,7 +41,7 @@ from indication_scout.agents.mechanism.mechanism_candidates import (
         # NEGATIVE (contraindication).
         (
             "ENSG00000142319",
-            "Orphanet_238455",
+            "MONDO_0013150",
             "INHIBITOR",
             False,
             "inhibitor vs. LoF-driven infantile dystonia-parkinsonism = contraindication",
@@ -51,7 +51,7 @@ from indication_scout.agents.mechanism.mechanism_candidates import (
         # call it correctly).
         (
             "ENSG00000142319",
-            "Orphanet_238455",
+            "MONDO_0013150",
             "AGONIST",
             True,
             "agonist vs. LoF-driven infantile dystonia-parkinsonism = aligned",
