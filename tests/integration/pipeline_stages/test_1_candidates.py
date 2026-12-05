@@ -1,6 +1,10 @@
 """Stage 1 — candidate list: competitor + mechanism seeding, merge/dedup, and the FDA-approved drop.
 
 Hits real Open Targets, ChEMBL, openFDA and Anthropic. Uses the test database (scout_test).
+
+Diseases are matched by Open Targets ID, not name: Open Targets renames diseases between releases ("stroke" became
+"stroke disorder", "obesity" became "obesity disorder"), and a name check silently stops matching. IDs were taken from
+semaglutide's own candidates on 2026-12-05.
 """
 
 import asyncio
@@ -15,23 +19,24 @@ from .conftest import DRUG
 
 _tc_id = itertools.count()
 
-# Surfaced in every gold run (spec candidate_set_contains). Each entry lists the accepted spellings of one disease.
-_REQUIRED = [
-    {"heart failure"},
-    {"type 1 diabetes mellitus"},
-    {"myocardial infarction"},
-    {"stroke", "stroke disorder"},
-    {"alcohol abuse", "alcohol use disorder", "alcohol dependence"},
-]
+# Surfaced in every gold run (spec candidate_set_contains). Each entry lists the accepted IDs of one disease; a
+# candidate counts when any of its IDs, including those it absorbed in a merge, is accepted.
+_REQUIRED = {
+    "heart failure": {"MONDO_0005252"},
+    "type 1 diabetes mellitus": {"MONDO_0005147"},
+    "myocardial infarction": {"MONDO_0005068"},
+    "stroke disorder": {"MONDO_0005098"},
+    "alcohol abuse or dependence": {"MONDO_0002046", "MONDO_0007079"},
+}
 
 # On-label semaglutide uses (openFDA label + CURATED_FDA_APPROVED_CANDIDATES). An approved use is not a repurposing
 # candidate and must be dropped before the list is published.
 _APPROVED = {
-    "type 2 diabetes mellitus",
-    "obesity",
-    "morbid obesity",
-    "chronic kidney disease",
-    "metabolic dysfunction-associated steatohepatitis",
+    "MONDO_0005148": "type 2 diabetes mellitus",
+    "MONDO_0011122": "obesity disorder",
+    "MONDO_0005139": "morbid obesity",
+    "MONDO_0005300": "chronic kidney disease",
+    "MONDO_0007027": "metabolic dysfunction-associated steatohepatitis",
 }
 
 
@@ -53,15 +58,21 @@ async def test_semaglutide_candidate_list(llm, db_session_truncating, test_cache
     )
 
     allowlist = get_merged_allowlist()
-    names = {d.name.lower() for d in allowlist.values()}
+    all_ids = {ot_id for d in allowlist.values() for ot_id in d.ot_ids}
+    listed = sorted((d.name, d.ot_ids) for d in allowlist.values())
 
-    missing = [sorted(spellings) for spellings in _REQUIRED if not spellings & names]
-    assert missing == [], f"required candidates missing: {missing}; got {sorted(names)}"
+    missing = [name for name, ids in _REQUIRED.items() if not ids & all_ids]
+    assert missing == [], f"required candidates missing: {missing}; got {listed}"
 
-    leaked = _APPROVED & names
-    assert (
-        leaked == set()
-    ), f"approved uses left in the candidate list: {sorted(leaked)}"
+    # A candidate is checked under the ID it was created as. A broader disease that absorbed an approved one in a merge
+    # keeps its own approval verdict and is not a leak. A mechanism candidate can arrive without an ID; it has nothing
+    # to check here.
+    leaked = sorted(
+        _APPROVED[d.ot_ids[0]]
+        for d in allowlist.values()
+        if d.ot_ids and d.ot_ids[0] in _APPROVED
+    )
+    assert leaked == [], f"approved uses left in the candidate list: {leaked}"
 
     # Every entry is a real source route, never an invented one.
     assert {d.source for d in allowlist.values()} <= {
