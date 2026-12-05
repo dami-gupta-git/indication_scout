@@ -115,6 +115,11 @@ brought up to date on 2026-12-05; the fix is to store Open Targets IDs and match
 - Four entries have no exact Open Targets record and need a decision: premenstrual dysphoric disorder (fluoxetine,
   sarafem) and scabies (ivermectin) have none; heart failure with reduced and with preserved ejection fraction
   (empagliflozin) are closest to systolic and diastolic heart failure.
+- Tests have the same weakness: integration tests and the regression specs (`candidate_set_contains`,
+  `required_in_ranked`, `forbidden_in_ranked`, their `aliases` lists) match diseases by name, so a rename can hide a
+  regression. Semaglutide's candidate-list test forbade "obesity" while the candidate is now "obesity disorder". Move
+  them to Open Targets IDs taken from real candidates, not from search alone. The semaglutide pipeline-stage candidate
+  test is the first (branch `pipeline-stage-ids`).
 
 ## 8. Disease merge joins a parent into its subtype: metformin prediabetes (2026-12-05)
 
