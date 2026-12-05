@@ -67,7 +67,7 @@ from indication_scout.services.disease_helper import (
     load_same_diseases,
     merge_duplicate_diseases,
     resolve_mesh_id,
-    save_same_diseases,
+    save_same_disease_pair,
 )
 from indication_scout.services.embeddings import embed_async
 from indication_scout.services.llm import (
@@ -996,32 +996,24 @@ class RetrievalService:
             if raw["disease_efo_ids"].get(name)
         }
 
-        # Duplicates only; approved uses are removed by the candidate stage's approval check.
-        groups = await merge_duplicate_diseases(list(diseases))
-
-        for group in groups:
-            # The kept name comes first; it may be a new name, not on the list yet.
-            names = [n.lower() for n in group]
-            if not names:
+        # Duplicates only; approved uses are removed by the candidate stage's approval check. Each pair the model calls
+        # the same disease is recorded by Open Targets ID; the merge below then reads this run's pairs with earlier ones.
+        for name_a, name_b in await merge_duplicate_diseases(list(diseases)):
+            a, b = name_a.lower(), name_b.lower()
+            if a == b or a not in diseases or b not in diseases:
+                logger.warning(
+                    "get_drug_competitors: ignoring merge pair not on the list for %s: %r, %r",
+                    chembl_id,
+                    name_a,
+                    name_b,
+                )
                 continue
-            keep = names[0]
-            present = list(dict.fromkeys(n for n in names if n in diseases))
-            if not present:
-                continue
-            # Record the group as "same" pairs, by the IDs of the names in it, before any absorbing.
-            save_same_diseases(
-                [raw["disease_efo_ids"][n] for n in present], self.cache_dir
+            save_same_disease_pair(
+                diseases[a].ot_ids[0], diseases[b].ot_ids[0], self.cache_dir
             )
-            # A kept name already on the list keeps its place (ties keep their order in the sort); a new name goes last.
-            if keep not in diseases:
-                diseases[keep] = new_disease(keep, [])
-            survivor = diseases[keep]
-            for name in present:
-                if name != keep:
-                    survivor.absorb(diseases.pop(name))
 
-        # A disease also joins an earlier one when every pair of their IDs was recorded as the same disease on an earlier
-        # run. Never on one shared link alone: that would chain diseases nobody compared.
+        # A disease joins an earlier one, which keeps its name, only when every pair of their IDs is recorded as the same
+        # disease. Never on one shared link alone: that would chain diseases nobody compared.
         same: dict[str, set[str]] = {}
         merged: list[Disease] = []
         for disease in diseases.values():

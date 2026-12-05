@@ -254,7 +254,7 @@ async def test_merge_duplicate_diseases_parses_response_formats(
             ["narcolepsy", "narcolepsy-cataplexy syndrome"]
         )
         mock_llm.assert_awaited_once()
-        assert result == [["narcolepsy", "narcolepsy-cataplexy syndrome"]]
+        assert result == [("narcolepsy", "narcolepsy-cataplexy syndrome")]
 
 
 async def test_merge_duplicate_diseases_raises_on_invalid_json():
@@ -779,7 +779,9 @@ async def test_resolve_mesh_id_does_not_cache_failures(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "bad_response",
     [
-        '["narcolepsy"]',  # groups are not lists
+        '["narcolepsy"]',  # pairs are not lists
+        '[["narcolepsy"]]',  # one name, not a pair
+        '[["narcolepsy", "narcolepsy-cataplexy syndrome", "cataplexy"]]',  # a group of three, not a pair
         '[["narcolepsy", 3]]',  # a name is not a string
         '{"merge": {}}',  # an object, not an array
     ],
@@ -870,14 +872,14 @@ async def test_match_approved_indications_skips_the_model_without_approvals():
 
 
 def test_same_disease_pairs_are_recorded_both_ways(tmp_path):
-    """Saving a group records every pair in both directions and adds to what was there."""
+    """Saving a pair records it under both IDs and adds to what was there."""
     from indication_scout.services.disease_helper import (
         load_same_diseases,
-        save_same_diseases,
+        save_same_disease_pair,
     )
 
-    save_same_diseases(["MONDO_A", "MONDO_B"], tmp_path)
-    save_same_diseases(["MONDO_A", "MONDO_C"], tmp_path)
+    save_same_disease_pair("MONDO_A", "MONDO_B", tmp_path)
+    save_same_disease_pair("MONDO_A", "MONDO_C", tmp_path)
 
     assert load_same_diseases("MONDO_A", tmp_path) == {"MONDO_B", "MONDO_C"}
     assert load_same_diseases("MONDO_B", tmp_path) == {"MONDO_A"}

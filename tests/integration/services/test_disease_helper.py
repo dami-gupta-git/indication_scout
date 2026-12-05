@@ -151,6 +151,84 @@ async def test_multiple_drug_disease_normalizer(disease, drug, required_keyword)
             set(),
             {"glioma", "malignant glioma", "low grade glioma"},
         ),
+        # Broad-and-narrow pairs the merge wrongly joined on bupropion's competitor list (2026-12-04) stay apart.
+        # Cognitive impairment and cognitive disorder are one disease; memory impairment is a narrower kind.
+        (
+            {"cognitive impairment", "memory impairment", "cognitive disorder"},
+            {frozenset({"cognitive impairment", "cognitive disorder"})},
+            {"cognitive impairment", "memory impairment"},
+        ),
+        (
+            {"back pain", "low back pain"},
+            set(),
+            {"back pain", "low back pain"},
+        ),
+        (
+            {"osteoarthritis", "osteoarthritis, knee"},
+            set(),
+            {"osteoarthritis", "osteoarthritis, knee"},
+        ),
+        (
+            {
+                "attention deficit-hyperactivity disorder",
+                "attention deficit hyperactivity disorder, inattentive type",
+            },
+            set(),
+            {
+                "attention deficit-hyperactivity disorder",
+                "attention deficit hyperactivity disorder, inattentive type",
+            },
+        ),
+        # A longer mixed list, as in a real run: true duplicates merge, broad-and-narrow pairs and unrelated diseases
+        # stay apart. d4 holds one name from each expected merge plus every other name.
+        (
+            {
+                "cognitive impairment",
+                "cognitive disorder",
+                "memory impairment",
+                "hypertension",
+                "high blood pressure",
+                "chronic obstructive pulmonary disease",
+                "copd",
+                "back pain",
+                "low back pain",
+                "osteoarthritis",
+                "osteoarthritis, knee",
+                "attention deficit-hyperactivity disorder",
+                "attention deficit hyperactivity disorder, inattentive type",
+                "migraine",
+                "migraine with aura",
+                "psoriasis",
+                "plaque psoriasis",
+                "gout",
+                "asthma",
+                "schizophrenia",
+            },
+            {
+                frozenset({"cognitive impairment", "cognitive disorder"}),
+                frozenset({"hypertension", "high blood pressure"}),
+                frozenset({"chronic obstructive pulmonary disease", "copd"}),
+            },
+            {
+                "cognitive impairment",
+                "memory impairment",
+                "hypertension",
+                "chronic obstructive pulmonary disease",
+                "back pain",
+                "low back pain",
+                "osteoarthritis",
+                "osteoarthritis, knee",
+                "attention deficit-hyperactivity disorder",
+                "attention deficit hyperactivity disorder, inattentive type",
+                "migraine",
+                "migraine with aura",
+                "psoriasis",
+                "plaque psoriasis",
+                "gout",
+                "asthma",
+                "schizophrenia",
+            },
+        ),
     ],
 )
 async def test_merge_duplicate_diseases(d1, d3, d4):

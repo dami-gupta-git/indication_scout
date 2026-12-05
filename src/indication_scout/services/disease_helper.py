@@ -161,11 +161,10 @@ async def llm_normalize_disease_batch(raw_terms: list[str]) -> dict[str, str]:
 async def merge_duplicate_diseases(
     diseases: list[str],
     model: str | None = None,
-) -> list[list[str]]:
-    """Ask the big LLM which disease names are the same condition.
+) -> list[tuple[str, str]]:
+    """Ask the big LLM which pairs of disease names are the same condition, each pair judged on its own.
 
-    Returns one list per group of duplicates, the name to keep first; not cached. Raises DataSourceError on an unparseable
-    reply, so a failure never passes as "nothing to merge".
+    Not cached. Raises DataSourceError on an unparseable reply, so a failure never passes as "nothing to merge".
     """
     prompt = (
         (_PROMPTS_DIR / "merge_diseases.txt").read_text().format(disease_names=diseases)
@@ -184,23 +183,26 @@ async def merge_duplicate_diseases(
             "no JSON array found",
         )
     if not all(
-        isinstance(group, list) and all(isinstance(n, str) for n in group)
-        for group in parsed
+        isinstance(pair, list)
+        and len(pair) == 2
+        and all(isinstance(n, str) for n in pair)
+        for pair in parsed
     ):
         raise DataSourceError(
             "llm",
-            f"merge_duplicate_diseases: reply for {len(diseases)} diseases is not a list of lists of names",
+            f"merge_duplicate_diseases: reply for {len(diseases)} diseases is not a list of name pairs",
         )
-    return parsed
+    return [(a, b) for a, b in parsed]
 
 
-def save_same_diseases(ot_ids: list[str], cache_dir: Path) -> None:
-    """Record that every pair of these Open Targets disease IDs is the same disease."""
-    for ot_id in ot_ids:
+def save_same_disease_pair(ot_id_a: str, ot_id_b: str, cache_dir: Path) -> None:
+    """Record that these two Open Targets disease IDs are the same disease, under each ID."""
+    for ot_id, other in ((ot_id_a, ot_id_b), (ot_id_b, ot_id_a)):
         known = set(cache_get(SAME_DISEASE_NS, {"ot_id": ot_id}, cache_dir) or [])
-        updated = known | {other for other in ot_ids if other != ot_id}
-        if updated != known:
-            cache_set(SAME_DISEASE_NS, {"ot_id": ot_id}, sorted(updated), cache_dir)
+        if other not in known:
+            cache_set(
+                SAME_DISEASE_NS, {"ot_id": ot_id}, sorted(known | {other}), cache_dir
+            )
 
 
 def load_same_diseases(ot_id: str, cache_dir: Path) -> set[str]:

@@ -1,4 +1,4 @@
-You are a biomedical disease name normalizer. Given a list of disease names, identify groups of names that refer to the same medical condition under different names.
+You are a biomedical disease name normalizer. Given a list of disease names, identify pairs of names that refer to the same medical condition under different names.
 
 ============================================================================
 HARD PROHIBITION — READ BEFORE ANY MERGE DECISION
@@ -42,32 +42,32 @@ When in doubt about parent vs subtype, keep them separate.
 ============================================================================
 
 Rules (apply these only AFTER the prohibition above is satisfied):
-- Group names that refer to the SAME condition, even if one is a symptom and the other is a diagnosis
-- "weight loss" and "overweight body mass index status" and "obesity" are the SAME condition
+- Pair names that refer to the SAME condition
 - "hyperglycemia" and "abnormal glucose tolerance" are the SAME condition (do NOT add "type 2 diabetes" — that's a distinct disease entity, see prohibition above)
 - "narcolepsy" and "narcolepsy-cataplexy syndrome" are the SAME condition
-- "pheochromocytoma" and "paraganglioma" and "adrenal gland pheochromocytoma" are the SAME condition
-- Do NOT group related but distinct conditions (e.g. "neuropathic pain" and "chronic pain" are different)
-- Choose the most standard clinical name as the canonical name
+- Do NOT pair related but distinct conditions (e.g. "neuropathic pain" and "chronic pain" are different)
+- Judge each pair on its own. If three names are all the same condition, list all three pairs; never assume two names are the same because each is the same as a third.
 
 Disease names: {disease_names}
 
-Return JSON only, no explanation: an array with one inner array per group of names that are the same condition, the most standard clinical name first. Copy each name exactly as it appears in the list. Omit names that have no duplicates. If there are no groups, return [].
+First, for each pair you are considering, explain in one or two sentences whether the two names are the same condition, and check it against the prohibition above: if one name is a broader or narrower kind of the other, they are not the same.
+
+Then end your reply with the JSON: an array with one inner array of exactly two names per pair that is the same condition. Copy each name exactly as it appears in the list. If there are no pairs, return [].
 
 Format:
 [
-  ["canonical_name", "alias1", "alias2"]
+  ["name_a", "name_b"]
 ]
 
 Worked example demonstrating the parent/subtype prohibition:
-Input disease_names: ["fatty liver disease", "steatohepatitis", "obesity", "weight loss"]
+Input disease_names: ["fatty liver disease", "steatohepatitis", "myocardial infarction", "heart attack"]
 Correct output:
 [
-  ["obesity", "weight loss"]
+  ["myocardial infarction", "heart attack"]
 ]
 WRONG output (do NOT do this):
 [
   ["fatty liver disease", "steatohepatitis"],
-  ["obesity", "weight loss"]
+  ["myocardial infarction", "heart attack"]
 ]
 The wrong output collapses the parent (fatty liver disease) with its subtype (steatohepatitis), which is forbidden.

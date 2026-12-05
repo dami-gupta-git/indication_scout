@@ -325,8 +325,8 @@ async def merge_mechanism_entries(
     and exact name, so the same disease under a second name survives as its own candidate. This runs the merge over
     the full list.
 
-    Only groups with at least one mechanism-sourced entry are applied; competitor names were decided upstream. The
-    survivor is the non-mechanism entry when the group has one.
+    Only cards with at least one mechanism-sourced entry are applied; competitor names were decided upstream. The
+    survivor is the non-mechanism entry when the card has one.
 
     A merge failure leaves every candidate in place, at the cost of a duplicate name.
     """
@@ -348,10 +348,29 @@ async def merge_mechanism_entries(
         )
         return []
 
+    same: set[frozenset[str]] = set()
+    for name_a, name_b in result:
+        a, b = name_a.lower().strip(), name_b.lower().strip()
+        if a != b and a in allowed_diseases and b in allowed_diseases:
+            same.add(frozenset({a, b}))
+
+    # A name joins an earlier card only when the model paired it with every name already on that card. Never on one
+    # shared link alone: given only A-B and A-C, C stays apart from A and B because B-C was never judged.
+    paired = {k for pair in same for k in pair}
+    cards: list[list[str]] = []
+    for key in allowed_diseases:
+        if key not in paired:
+            continue
+        card = next(
+            (c for c in cards if all(frozenset({m, key}) in same for m in c)), None
+        )
+        if card is None:
+            cards.append([key])
+        else:
+            card.append(key)
+
     collapsed: list[tuple[str, str]] = []
-    for group in result:
-        keys = [k for k in (n.lower().strip() for n in group) if k in allowed_diseases]
-        keys = list(dict.fromkeys(keys))
+    for keys in cards:
         if len(keys) < 2 or not any(k in mechanism_keys for k in keys):
             continue
 

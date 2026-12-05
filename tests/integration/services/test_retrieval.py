@@ -1021,23 +1021,24 @@ async def test_synthesize_merges_same_trial_reports_only(svc):
 
 
 async def test_get_drug_competitors_returns_merged_diseases_with_their_ids(svc):
-    """Bupropion's competitor list: "narcolepsy-cataplexy syndrome" is folded into "narcolepsy", which keeps both Open
-    Targets IDs; every disease has an ID, and the list is ranked by pooled rival-drug count."""
+    """Bupropion's competitor list: "narcolepsy" is folded into "narcolepsy-cataplexy syndrome", which Open Targets lists
+    first and which keeps both IDs; every disease has an ID, and the list is ranked by pooled rival-drug count.
+    """
     from indication_scout.data_sources.open_targets import OpenTargetsClient
     from indication_scout.models.model_disease import Disease
     from indication_scout.services.retrieval import rival_drugs
 
     diseases = await svc.get_drug_competitors("CHEMBL894")
 
-    [narcolepsy] = [d for d in diseases if d.name == "narcolepsy"]
+    [narcolepsy] = [d for d in diseases if d.name == "narcolepsy-cataplexy syndrome"]
     assert narcolepsy == Disease(
-        internal_id="C0018",
-        name="narcolepsy",
-        ot_ids=["MONDO_0021107", "MONDO_0016158"],
-        aliases=["narcolepsy-cataplexy syndrome"],
+        internal_id="C0009",
+        name="narcolepsy-cataplexy syndrome",
+        ot_ids=["MONDO_0016158", "MONDO_0021107"],
+        aliases=["narcolepsy"],
         source="competitor",
     )
-    assert "narcolepsy-cataplexy syndrome" not in [d.name for d in diseases]
+    assert "narcolepsy" not in [d.name for d in diseases]
     assert all(d.ot_ids for d in diseases)
     assert len(diseases) == get_settings().competitor_candidate_cap
 

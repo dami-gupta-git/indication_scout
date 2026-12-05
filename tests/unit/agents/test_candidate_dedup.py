@@ -365,6 +365,50 @@ async def test_mechanism_merge_folds_alias_into_established_candidate():
     }
 
 
+@pytest.mark.parametrize(
+    "merge_result, expected_collapsed, expected_allowed",
+    [
+        # Only A-B and A-C judged: C never joins the card holding A and B, because B-C was never judged.
+        (
+            [("a disease", "b disease"), ("a disease", "c disease")],
+            [("b disease", "a disease")],
+            {
+                "a disease": ("a disease", "both"),
+                "c disease": ("c disease", "mechanism"),
+            },
+        ),
+        # All three pairs judged: one card.
+        (
+            [
+                ("a disease", "b disease"),
+                ("a disease", "c disease"),
+                ("b disease", "c disease"),
+            ],
+            [("b disease", "a disease"), ("c disease", "a disease")],
+            {"a disease": ("a disease", "both")},
+        ),
+    ],
+)
+async def test_mechanism_merge_joins_a_card_only_when_paired_with_every_member(
+    merge_result, expected_collapsed, expected_allowed
+):
+    """A name joins a card only when the merge paired it with every name already on that card."""
+    allowed = {
+        "a disease": ("a disease", "competitor"),
+        "b disease": ("b disease", "mechanism"),
+        "c disease": ("c disease", "mechanism"),
+    }
+
+    with patch(
+        "indication_scout.agents.supervisor.candidate_dedup.merge_duplicate_diseases",
+        new=AsyncMock(return_value=merge_result),
+    ):
+        collapsed = await merge_mechanism_entries("testdrug", allowed, {})
+
+    assert collapsed == expected_collapsed
+    assert allowed == expected_allowed
+
+
 async def test_mechanism_merge_ignores_competitor_only_groups():
     """Groups without a mechanism entry are left alone."""
     allowed = {
