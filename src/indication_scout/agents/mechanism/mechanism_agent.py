@@ -8,7 +8,7 @@ import asyncio
 import logging
 import time
 from datetime import date
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, ToolMessage
@@ -35,6 +35,9 @@ from indication_scout.services.approval_check import (
     get_fda_approved_disease_mapping,
 )
 
+if TYPE_CHECKING:
+    from indication_scout.data_sources.open_targets_archive import OpenTargetsArchive
+
 logger = logging.getLogger(__name__)
 
 _settings = get_settings()
@@ -56,13 +59,16 @@ Do not call get_target_associations on more than 3 targets."""
 
 
 def build_mechanism_agent(
-    llm: BaseChatModel, date_before: date | None = None
+    llm: BaseChatModel,
+    date_before: date | None = None,
+    *,
+    archive: "OpenTargetsArchive | None" = None,
 ) -> CompiledStateGraph:
     """Return a compiled ReAct agent.
 
     `date_before` is forwarded to the tools so get_target_associations ranks leak-free in holdout mode.
     """
-    tools = build_mechanism_tools(date_before=date_before)
+    tools = build_mechanism_tools(date_before=date_before, archive=archive)
     return create_react_agent(
         model=llm,
         tools=tools,
@@ -77,6 +83,7 @@ async def run_mechanism_agent(
     *,
     approved_indications: list[str],
     date_before: date | None = None,
+    archive: "OpenTargetsArchive | None" = None,
 ) -> MechanismOutput:
     """Invoke the agent and assemble a MechanismOutput from the run.
 
@@ -176,6 +183,7 @@ async def run_mechanism_agent(
         mechanisms_of_action,
         approved_indications=approved_indications,
         date_before=date_before,
+        archive=archive,
     )
     logger.debug(
         "[TIMING] mechanism %s: _assemble_candidates (%d of %d targets) took %.1fs",
@@ -200,6 +208,7 @@ async def _assemble_candidates(
     *,
     approved_indications: list[str],
     date_before: date | None = None,
+    archive: "OpenTargetsArchive | None" = None,
 ) -> list:
     """Fetch per-target rows, filter approved indications, classify.
 
@@ -217,7 +226,8 @@ async def _assemble_candidates(
         for sym in moa.target_symbols:
             symbol_to_actions.setdefault(sym, set()).add(action)
 
-    async with OpenTargetsClient() as ot_client:
+    ot_client = archive if archive is not None else OpenTargetsClient()
+    async with ot_client:
         per_target_rows = await asyncio.gather(
             *[
                 build_candidate_rows(
@@ -229,7 +239,7 @@ async def _assemble_candidates(
                 )
                 for symbol, target_id in drug_targets.items()
             ],
-            return_exceptions=True,
+            return_exceptions=archive is None,
         )
 
     rows: list[dict] = []
@@ -267,6 +277,8 @@ async def _assemble_candidates(
                     disease for disease, label in mapping.items() if label == "approved"
                 }
     except Exception as e:
+        if archive is not None:
+            raise
         logger.warning(
             "_assemble_candidates: FDA approval check failed for %r: %s; "
             "proceeding without approval filter",

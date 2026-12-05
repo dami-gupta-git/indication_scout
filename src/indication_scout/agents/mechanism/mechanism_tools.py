@@ -6,6 +6,7 @@ data via a closure-scoped store dict. No InjectedState, no LangGraph state machi
 
 import logging
 from datetime import date
+from typing import TYPE_CHECKING
 
 from langchain_core.tools import tool
 
@@ -17,12 +18,17 @@ from indication_scout.data_sources.chembl import resolve_drug_name
 from indication_scout.data_sources.open_targets import OpenTargetsClient
 from indication_scout.models.model_open_targets import Association, MechanismOfAction
 
+if TYPE_CHECKING:
+    from indication_scout.data_sources.open_targets_archive import OpenTargetsArchive
+
 logger = logging.getLogger(__name__)
 
 _settings = get_settings()
 
 
-def build_mechanism_tools(date_before: date | None = None) -> list:
+def build_mechanism_tools(
+    date_before: date | None = None, *, archive: "OpenTargetsArchive | None" = None
+) -> list:
     """Build tools that share data via a closure-scoped store dict.
 
     get_drug must be called first: it populates the symbol→target_id map that get_target_associations uses.
@@ -46,19 +52,23 @@ def build_mechanism_tools(date_before: date | None = None) -> list:
         INHIBITOR, AGONIST), a mechanism string, and the targets it applies to. Also populates the
         internal target map so subsequent tools can resolve target symbols. Call this first.
         """
-        try:
-            async with OpenTargetsClient() as client:
-                chembl_id = await resolve_drug_name(drug_name, client.cache_dir)
-                drug = await client.get_drug(chembl_id)
-        except DataSourceError as e:
-            # Resolution failed; return an empty MoA list so the agent's "no mechanisms" short-circuit fires.
-            logger.info("get_drug: could not resolve %r: %s", drug_name, e)
-            store["target_ids"] = {}
-            return (
-                f"No drug found for '{drug_name}' — our tools could not resolve "
-                f"this name to a ChEMBL entry.",
-                [],
-            )
+        if archive is not None:
+            chembl_id = archive.resolve_molecule(drug_name).id
+            drug = await archive.get_drug(chembl_id)
+        else:
+            try:
+                async with OpenTargetsClient() as client:
+                    chembl_id = await resolve_drug_name(drug_name, client.cache_dir)
+                    drug = await client.get_drug(chembl_id)
+            except DataSourceError as e:
+                # Resolution failed; return an empty MoA list so the agent's "no mechanisms" short-circuit fires.
+                logger.info("get_drug: could not resolve %r: %s", drug_name, e)
+                store["target_ids"] = {}
+                return (
+                    f"No drug found for '{drug_name}' — our tools could not resolve "
+                    f"this name to a ChEMBL entry.",
+                    [],
+                )
 
         store["target_ids"] = {
             t.target_symbol: t.target_id
@@ -94,7 +104,8 @@ def build_mechanism_tools(date_before: date | None = None) -> list:
                 {},
             )
 
-        async with OpenTargetsClient() as client:
+        client = archive if archive is not None else OpenTargetsClient()
+        async with client:
             associations = await client.get_target_data_associations(target_id)
 
         filtered = [

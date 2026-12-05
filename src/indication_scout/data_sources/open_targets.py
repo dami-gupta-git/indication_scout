@@ -238,6 +238,9 @@ class OpenTargetsClient(BaseClient):
 
         return drug_data
 
+    async def _drug_family_ids(self, chembl_id: str) -> set[str]:
+        return await get_drug_family_chembl_ids(chembl_id, self.cache_dir)
+
     async def rank_competitor_siblings(
         self,
         chembl_id: str,
@@ -266,7 +269,7 @@ class OpenTargetsClient(BaseClient):
 
         siblings_with_stage: dict[str, dict[str, int]] = {}
         id_to_canonical: dict[str, str] = {}
-        source_drug_ids = await get_drug_family_chembl_ids(chembl_id, self.cache_dir)
+        source_drug_ids = await self._drug_family_ids(chembl_id)
 
         all_summaries = await asyncio.gather(
             *[self.get_target_data_drug_summaries(t.target_id) for t in targets]

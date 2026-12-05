@@ -13,7 +13,7 @@ import re
 import time
 from datetime import date
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import text
@@ -84,6 +84,9 @@ from indication_scout.sqlalchemy.pubmed_abstracts import PubmedAbstracts
 from indication_scout.utils.cache import cache_get, cache_set
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from indication_scout.data_sources.open_targets_archive import OpenTargetsArchive
 
 _settings = get_settings()
 
@@ -930,9 +933,12 @@ class RetrievalService:
     (e.g. DEFAULT_CACHE_DIR for production, TEST_CACHE_DIR for tests).
     """
 
-    def __init__(self, cache_dir: Path) -> None:
-        self.cache_dir = cache_dir
-        cache_dir.mkdir(parents=True, exist_ok=True)
+    def __init__(
+        self, cache_dir: Path, *, archive: "OpenTargetsArchive | None" = None
+    ) -> None:
+        self.archive = archive
+        self.cache_dir = archive.cache_dir if archive is not None else cache_dir
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
 
     # @deprecated
     # async def _normalize_disease_groups(
@@ -966,7 +972,12 @@ class RetrievalService:
 
         Internal IDs are "C0001", … in creation order. `date_before` is forwarded to the Open Targets client.
         """
-        async with OpenTargetsClient(cache_dir=self.cache_dir) as client:
+        client = (
+            self.archive
+            if self.archive is not None
+            else OpenTargetsClient(cache_dir=self.cache_dir)
+        )
+        async with client:
             raw: CompetitorRawData = await client.get_drug_competitors(
                 chembl_id, date_before=date_before
             )

@@ -11,7 +11,7 @@ import time
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import Any, TypedDict, TypeVar, cast
+from typing import TYPE_CHECKING, Any, TypedDict, TypeVar, cast
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import tool
@@ -84,6 +84,9 @@ from indication_scout.services.progress import (
 )
 from indication_scout.services.retrieval import RetrievalService
 
+if TYPE_CHECKING:
+    from indication_scout.data_sources.open_targets_archive import OpenTargetsArchive
+
 logger = logging.getLogger(__name__)
 
 
@@ -107,14 +110,21 @@ async def _get_shared_drug_intake(
     drug_name: str,
     cache_dir: Path,
     date_before: date | None,
+    *,
+    archive: "OpenTargetsArchive | None" = None,
 ) -> DrugIntake:
     """Return one run-scoped drug-intake result per normalized drug name."""
     normalized = normalize_drug_name(drug_name)
     task = tasks.get(normalized)
     if task is None:
-        task = asyncio.create_task(
-            seed_drug_intake(normalized, cache_dir, date_before=date_before)
+        intake = (
+            seed_drug_intake(
+                normalized, cache_dir, date_before=date_before, archive=archive
+            )
+            if archive is not None
+            else seed_drug_intake(normalized, cache_dir, date_before=date_before)
         )
+        task = asyncio.create_task(intake)
         tasks[normalized] = task
     return await task
 
@@ -379,6 +389,8 @@ def build_supervisor_tools(
     db: Session,
     session_factory: "sessionmaker | None" = None,
     date_before: date | None = None,
+    *,
+    archive: "OpenTargetsArchive | None" = None,
 ) -> tuple[
     list,
     Callable[[], dict[str, Disease]],
@@ -393,8 +405,8 @@ def build_supervisor_tools(
     analyze_literature call checks out its own Session because a SQLAlchemy Session is not safe for concurrent use.
     When None (single-threaded callers, tests), a factory is derived from the run `db`'s existing engine, never a new one.
 
-    `date_before` is forwarded to the literature and clinical trials sub-agents as a shared temporal cutoff. The
-    mechanism sub-agent doesn't accept it (OpenTargets has no date-filtering API).
+    `date_before` is the shared temporal cutoff. The archive option supplies the
+    Open Targets inputs for both candidate-discovery routes in the benchmark.
 
     Returns (tools, get_merged_allowlist, get_auto_findings, get_approval_labels). get_merged_allowlist() snapshots the
     post-merge disease allowlist (lowercase name → Disease, in list order) and is read after the agent loop finishes.
@@ -409,7 +421,20 @@ def build_supervisor_tools(
     # analyze_clinical_trials call: its tools carry a closure-scoped shown_by_pair set, and investigate_top_candidates
     # fans candidates out concurrently, so a shared instance would mix every pair's trials and race on that state.
     # The build is graph compile only (no I/O), cheap next to the network/LLM work.
-    mech_agent = build_mechanism_agent(llm=llm, date_before=date_before)
+    if archive is not None:
+        if date_before is None or not archive.release.covers(date_before):
+            raise ValueError(
+                "The archive release must be the newest publication before the cutoff"
+            )
+        if svc.archive is not archive:
+            raise ValueError(
+                "Competitor and mechanism discovery must use the same archive"
+            )
+        mech_agent = build_mechanism_agent(
+            llm=llm, date_before=date_before, archive=archive
+        )
+    else:
+        mech_agent = build_mechanism_agent(llm=llm, date_before=date_before)
 
     # One safety service per run, shared by every per-candidate literature agent. Its in-flight FDA-label task map
     # dedups concurrent label fetches for the same drug; one per candidate would fire identical openFDA requests.
@@ -508,6 +533,7 @@ def build_supervisor_tools(
             normalized,
             svc.cache_dir,
             date_before,
+            archive=archive,
         )
         entry = _ensure_drug_entry(normalized)
         entry["chembl_id"] = intake.chembl_id
@@ -1245,11 +1271,13 @@ def build_supervisor_tools(
         drug_name = normalize_drug_name(drug_name)
         intake = await _get_drug_intake(drug_name)
         _t0 = time.perf_counter()
+        archive_arg = {"archive": archive} if archive is not None else {}
         output = await run_mechanism_agent(
             mech_agent,
             drug_name,
             approved_indications=list(intake.approved_indications),
             date_before=date_before,
+            **archive_arg,
         )
         logger.debug("[TOOL] analyze_mechanism(drug=%r)", drug_name)
         logger.debug("[TIMING] analyze_mechanism: %.1fs", time.perf_counter() - _t0)

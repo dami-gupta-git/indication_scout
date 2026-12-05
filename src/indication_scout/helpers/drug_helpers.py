@@ -1,9 +1,12 @@
 import logging
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, model_validator
+
+if TYPE_CHECKING:
+    from indication_scout.data_sources.open_targets_archive import OpenTargetsArchive
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +65,11 @@ class DrugIntake(BaseModel):
 
 
 async def seed_drug_intake(
-    drug_name: str, cache_dir: Path, date_before: date | None = None
+    drug_name: str,
+    cache_dir: Path,
+    date_before: date | None = None,
+    *,
+    archive: "OpenTargetsArchive | None" = None,
 ) -> DrugIntake:
     """Resolve a drug and gather its drug-level facts (aliases, first_approval, approved indications).
 
@@ -87,6 +94,17 @@ async def seed_drug_intake(
     )
 
     drug_name = normalize_drug_name(drug_name)
+    if archive is not None:
+        if date_before is None:
+            raise ValueError("Archived drug intake requires a cutoff")
+        archived_molecule = archive.resolve_molecule(drug_name)
+        return DrugIntake(
+            chembl_id=archived_molecule.id,
+            aliases=archived_molecule.names,
+            first_approval=archived_molecule.first_approval,
+            approved_indications=list_approved_indications_at(drug_name, date_before),
+        )
+
     # Raises DataSourceError if the drug is unknown — caller relies on this as a fail-fast existence check.
     chembl_id = await resolve_drug_name(drug_name, cache_dir)
 

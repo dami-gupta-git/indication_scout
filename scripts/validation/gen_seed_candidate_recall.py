@@ -4,12 +4,18 @@ Per runbook row, runs `analyze_mechanism` and `find_candidates` with `date_befor
 `get_merged_allowlist()`, and checks whether the target indication is in it. One run per distinct (drug, cutoff).
 The `#` column is the 1-based data-row index used by `--lines`.
 
-Rows with `accepted_ids` score by exact Open Targets ID, including IDs absorbed in a merge. Other rows score by
-`indication` or an `accepted` name (semicolon-separated), after lowercasing and trimming. The report also shows the
-name score from the same candidate list for comparison. A failed run scores ERROR.
+Rows with `accepted_ids` score by Open Targets ID, including IDs absorbed in a merge. Archive runs also accept
+one-to-one EFO to MONDO migrations from a pinned EMBL-EBI mapping. Other rows score by `indication` or an
+`accepted` name (semicolon-separated), after lowercasing and trimming. The report also shows the name score from
+the same candidate list for comparison. A failed run scores ERROR.
 
 Args: <runbook.txt> [output.md] [--lines 3-7,12]. Runbook columns: drug,indication,date,accepted[,accepted_ids].
 Without output.md, writes the next free results/holdout_validation/validation_results_N.md.
+
+Use --archive-root DIR to evaluate against the latest supported Open Targets release published strictly before
+each cutoff. Install the archive extra. Preserve the original Parquet layout under DIR/<release>/output/etl/parquet
+for 24.03, 24.06, and 24.09, and under DIR/25.09/output for 25.09. The reader requires the drug molecule,
+mechanism of action, target, disease, known drug, three indirect association datasets, and all evidence partitions.
 
 Run:
     MECHANISM_ASSOCIATIONS_PER_TARGET=30 CONSTANTS_FILE=.env.constants \\
@@ -17,15 +23,16 @@ Run:
         scripts/validation/runbook_v2.txt --lines 1-5,48
 """
 
+import argparse
 import asyncio
 import csv
 import logging
 import os
-import sys
 from datetime import date
 from pathlib import Path
 
 from langchain_anthropic import ChatAnthropic
+from langchain_core.tools import BaseTool
 from sqlalchemy.orm import sessionmaker
 
 from indication_scout.agents.supervisor.supervisor_tools import (
@@ -34,6 +41,12 @@ from indication_scout.agents.supervisor.supervisor_tools import (
 )
 from indication_scout.config import get_settings
 from indication_scout.constants import DEFAULT_CACHE_DIR
+from indication_scout.data_sources.open_targets_archive import (
+    ArchiveRelease,
+    ArchiveUnavailable,
+    OpenTargetsArchive,
+    select_archive_release,
+)
 from indication_scout.db.session import _make_engine
 from indication_scout.helpers.drug_helpers import normalize_drug_name
 from indication_scout.models.model_disease import Disease
@@ -49,6 +62,8 @@ logger = logging.getLogger("gen_seed_candidate_recall")
 VALIDATION_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = VALIDATION_DIR.parent.parent
 RESULTS_DIR = PROJECT_ROOT / "results" / "holdout_validation"
+EFO_MONDO_MIGRATIONS = VALIDATION_DIR / "efo_mondo_migrations.tsv"
+EFO_MONDO_REVISION = "837eea05c6a6520e468c4058a1bffd783afc2939"
 
 
 def _next_out_md() -> Path:
@@ -62,7 +77,7 @@ def _next_out_md() -> Path:
 OUT_MD = _next_out_md()
 
 
-def _tool_call(tool, drug: str) -> dict:
+def _tool_call(tool: BaseTool, drug: str) -> dict:
     """ToolCall-shaped input so .ainvoke returns a ToolMessage (matches the ReAct loop)."""
     return {
         "name": tool.name,
@@ -78,23 +93,34 @@ async def _merged_for_drug(
     session_factory: sessionmaker,
     drug: str,
     cutoff: date,
+    *,
+    archive: OpenTargetsArchive | None = None,
 ) -> list[Disease]:
     """Return the post-merge candidates in allowlist order."""
     drug = normalize_drug_name(drug)
     db = session_factory()
     try:
         tools, get_merged_allowlist, _, _ = build_supervisor_tools(
-            llm=llm, svc=svc, db=db, session_factory=session_factory, date_before=cutoff
+            llm=llm,
+            svc=svc,
+            db=db,
+            session_factory=session_factory,
+            date_before=cutoff,
+            archive=archive,
         )
         by_name = {t.name: t for t in tools}
         mech = by_name["analyze_mechanism"]
         find = by_name["find_candidates"]
 
         # Concurrent, like the ReAct loop; the mechanism gate enforces ordering.
-        await asyncio.gather(
+        outputs = await asyncio.gather(
             mech.ainvoke(_tool_call(mech, drug)),
             find.ainvoke(_tool_call(find, drug)),
+            return_exceptions=True,
         )
+        for output in outputs:
+            if isinstance(output, BaseException):
+                raise output
 
         return list(get_merged_allowlist().values())
     finally:
@@ -110,10 +136,35 @@ def _match_accepted(accepted: list[str], names: list[str]) -> int | None:
     return None
 
 
+def _load_efo_mondo_migrations() -> dict[str, str]:
+    """Load the one-to-one migrations distributed with this benchmark."""
+    mappings: dict[str, str] = {}
+    with EFO_MONDO_MIGRATIONS.open(newline="", encoding="utf-8") as stream:
+        rows = csv.DictReader(
+            (line for line in stream if not line.startswith("#")), delimiter="\t"
+        )
+        for row in rows:
+            efo, mondo = row["efo_id"], row["mondo_id"]
+            if (
+                not efo.startswith("EFO_")
+                or not mondo.startswith("MONDO_")
+                or efo in mappings
+                or mondo in mappings
+            ):
+                raise ValueError(
+                    f"Invalid or ambiguous disease ID migration {efo} to {mondo}"
+                )
+            mappings[efo] = mondo
+            mappings[mondo] = efo
+    if not mappings:
+        raise ValueError(f"No disease ID migrations in {EFO_MONDO_MIGRATIONS}")
+    return mappings
+
+
 def _score_row(
-    row: dict[str, str], candidates: list[Disease]
-) -> tuple[int | None, int | None, str | None]:
-    """Return the name-match index, the scoring-match index, and the matched ID."""
+    row: dict[str, str], candidates: list[Disease], migrations: dict[str, str]
+) -> tuple[int | None, int | None, str | None, str | None]:
+    """Return the name and scoring positions, the candidate ID, and its accepted equivalent."""
     accepted_names = [row["indication"], *(row.get("accepted") or "").split(";")]
     name_index = _match_accepted(accepted_names, [d.name for d in candidates])
     accepted_ids = {
@@ -122,12 +173,16 @@ def _score_row(
         if part.strip()
     }
     if not accepted_ids:
-        return name_index, name_index, None
+        return name_index, name_index, None, None
     for index, candidate in enumerate(candidates):
         for ot_id in candidate.ot_ids:
             if ot_id in accepted_ids:
-                return name_index, index, ot_id
-    return name_index, None, None
+                return name_index, index, ot_id, None
+        for ot_id in candidate.ot_ids:
+            equivalent = migrations.get(ot_id)
+            if equivalent in accepted_ids:
+                return name_index, index, ot_id, equivalent
+    return name_index, None, None, None
 
 
 def _rows(path: str) -> list[dict[str, str]]:
@@ -148,7 +203,7 @@ def _parse_lines(spec: str) -> set[int]:
     return wanted
 
 
-def _ensure_header(cap: int) -> None:
+def _ensure_header(cap: int, *, archive_mode: bool) -> None:
     OUT_MD.parent.mkdir(parents=True, exist_ok=True)
     s = get_settings()
     # A CLI env override beats the constants file.
@@ -165,39 +220,67 @@ def _ensure_header(cap: int) -> None:
         f"MECHANISM_TOP_CANDIDATES={s.mechanism_top_candidates}"
     )
     lines = [
-        "# Holdout Validation — leak-free candidate recall (seed phase only)",
+        "# Holdout candidate recall (seed phase only)",
         "",
         env_line,
         "",
-        "Mechanism ranking uses the leak-free recomputed OT score (clinical_precedence excluded) in "
-        f"holdout mode; `MECHANISM_ASSOCIATIONS_PER_TARGET={per_target}`; investigation cap={cap}.",
+        (
+            "Candidate discovery uses the archived Open Targets release named on each row."
+            if archive_mode
+            else "Candidate discovery uses the configured Open Targets API with date-filtered approvals."
+        ),
         "",
-        "`Score`: 1 = a candidate holds an ID in `accepted_ids`, including an ID absorbed in a merge. "
+        "Mechanism ranking excludes the clinical-precedence datasource. "
+        f"The investigation cap is {cap}.",
+        "",
+        "`Score` is 1 when a candidate holds an ID in `accepted_ids`, including an ID absorbed in a merge. "
         "If that column is blank or absent, an exact match to `indication` or `accepted` counts instead. "
         "`Name score` applies the name rule to the same candidate list. "
-        "`Matched ID` shows the Open Targets ID that counted on an ID-scored row. "
-        "`Notes` marks rows whose hit changes under ID scoring. "
+        "`Matched ID` shows the candidate's original Open Targets ID. "
+        "`Notes` records any mapped accepted ID and differences between name and ID scoring. "
         "Holdout measures presence only (no ranking), so position does not affect the score. "
         "`List position`/`Source` = the target's 1-based spot in the merged list and its origin "
         "(competitor/mechanism/both), for context only. "
         "`Investigated` = yes when the matched candidate is one the fan-out would investigate: inside the "
         "investigation cap, or a mechanism-only candidate taking a reserved slot.",
         "",
-        "| # | Drug | Indication | Cutoff | Score | List position | Investigated | Notes | Source | Matched | Name score | Name match | Matched ID |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "`Unavailable` indicates missing archive coverage. Recall at the investigation cap uses scored cases only.",
+        "",
     ]
+    if archive_mode:
+        lines.extend(
+            [
+                "Archive scoring also accepts one-to-one EFO to MONDO migrations from the "
+                "[pinned EMBL-EBI table](https://github.com/EBISPOT/efo/blob/"
+                f"{EFO_MONDO_REVISION}/src/ontology/components/mondo_efo_mappings.tsv).",
+                "",
+            ]
+        )
+    lines.extend(
+        [
+            "| # | Drug | Indication | Cutoff | Release | Release date | Score | List position | Investigated | "
+            "Notes | Source | Matched | Name score | Name match | Matched ID |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
     OUT_MD.write_text("\n".join(lines) + "\n")
 
 
-def _append_row(r: dict) -> None:
-    if r["present"] == "ERROR":
-        score = "ERROR"
-    else:
-        score = "1" if r["present"] == "in" else "0"
+def _report_score(present: str) -> str:
+    return {"in": "1", "out": "0", "unavailable": "Unavailable", "error": "Error"}[
+        present
+    ]
+
+
+def _append_row(r: dict, release: ArchiveRelease | None) -> None:
+    release_id = release.release_id if release is not None else ""
+    release_date = release.published_on.isoformat() if release is not None else ""
+    score = _report_score(r["present"])
+    note = r.get("note", "").replace("|", "\\|").replace("\n", " ")
     with OUT_MD.open("a") as f:
         f.write(
-            f"| {r['n']} | {r['drug']} | {r['indication']} | {r['cutoff']} | {score} "
-            f"| {r['rank']} | {r.get('investigated', '')} | {r.get('note', '')} | {r['source']} "
+            f"| {r['n']} | {r['drug']} | {r['indication']} | {r['cutoff']} | {release_id} | {release_date} | {score} "
+            f"| {r['rank']} | {r.get('investigated', '')} | {note} | {r['source']} "
             f"| {r.get('matched', '')} | {r['name_score']} | {r.get('name_match', '')} | {r.get('matched_id', '')} |\n"
         )
 
@@ -248,43 +331,37 @@ def _write_candidate_predictions(
 
 async def main() -> None:
     global OUT_MD
-    argv = sys.argv[1:]
-
-    # --lines 3-7,12 or --lines=3-7,12; default = all.
-    line_spec: str | None = None
-    candidate_out: Path | None = None
-    candidates_only = False
-    skip = set()
-    for i, a in enumerate(argv):
-        if a.startswith("--lines="):
-            line_spec = a.split("=", 1)[1]
-            skip.add(i)
-        elif a == "--lines" and i + 1 < len(argv):
-            line_spec = argv[i + 1]
-            skip.update({i, i + 1})
-        elif a.startswith("--candidate-out="):
-            candidate_out = Path(a.split("=", 1)[1])
-            skip.add(i)
-        elif a == "--candidate-out" and i + 1 < len(argv):
-            candidate_out = Path(argv[i + 1])
-            skip.update({i, i + 1})
-        elif a == "--candidates-only":
-            candidates_only = True
-            skip.add(i)
-
-    paths = [a for i, a in enumerate(argv) if i not in skip and not a.startswith("-")]
-    if not paths:
-        print(__doc__)
-        sys.exit(1)
-    rows = _rows(paths[0])
-    if len(paths) > 1:
-        OUT_MD = Path(paths[1])
+    parser = argparse.ArgumentParser(
+        description="Evaluate candidate discovery at named cutoffs."
+    )
+    parser.add_argument("runbook")
+    parser.add_argument("output", nargs="?", type=Path)
+    parser.add_argument("--lines", help="Select 1-based runbook rows, e.g. 3-7,12.")
+    parser.add_argument("--candidate-out", type=Path)
+    parser.add_argument("--candidates-only", action="store_true")
+    parser.add_argument(
+        "--archive-root",
+        type=Path,
+        help="Directory containing versioned Open Targets release folders.",
+    )
+    args = parser.parse_args()
+    if args.candidates_only and args.candidate_out is None:
+        parser.error("--candidates-only requires --candidate-out")
+    archive_mode = args.archive_root is not None
+    migrations = (
+        _load_efo_mondo_migrations()
+        if archive_mode and not args.candidates_only
+        else {}
+    )
+    rows = _rows(args.runbook)
+    if args.output is not None:
+        OUT_MD = args.output
 
     # The number is the 1-based runbook data-row index, so it survives --lines and stays the
     # selector you would pass back to re-run that row.
     numbered = list(enumerate(rows, start=1))
-    if line_spec:
-        wanted = _parse_lines(line_spec)
+    if args.lines:
+        wanted = _parse_lines(args.lines)
         numbered = [(i, r) for i, r in numbered if i in wanted]
 
     settings = get_settings()
@@ -299,9 +376,38 @@ async def main() -> None:
     session_factory = sessionmaker(
         autocommit=False, autoflush=False, bind=_make_engine()
     )
+    archives: dict[str, OpenTargetsArchive] = {}
+    unavailable_archives: dict[str, ArchiveUnavailable] = {}
+
+    async def run_seed(
+        drug: str, cutoff: date, release: ArchiveRelease | None
+    ) -> list[Disease]:
+        if release is None:
+            return await _merged_for_drug(llm, svc, session_factory, drug, cutoff)
+        archive = archives.get(release.release_id)
+        if archive is None:
+            if release.release_id in unavailable_archives:
+                raise unavailable_archives[release.release_id]
+            try:
+                archive = OpenTargetsArchive(
+                    args.archive_root, release, DEFAULT_CACHE_DIR
+                )
+            except ArchiveUnavailable as exc:
+                unavailable_archives[release.release_id] = exc
+                raise
+            archives[release.release_id] = archive
+        return await _merged_for_drug(
+            llm,
+            RetrievalService(DEFAULT_CACHE_DIR, archive=archive),
+            session_factory,
+            drug,
+            cutoff,
+            archive=archive,
+        )
 
     candidate_handle = None
     candidate_writer = None
+    candidate_out = args.candidate_out
     if candidate_out is not None:
         candidate_out.parent.mkdir(parents=True, exist_ok=True)
         candidate_handle = candidate_out.open("w", newline="", encoding="utf-8")
@@ -311,7 +417,7 @@ async def main() -> None:
         )
         candidate_writer.writeheader()
 
-    if candidates_only:
+    if args.candidates_only:
         if candidate_writer is None or candidate_handle is None:
             raise ValueError("--candidates-only requires --candidate-out")
         unique_runs = list(
@@ -324,13 +430,9 @@ async def main() -> None:
         ) -> tuple[str, str, list[Disease] | None, Exception | None]:
             async with semaphore:
                 try:
-                    merged = await _merged_for_drug(
-                        llm,
-                        svc,
-                        session_factory,
-                        drug,
-                        date.fromisoformat(cutoff),
-                    )
+                    day = date.fromisoformat(cutoff)
+                    release = select_archive_release(day) if archive_mode else None
+                    merged = await run_seed(drug, day, release)
                 except Exception as error:  # noqa: BLE001 - record failure and continue
                     return drug, cutoff, None, error
                 return drug, cutoff, merged, None
@@ -340,7 +442,12 @@ async def main() -> None:
             for completed in asyncio.as_completed(tasks):
                 drug, cutoff, merged, error = await completed
                 if error is not None or merged is None:
-                    logger.error("%s / %s -> ERROR: %s", drug, cutoff, error)
+                    status = (
+                        "UNAVAILABLE"
+                        if isinstance(error, ArchiveUnavailable)
+                        else "ERROR"
+                    )
+                    logger.error("%s / %s -> %s: %s", drug, cutoff, status, error)
                     continue
                 _write_candidate_predictions(candidate_writer, drug, cutoff, merged)
                 candidate_handle.flush()
@@ -354,10 +461,11 @@ async def main() -> None:
             candidate_handle.close()
         return
 
-    _ensure_header(cap)
+    _ensure_header(cap, archive_mode=archive_mode)
 
     # One seed-phase run per distinct (drug, cutoff).
     cache: dict[tuple[str, str], list[Disease]] = {}
+    covered = hits_at_cap = unavailable = errors = 0
     try:
         for n, r in numbered:
             drug, indication, cutoff = (
@@ -366,33 +474,42 @@ async def main() -> None:
                 r["date"].strip(),
             )
             key = (drug, cutoff)
+            release: ArchiveRelease | None = None
             try:
+                day = date.fromisoformat(cutoff)
+                if archive_mode:
+                    release = select_archive_release(day)
                 if key not in cache:
-                    cache[key] = await _merged_for_drug(
-                        llm, svc, session_factory, drug, date.fromisoformat(cutoff)
-                    )
-                    if candidate_writer is not None:
+                    cache[key] = await run_seed(drug, day, release)
+                    if candidate_writer is not None and candidate_handle is not None:
                         _write_candidate_predictions(
                             candidate_writer, drug, cutoff, cache[key]
                         )
                         candidate_handle.flush()
             except Exception as e:  # noqa: BLE001 - record ERROR, keep going
-                logger.error("%s / %s -> ERROR: %s", drug, indication, e)
+                status = "unavailable" if isinstance(e, ArchiveUnavailable) else "error"
+                unavailable += int(status == "unavailable")
+                errors += int(status == "error")
+                logger.error("%s / %s -> %s: %s", drug, indication, status, e)
                 _append_row(
                     {
                         "n": n,
                         "drug": drug,
                         "indication": indication,
                         "cutoff": cutoff,
-                        "present": "ERROR",
-                        "name_score": "ERROR",
+                        "present": status,
+                        "name_score": "",
                         "rank": "",
                         "source": "",
-                    }
+                        "note": str(e),
+                    },
+                    release,
                 )
                 continue
             merged = cache[key]
-            name_idx, idx, matched_id = _score_row(r, merged)
+            name_idx, idx, matched_id, mapped_id = _score_row(r, merged, migrations)
+            covered += 1
+            hits_at_cap += int(idx is not None and idx < cap)
             row = {
                 "n": n,
                 "drug": drug,
@@ -423,18 +540,29 @@ async def main() -> None:
                 )
             if matched_id is not None:
                 row["matched_id"] = matched_id
+            notes = []
             if name_idx is None and idx is not None:
-                row["note"] = "Name miss → ID hit"
+                notes.append("Name miss → ID hit")
             elif name_idx is not None and idx is None:
-                row["note"] = "Name hit → ID miss"
-            _append_row(row)  # write as we go
+                notes.append("Name hit → ID miss")
+            if mapped_id is not None:
+                notes.append(f"Mapped to {mapped_id}")
+            if notes:
+                row["note"] = ". ".join(notes)
+            _append_row(row, release)  # write as we go
             logger.error(
                 "%s / %s -> %s", drug, indication, row.get("rank") or row["present"]
             )
     finally:
         if candidate_handle is not None:
             candidate_handle.close()
-    print(f"wrote {OUT_MD}")
+    with OUT_MD.open("a") as f:
+        f.write(
+            f"\nScored cases {covered}. Archive unavailable {unavailable}. Errors {errors}.\n"
+        )
+        recall = f"{hits_at_cap}/{covered}" if covered else "unavailable"
+        f.write(f"\nRecall at the investigation cap ({cap}) is {recall}.\n")
+    logger.error("Wrote %s", OUT_MD)
 
 
 if __name__ == "__main__":

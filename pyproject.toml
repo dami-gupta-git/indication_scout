@@ -59,6 +59,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "indication-scout[archive]",
     "pytest>=7.0.0",
     "pytest-asyncio>=0.23.0",
     "pytest-cov>=4.0.0",
@@ -73,6 +74,9 @@ notebooks = [
     "jupyter>=1.0.0",
     "matplotlib>=3.7.0",
     "seaborn>=0.12.0",
+]
+archive = [
+    "pyarrow>=15.0.0",
 ]
 all = [
     "indication-scout[dev,notebooks]",
@@ -135,6 +139,7 @@ module = [
     "sklearn.*",
     "pandas.*",
     "numpy.*",
+    "pyarrow.*",
     "sentence_transformers.*",
     "prometheus_client.*",
 ]
