@@ -922,6 +922,30 @@ async def test_fetch_new_abstracts(svc, all_pmids, stored_pmids, expected_fetche
         assert [r.pmid for r in result] == expected_fetched
 
 
+async def test_fetch_new_abstracts_records_pmids_without_abstract(svc):
+    """A fetched record with no abstract text is dropped and recorded, so the next call does not fetch it again."""
+    with_text = _make_pubmed_abstract("111")
+    with_text.abstract = "Semaglutide reduced HbA1c."
+    without_text = _make_pubmed_abstract("222")
+    without_text.abstract = ""
+    later = _make_pubmed_abstract("333")
+    later.abstract = "Semaglutide lowered body weight."
+    mock_client = AsyncMock()
+    mock_client.fetch_abstracts = AsyncMock(
+        side_effect=[[with_text, without_text], [later]]
+    )
+
+    first = await svc.fetch_new_abstracts(["111", "222"], set(), mock_client)
+    second = await svc.fetch_new_abstracts(["111", "222", "333"], {"111"}, mock_client)
+
+    assert first == [with_text]
+    assert second == [later]
+    assert [call.args for call in mock_client.fetch_abstracts.await_args_list] == [
+        (["111", "222"],),
+        (["333"],),
+    ]
+
+
 # --- embed_abstracts ---
 
 

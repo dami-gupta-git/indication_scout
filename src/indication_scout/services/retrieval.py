@@ -88,6 +88,8 @@ logger = logging.getLogger(__name__)
 _settings = get_settings()
 
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
+# Cache namespace for PMIDs whose PubMed record has no abstract text (letters, editorials): nothing to embed or store.
+_NO_ABSTRACT_NAMESPACE = "pubmed_no_abstract"
 
 
 def rival_drugs(disease: Disease, raw: CompetitorRawData) -> set[str]:
@@ -1102,26 +1104,35 @@ class RetrievalService:
     async def fetch_new_abstracts(
         self, all_pmids: list[str], stored_pmids: set[str], client: PubMedClient
     ) -> list[PubmedAbstract]:
-        """Fetch PubMed abstracts for PMIDs not already in the database.
+        """Fetch PMIDs that are neither stored nor recorded as having no abstract; return those with abstract text.
 
-        Calls client.fetch_abstracts on the set difference of all_pmids and stored_pmids, skipping the network call when
-        there are no new PMIDs.
-
-        Args:
-            all_pmids: Full list of PMIDs from a PubMed search result.
-            stored_pmids: PMIDs already present in pubmed_abstracts (from get_stored_pmids).
-            client: Open PubMedClient session to reuse (owned by the caller).
-
-        Returns:
-            PubmedAbstract objects for the newly fetched PMIDs; empty if all were already stored.
+        A fetched PMID whose record has no abstract text is recorded in the cache, so later runs do not fetch it again.
         """
-        new_pmids = [p for p in all_pmids if p not in stored_pmids]
+        new_pmids = [
+            p
+            for p in all_pmids
+            if p not in stored_pmids
+            and cache_get(_NO_ABSTRACT_NAMESPACE, {"pmid": p}, self.cache_dir) is None
+        ]
         if not new_pmids:
-            logger.debug("All %d PMIDs already stored; skipping fetch", len(all_pmids))
+            logger.debug(
+                "All %d PMIDs already stored or without abstract; skipping fetch",
+                len(all_pmids),
+            )
             return []
 
         logger.debug("Fetching %d new abstracts from PubMed", len(new_pmids))
-        return await client.fetch_abstracts(new_pmids)
+        fetched = await client.fetch_abstracts(new_pmids)
+        # A PMID missing from the response is not recorded: it may have been dropped by a transient efetch problem.
+        for abstract in fetched:
+            if not abstract.abstract:
+                cache_set(
+                    _NO_ABSTRACT_NAMESPACE,
+                    {"pmid": abstract.pmid},
+                    True,
+                    self.cache_dir,
+                )
+        return [abstract for abstract in fetched if abstract.abstract]
 
     async def cache_trial_reference_abstracts(
         self,
@@ -1141,10 +1152,7 @@ class RetrievalService:
             stored = self.get_stored_pmids(linked_pmids, db)
             db.rollback()
             new_abstracts = await self.fetch_new_abstracts(linked_pmids, stored, client)
-        abstracts_with_text = [
-            abstract for abstract in new_abstracts if abstract.abstract
-        ]
-        pairs = await self.embed_abstracts(abstracts_with_text)
+        pairs = await self.embed_abstracts(new_abstracts)
         self.insert_abstracts(pairs, db)
         return linked_pmids
 
@@ -1464,13 +1472,10 @@ class RetrievalService:
             new_abstracts = await self.fetch_new_abstracts(all_pmids, stored, client)
             _dt_fetch = time.perf_counter() - _t_fetch
 
-        # Articles with no abstract (letters, editorials) are excluded: nothing to embed.
-        abstracts_with_text = [a for a in new_abstracts if a.abstract]
-
         # 4. Single embed call for the batch (embed_async chunks internally and releases the lock between chunks so
         # concurrent candidates' query-embeds stay responsive).
         _t_embed = time.perf_counter()
-        pairs = await self.embed_abstracts(abstracts_with_text)
+        pairs = await self.embed_abstracts(new_abstracts)
         _dt_embed = time.perf_counter() - _t_embed
 
         # 5. Single bulk insert
@@ -1482,7 +1487,7 @@ class RetrievalService:
             "[LIT] fetch_and_cache: %d pmids, %d already stored, %d new abstracts embedded",
             len(all_pmids),
             len(stored),
-            len(abstracts_with_text),
+            len(new_abstracts),
         )
 
         return all_pmids
