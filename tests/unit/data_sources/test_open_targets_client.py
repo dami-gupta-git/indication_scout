@@ -227,7 +227,6 @@ async def test_get_drug_competitors_groups_by_disease_id(tmp_path):
             max_clinical_stage="PHASE_3",
             diseases=[
                 ClinicalDisease(
-                    disease_from_source="type 2 diabetes",
                     disease_id="MONDO_0005148",
                     disease_name="type 2 diabetes mellitus",
                 ),
@@ -239,7 +238,6 @@ async def test_get_drug_competitors_groups_by_disease_id(tmp_path):
             max_clinical_stage="PHASE_3",
             diseases=[
                 ClinicalDisease(
-                    disease_from_source="diabetes mellitus, type 2",
                     disease_id="MONDO_0005148",
                     disease_name="diabetes mellitus",
                 ),
@@ -413,11 +411,11 @@ def test_parse_drug_data_indication_id(tmp_path):
     assert ind.max_clinical_stage == "APPROVAL"
 
 
-# --- _parse_drug_summary: drug_type and disease_from_source ---
+# --- _parse_drug_summary: drug_type and diseases ---
 
 
-def test_parse_drug_summary_drug_type_and_disease_from_source(tmp_path):
-    """_parse_drug_summary populates drug_type and ClinicalDisease.disease_from_source."""
+def test_parse_drug_summary_drug_type_and_diseases(tmp_path):
+    """_parse_drug_summary populates drug_type and each ClinicalDisease's ID and lowercased name."""
     raw = {
         "id": "hash1",
         "drug": {
@@ -441,7 +439,6 @@ def test_parse_drug_summary_drug_type_and_disease_from_source(tmp_path):
     assert result.drug_id == "CHEMBL999"
     assert result.drug_type == "Protein"
     [d] = result.diseases
-    assert d.disease_from_source == "Type II diabetes"
     assert d.disease_id == "MONDO_0005148"
     assert d.disease_name == "type 2 diabetes mellitus"
 
@@ -1010,17 +1007,6 @@ def test_complete_page_raises_when_rows_truncated(tmp_path, parse, raw, field):
     client = OpenTargetsClient(cache_dir=tmp_path)
     with pytest.raises(DataSourceError, match=f"{field} returned 0 of 3 rows"):
         getattr(client, parse)(raw)
-
-
-def test_parse_disease_drugs_raises_when_rows_truncated(tmp_path):
-    """Disease drug candidates must be complete too."""
-    client = OpenTargetsClient(cache_dir=tmp_path)
-    with pytest.raises(
-        DataSourceError, match="drugAndClinicalCandidates returned 0 of 3 rows"
-    ):
-        client._parse_disease_drugs(
-            {"disease": {"drugAndClinicalCandidates": _SHORT_PAGE}}
-        )
 
 
 async def test_get_target_evidences_requests_capped_page(tmp_path):

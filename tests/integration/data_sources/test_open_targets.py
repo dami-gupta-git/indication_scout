@@ -405,7 +405,6 @@ async def test_get_rich_drug_data_semaglutide(open_targets_client):
         d for d in sema_summary.diseases if d.disease_name == "type 2 diabetes mellitus"
     )
     assert t2d_disease.disease_id == "MONDO_0005148"
-    assert t2d_disease.disease_from_source != ""
 
     # MousePhenotype — increased fasting circulating glucose level
     glucose_phenotype = next(
@@ -596,7 +595,6 @@ async def test_clinical_datatype_is_single_datasource(open_targets_client):
     [
         ("DRUG_QUERY", {"id": "CHEMBL1201587", "completeSize": 2000, "aeSize": 100}),
         ("TARGET_QUERY", {"id": "ENSG00000141510", "size": 500, "completeSize": 2000}),
-        ("DISEASE_DRUGS_QUERY", {"id": "MONDO_0005070", "completeSize": 2000}),
         (
             "EVIDENCES_QUERY",
             {"id": "ENSG00000169442", "efoIds": ["MONDO_0005301"], "size": 200},

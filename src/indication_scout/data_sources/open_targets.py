@@ -368,13 +368,14 @@ class OpenTargetsClient(BaseClient):
         }
         cached = cache_get("competitors_raw", cache_params, self.cache_dir)
         if cached is not None:
-            return CompetitorRawData(
+            x= CompetitorRawData(
                 diseases={
                     disease: set(drugs) for disease, drugs in cached["diseases"].items()
                 },
                 disease_efo_ids=dict(cached.get("disease_efo_ids") or {}),
                 drug_indications=cached["drug_indications"],
             )
+            return x
 
         ranking = await self.rank_competitor_siblings(
             chembl_id, min_stage=min_stage, date_before=date_before
@@ -628,28 +629,6 @@ class OpenTargetsClient(BaseClient):
         # Keep only records whose disease_id matches the request (guards against cross-linked disease rows).
         records = [r for r in records if r.disease_id == efo_id]
         return records
-
-    async def get_disease_drugs(self, disease_id: str) -> list[DrugSummary]:
-        """All drugs for a disease, any target, any mechanism."""
-        cached = cache_get("disease_drugs", {"disease_id": disease_id}, self.cache_dir)
-        if cached:
-            return [DrugSummary.model_validate(d) for d in cached]
-
-        data = await self._graphql(
-            self.BASE_URL,
-            DISEASE_DRUGS_QUERY,
-            {"id": disease_id, "completeSize": OPEN_TARGETS_COMPLETE_PAGE_SIZE},
-        )
-        result = self._parse_disease_drugs(data["data"])
-
-        cache_set(
-            "disease_drugs",
-            {"disease_id": disease_id},
-            [d.model_dump() for d in result],
-            self.cache_dir,
-        )
-
-        return result
 
     async def get_disease_synonyms(self, disease_name: str) -> DiseaseSynonyms:
         """Fetch exact and related synonyms for a disease by name."""
@@ -987,7 +966,6 @@ class OpenTargetsClient(BaseClient):
             d_name = d_node.get("name")
             diseases.append(
                 ClinicalDisease(
-                    disease_from_source=d.get("diseaseFromSource", ""),
                     disease_id=d_node.get("id"),
                     disease_name=d_name.lower() if d_name else None,
                 )
@@ -1055,14 +1033,6 @@ class OpenTargetsClient(BaseClient):
             upper_bin=raw.get("upperBin"),
             upper_bin6=raw.get("upperBin6"),
         )
-
-    def _parse_disease_drugs(self, data: dict) -> list[DrugSummary]:
-        """Parse disease drugs — one entry per drug."""
-        disease = data.get("disease") or {}
-        rows = self._complete_rows(
-            disease.get("drugAndClinicalCandidates"), "drugAndClinicalCandidates"
-        )
-        return [self._parse_drug_summary(row) for row in rows]
 
     def _complete_rows(self, page: dict | None, field: str) -> list[dict]:
         """Rows of a paged field that must be complete; raises when the page holds fewer rows than its count."""
@@ -1167,7 +1137,7 @@ query($id: String!, $size: Int!, $completeSize: Int!) {
                         }
                     }
                 }
-                diseases { diseaseFromSource disease { id name } }
+                diseases { disease { id name } }
             }
         }
 
@@ -1246,28 +1216,6 @@ query($id: String!, $efoIds: [String!]!, $size: Int!) {
                 directionOnTrait
                 disease { id name }
                 variantFunctionalConsequence { id label }
-            }
-        }
-    }
-}
-"""
-
-DISEASE_DRUGS_QUERY = """
-query($id: String!, $completeSize: Int!) {
-    disease(efoId: $id) {
-        drugAndClinicalCandidates(page: {index: 0, size: $completeSize}) {
-            count
-            rows {
-                id maxClinicalStage
-                drug {
-                    id name drugType
-                    mechanismsOfAction {
-                        rows {
-                            mechanismOfAction actionType
-                            targets { id approvedSymbol }
-                        }
-                    }
-                }
             }
         }
     }

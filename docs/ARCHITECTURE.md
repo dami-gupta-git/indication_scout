@@ -309,7 +309,7 @@ Configuration values come from `Settings` (`default_timeout`, `default_max_retri
 │  Expiry: checked on read; expired/corrupt entries auto-deleted      │
 │                                                                      │
 │  Namespaces in active use:                                           │
-│  ├── drug, target, disease_drugs, competitors_raw,                  │
+│  ├── drug, target, competitors_raw,                                 │
 │  │   disease_id_resolver                       (OpenTargets)        │
 │  ├── ct_search, ct_completed, ct_terminated,                        │
 │  │   ct_landscape                                (ClinicalTrials)    │

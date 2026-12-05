@@ -159,7 +159,6 @@ async def test_get_target_drug_summaries(open_targets_client):
         d for d in liraglutide.diseases if d.disease_name == "type 2 diabetes mellitus"
     )
     assert t2d.disease_id == "MONDO_0005148"
-    assert t2d.disease_from_source != ""
 
 
 async def test_get_target_phenotypes(open_targets_client):
@@ -240,19 +239,6 @@ async def test_get_drug_indications(open_targets_client):
     assert t2d.disease_id == "MONDO_0005148"
     assert t2d.max_clinical_stage == "APPROVAL"
     assert t2d.id != ""
-
-
-async def test_get_disease_drugs(open_targets_client):
-    """Test get_disease_drugs returns drugs for a disease with all DrugSummary fields."""
-    # Type 2 diabetes mellitus - should have semaglutide and other GLP-1 agonists
-    drugs = await open_targets_client.get_disease_drugs("MONDO_0005148")
-
-    assert len(drugs) > 10
-    semaglutide = next(d for d in drugs if d.drug_name == "semaglutide")
-    # Verify DrugSummary fields
-    assert semaglutide.drug_id == "CHEMBL2108724"
-    assert semaglutide.drug_name == "semaglutide"
-    assert semaglutide.max_clinical_stage == "APPROVAL"
 
 
 # --- Text fields added for mechanism-agent candidate pipeline ---

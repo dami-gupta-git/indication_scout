@@ -111,7 +111,6 @@ Additional methods:
 | `get_drug_indications(drug_name)` | `list[Indication]` — all indications for a drug (calls `get_drug` internally) |
 | `get_drug_competitors(name)` | `CompetitorRawData` (TypedDict) — returns raw `diseases: dict[str, set[str]]` (disease name to competitor drug names) and `drug_indications: list[str]` (approved indication names). Uses `id_to_canonical` to group entries sharing the same `disease_id` under a single canonical disease name. Determines approved indications by filtering `drug.indications` to entries with `max_clinical_stage == "APPROVAL"`. A qualifying disease is retained when the analyzed drug is attached to it, but the analyzed parent molecule and its ChEMBL salt forms are excluded from the competitor set by exact ID. A source-only disease therefore has an empty competitor set. Filters out diseases whose name contains only `BROADENING_BLOCKLIST` words (all-words match). Disease merging, final sorting, and the configured candidate cap are applied by `RetrievalService.get_drug_competitors()`. |
 | `get_drug_target_competitors(drug_name)` | `dict[str, list[DrugSummary]]` — all drugs acting on each of the drug's targets, keyed by target symbol |
-| `get_disease_drugs(disease_id)` | `list[DrugSummary]` — all drugs for a disease, deduplicated by drug_id |
 | `get_disease_synonyms(disease_name)` | `DiseaseSynonyms` — exact, related, narrow, and broad synonyms for a disease |
 
 ---
@@ -424,7 +423,7 @@ get_drug("semaglutide")
 | Agent | Methods consumed | What it gets |
 |-------|-----------------|--------------|
 | **Biology** | `get_target_data` | Disease associations, pathways, PPIs, tissue expression, mouse phenotypes |
-| **Landscape** | `get_target_data`, `get_drug_indications`, `get_disease_drugs` | Known drugs for target, full drug indications pipeline, disease drug landscape |
+| **Landscape** | `get_target_data`, `get_drug_indications` | Known drugs for target, full drug indications pipeline |
 | **Critique** | `get_target_data`, `get_drug` | Association gaps, phenotype gaps, safety liabilities, genetic constraint, drug warnings, adverse events |
 | **Supervisor** | `get_drug` (entry point) | Drug resolution, approved indications for filtering, dispatches target_ids to other agents |
 
@@ -434,7 +433,7 @@ get_drug("semaglutide")
 
 All public methods use a **disk-based file cache** in the `cache/` directory with a config-driven TTL (`CACHE_TTL` in `constants.py`, currently 60 days). Cache entries are JSON files keyed by a SHA-256 hash of the namespace and parameters. Expired entries are evicted on read.
 
-Cached namespaces: `drug` (keyed by `chembl_id`), `target` (keyed by `target_id`), `disease_drugs` (keyed by `disease_id`), `disease_synonyms` (keyed by `disease_id`).
+Cached namespaces: `drug` (keyed by `chembl_id`), `target` (keyed by `target_id`), `disease_synonyms` (keyed by `disease_id`).
 
 The convenience accessors all call `get_target_data` internally, so accessing multiple data types for the same target only hits the API once. Similarly, `get_rich_drug_data` benefits from the cache: if target data was previously fetched, the parallel `get_target_data` calls return cached results.
 
@@ -471,6 +470,5 @@ competitors = await client.get_drug_competitors("semaglutide")
 target_competitors = await client.get_drug_target_competitors("semaglutide")
 
 # Disease-specific accessors
-disease_drugs = await client.get_disease_drugs("EFO_0003847")  # NASH
 synonyms = await client.get_disease_synonyms("non-alcoholic steatohepatitis")
 ```

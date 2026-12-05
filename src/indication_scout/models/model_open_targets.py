@@ -243,7 +243,6 @@ class TissueExpression(BaseModel):
 class ClinicalDisease(BaseModel):
     """A disease entry from drugAndClinicalCandidates diseases list."""
 
-    disease_from_source: str = ""
     disease_id: str | None = None  # None when disease is null in API
     disease_name: str | None = None
 
