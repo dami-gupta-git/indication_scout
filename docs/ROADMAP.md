@@ -116,7 +116,20 @@ brought up to date on 2026-12-05; the fix is to store Open Targets IDs and match
   sarafem) and scabies (ivermectin) have none; heart failure with reduced and with preserved ejection fraction
   (empagliflozin) are closest to systolic and diastolic heart failure.
 
-## 8. Duplicated code in `src/indication_scout/` (2026-08-04, `/finddupes` scan)
+## 8. Disease merge joins a parent into its subtype: metformin prediabetes (2026-12-05)
+
+The pair-based competitor merge (2026-12-04) judged "prediabetes syndrome" and "impaired glucose tolerance" the same
+disease. Impaired glucose tolerance is one form of prediabetes, so this is a parent joined into its subtype, which the
+merge prompt forbids. The joined entry keeps the narrower name, Open Targets' first, and the literature search runs on
+it: in the 2026-12-05 metformin run none of the seven papers behind prediabetes in the 2026-12-03 golden (strong,
+supports, Diabetes Prevention Program) are cited, and the entry reads strong, mixed on three studies. The pair was a
+fresh model answer, so deleting the stored pair would not hold.
+
+- The merge runs on Opus 4.6, which merged subtypes in `for_me/findings.md` 169. Test a stronger model or a tighter
+  prompt on known parent and subtype pairs, with this one among them.
+- Metformin's golden stays on 2026-12-03 until this is fixed; pinning now would treat the loss as correct.
+
+## 9. Duplicated code in `src/indication_scout/` (2026-08-04, `/finddupes` scan)
 
 | Location A | Location B | Overlap | Suggested fix |
 |---|---|---|---|
