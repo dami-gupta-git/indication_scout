@@ -679,7 +679,9 @@ def build_supervisor_tools(
         Sets find_candidates_done before returning; the find_candidates wrapper's try/finally also sets it on exceptions.
         """
         try:
+            before_merge = list(allowed_diseases.values())
             await _merge_and_dedup_impl(drug_name)
+            _warn_on_conflicting_verdicts(drug_name, before_merge)
             # Mechanism-route entries (and competitor entries the merge renamed) were never checked against the FDA label.
             # Drop the approved ones before the allowlist is published, so none is investigated or ranked as a new use.
             # Holdout runs have no live label data.
@@ -687,6 +689,34 @@ def build_supervisor_tools(
                 await _drop_approved_merged_candidates(drug_name)
         finally:
             find_candidates_done.set()
+
+    def _warn_on_conflicting_verdicts(
+        drug_name: str, before_merge: list[Disease]
+    ) -> None:
+        """Log each merge that joined two cards with different recorded approval verdicts; the survivor's verdict stands."""
+        survivors = list(allowed_diseases.values())
+        surviving_ids = {card.internal_id for card in survivors}
+        for absorbed in before_merge:
+            absorbed_label = approval_labels.get(absorbed.internal_id)
+            if absorbed.internal_id in surviving_ids or absorbed_label is None:
+                continue
+            # A merge moves every Open Targets ID to the survivor, and no two cards share an ID.
+            survivor = next(
+                card for card in survivors if set(absorbed.ot_ids) <= set(card.ot_ids)
+            )
+            survivor_label = approval_labels.get(survivor.internal_id)
+            if survivor_label is not None and survivor_label != absorbed_label:
+                logger.warning(
+                    "merge_and_dedup: %s: %s %r (%s) merged into %s %r (%s); keeping %s",
+                    drug_name,
+                    absorbed.internal_id,
+                    absorbed.name,
+                    absorbed_label,
+                    survivor.internal_id,
+                    survivor.name,
+                    survivor_label,
+                    survivor_label,
+                )
 
     async def _drop_approved_merged_candidates(drug_name: str) -> None:
         """Label every unlabelled allowlist entry, then remove the ones labelled "approved".

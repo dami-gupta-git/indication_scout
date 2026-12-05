@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import re
 from datetime import date
 from pathlib import Path
@@ -2572,6 +2573,74 @@ async def test_card_without_verdict_is_checked_before_drop():
     assert approval_labels == {"C0001": "none", "M0002": "approved"}
     entry = drop_closure["_ensure_drug_entry"].cell_contents("testdrug")
     assert entry["approved_indications"] == ["disease m"]
+
+
+@pytest.mark.parametrize(
+    "absorbed_label, expected_warning",
+    [
+        ("none", ""),
+        (
+            "contaminated",
+            "merge_and_dedup: testdrug: C0001 'copd' (contaminated) merged into C0002 "
+            "'chronic obstructive pulmonary disease' (none); keeping none",
+        ),
+    ],
+)
+async def test_merge_logs_conflicting_approval_verdicts(
+    absorbed_label: str, expected_warning: str, caplog: pytest.LogCaptureFixture
+):
+    """A verdict recorded before a merge is read back for the survivor; a different verdict on the absorbed card is logged."""
+    merge_and_dedup, _, allowed_diseases = _build_tools_and_allowlists(
+        {"copd": "EFO_COPD", "chronic obstructive pulmonary disease": "MONDO_COPD"}
+    )
+    md_closure = dict(
+        zip(
+            merge_and_dedup.__code__.co_freevars,
+            merge_and_dedup.__closure__,
+            strict=False,
+        )
+    )
+    warn = md_closure["_warn_on_conflicting_verdicts"].cell_contents
+    warn_closure = dict(zip(warn.__code__.co_freevars, warn.__closure__, strict=False))
+    approval_labels = warn_closure["approval_labels"].cell_contents
+    approval_labels.update({"C0001": absorbed_label, "C0002": "none"})
+    mapping = AsyncMock()
+
+    with (
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.merge_mechanism_entries",
+            new=AsyncMock(return_value=[]),
+        ),
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.get_fda_approved_disease_mapping",
+            new=mapping,
+        ),
+        caplog.at_level(logging.WARNING),
+    ):
+        await merge_and_dedup(drug_name="testdrug")
+
+    # The synonym table joins the two names; the canonical entry survives and holds both IDs.
+    assert [
+        (key, d.internal_id, d.name, d.source, d.ot_ids, d.aliases)
+        for key, d in allowed_diseases.items()
+    ] == [
+        (
+            "chronic obstructive pulmonary disease",
+            "C0002",
+            "chronic obstructive pulmonary disease",
+            "competitor",
+            ["MONDO_COPD", "EFO_COPD"],
+            ["copd"],
+        )
+    ]
+    assert approval_labels["C0002"] == "none"
+    mapping.assert_not_awaited()
+    warnings = [
+        r.getMessage()
+        for r in caplog.records
+        if r.getMessage().startswith("merge_and_dedup: testdrug:")
+    ]
+    assert warnings == ([expected_warning] if expected_warning else [])
 
 
 async def test_find_candidates_holdout_records_table_combination_only():
