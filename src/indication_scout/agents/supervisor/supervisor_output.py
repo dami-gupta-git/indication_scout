@@ -93,6 +93,13 @@ class CandidateFindings(BaseModel):
     """Per-candidate findings aggregated by the supervisor."""
 
     disease: str
+    internal_id: str | None = Field(
+        default=None, description="Candidate ID within this run."
+    )
+    ot_ids: list[str] = Field(
+        default_factory=list,
+        description="Open Targets IDs carried by the candidate, including IDs added by merges.",
+    )
     disease_id: str | None = Field(
         default=None,
         description=(

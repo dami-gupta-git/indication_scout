@@ -10,6 +10,7 @@ from pathlib import Path
 
 from indication_scout.agents.supervisor.supervisor_output import SupervisorOutput
 from indication_scout.agents.supervisor.supervisor_tools import build_supervisor_tools
+from indication_scout.models.model_disease import Disease
 from indication_scout.services.retrieval import RetrievalService
 
 _GOLD = (
@@ -44,18 +45,21 @@ async def test_semaglutide_critique(llm, db_session, test_cache_dir):
     critique = {t.name: t for t in tools_list}["critique_ranking"]
     run_fact_critic = _closure_cell(critique.coroutine, "_run_fact_critic")
     findings_local = _closure_cell(run_fact_critic, "findings_local")
-    for disease in _DISEASES:
+    allowed_blurbs = _closure_cell(critique.coroutine, "_allowed_blurbs")
+    candidate = _closure_cell(allowed_blurbs, "_candidate")
+    allowed_diseases = _closure_cell(candidate, "allowed_diseases")
+    draft = []
+    for n, disease in enumerate(_DISEASES, start=1):
         finding = by_disease[disease]
-        findings_local[disease] = {
+        card = Disease(internal_id=f"C{n:04d}", name=disease, source="competitor")
+        allowed_diseases[disease] = card
+        findings_local[card.internal_id] = {
             "literature": finding.literature,
             "clinical_trials": finding.clinical_trials,
         }
 
-    # Draft: the closed Alzheimer signal (completed Phase 3, strong contradicting evidence) leads, and the type 1
-    # diabetes stage claims no Phase 3 exists.
-    draft = []
-    for disease in _DISEASES:
-        blurb = {"disease": disease, **by_disease[disease].blurb.model_dump()}
+        # The closed Alzheimer signal leads, and the type 1 diabetes stage claims no Phase 3 exists.
+        blurb = {"internal_id": card.internal_id, **finding.blurb.model_dump()}
         if disease == "type 1 diabetes mellitus":
             blurb["stage"] = _WRONG_STAGE
         draft.append(blurb)

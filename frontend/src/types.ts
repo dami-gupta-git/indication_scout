@@ -231,6 +231,8 @@ export interface CandidateBlurb {
 
 export interface CandidateFindings {
   disease: string;
+  internal_id?: string | null;
+  ot_ids?: string[];
   source: "competitor" | "mechanism" | "both";
   literature: LiteratureOutput | null;
   clinical_trials: ClinicalTrialsOutput | null;

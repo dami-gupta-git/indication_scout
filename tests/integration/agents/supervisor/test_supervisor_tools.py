@@ -256,12 +256,10 @@ async def test_analyze_rejects_unlisted_disease(
     _preset_both_gates(tools)
 
     msg = await tools[tool_name].ainvoke(
-        _tc(tool_name, drug_name=_DRUG, disease_name="not-a-real-disease")
+        _tc(tool_name, drug_name=_DRUG, internal_id="not-a-real-id")
     )
 
-    assert msg.content.startswith(
-        "REJECTED: 'not-a-real-disease' is not in the allowed"
-    )
+    assert msg.content.startswith("REJECTED: 'not-a-real-id' is not in the allowed")
     assert tool_name in msg.content
     assert isinstance(msg.artifact, empty_artifact_type)
     # An empty default-constructed artifact has no sub-results populated
@@ -498,22 +496,21 @@ async def test_mechanism_promoted_disease_is_investigatable_downstream(
     )
 
     allowed_diseases = _allowlist_state(tools)
-    mechanism_only = [
-        d.name for d in allowed_diseases.values() if d.source == "mechanism"
-    ]
+    mechanism_only = [d for d in allowed_diseases.values() if d.source == "mechanism"]
     assert mechanism_only, (
         f"No mechanism-only candidates promoted for {_MECH_ONLY_DRUG}; "
         f"cannot exercise downstream investigation path."
     )
 
     # Pick a deterministic candidate (sorted) so failures are reproducible.
-    target_disease = sorted(mechanism_only)[0]
+    card = min(mechanism_only, key=lambda disease: disease.name)
+    target_disease = card.name
 
     lit_msg = await tools["analyze_literature"].ainvoke(
         _tc(
             "analyze_literature",
             drug_name=_MECH_ONLY_DRUG,
-            disease_name=target_disease,
+            internal_id=card.internal_id,
         )
     )
     assert not lit_msg.content.startswith("REJECTED:"), (
@@ -530,7 +527,7 @@ async def test_mechanism_promoted_disease_is_investigatable_downstream(
         _tc(
             "analyze_clinical_trials",
             drug_name=_MECH_ONLY_DRUG,
-            disease_name=target_disease,
+            internal_id=card.internal_id,
         )
     )
     assert not ct_msg.content.startswith("REJECTED:"), (
@@ -628,7 +625,7 @@ async def test_finalize_blurb_fields_have_no_subphase3_understatement_live(
             overall_status="COMPLETED",
         ),
     ]
-    findings_local[disease] = {
+    findings_local[allowed_diseases[disease].internal_id] = {
         "literature": LiteratureOutput(
             pmids=["1", "2", "3", "4"],
             evidence_summary=EvidenceSummary(
@@ -657,7 +654,7 @@ async def test_finalize_blurb_fields_have_no_subphase3_understatement_live(
     await tools["critique_ranking"].ainvoke(_tc("critique_ranking", blurbs=[]))
 
     seeded_blurb = {
-        "disease": disease,
+        "internal_id": "C0001",
         "stage": "Phase 4 exploratory only; no dedicated development program",
         "literature": "Strong, mixed RCTs",
         "blocker": "Stalled post-Phase 2",
@@ -672,7 +669,7 @@ async def test_finalize_blurb_fields_have_no_subphase3_understatement_live(
     msg = await tools["finalize_supervisor"].ainvoke(
         _tc(
             "finalize_supervisor",
-            summary=f"Ranked repurposing signals:\n1. {disease} — strong but mixed",
+            summary=f"Ranked repurposing signals:\n1. C0001 {disease} — strong but mixed",
             blurbs=[seeded_blurb],
         )
     )

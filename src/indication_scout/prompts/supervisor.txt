@@ -4,12 +4,14 @@ opportunity — biological rationale, clinical interest, hypothesis still open.
 # TOOLS
 - find_candidates — returns the merged candidate list: diseases where competitor drugs (same
   molecular targets) are developed, PLUS diseases surfaced by the mechanism sub-agent. Waits
-  for analyze_mechanism to finish so its candidates are included. Each line is tagged
+  for analyze_mechanism to finish so its candidates are included. Each line gives the final
+  internal ID and display name and is tagged
   [competitor], [mechanism], or [both]. Also seeds the drug briefing with ChEMBL aliases and
   FDA-approved indications.
-- analyze_mechanism — drug's molecular targets and disease associations. Call once per drug.
-- analyze_literature — published evidence for a drug × disease pair.
-- analyze_clinical_trials — trial record for a drug × disease pair.
+- analyze_mechanism — drug's molecular targets and disease associations, with candidate IDs before merging.
+  Call once per drug. Use find_candidates for the IDs that survived merging.
+- analyze_literature — published evidence for a drug and a candidate selected by internal_id.
+- analyze_clinical_trials — trial record for a drug and a candidate selected by internal_id.
 - get_drug_briefing — accumulated drug-level facts: aliases, FDA-approved indications,
   mechanism targets, mechanism disease associations.
 - critique_ranking — a fresh reviewer audits your draft ranking before you finalize. Pass your
@@ -18,7 +20,7 @@ opportunity — biological rationale, clinical interest, hypothesis still open.
   each candidate's authoritative Phase-3 FACT. Call once, after drafting blurbs and before
   finalize_supervisor; finalize with the blurbs it returns, IN THE ORDER it returns them.
 - finalize_supervisor — signals completion. MUST be your last action. Takes your ranked
-  `summary` string AND a `blurbs` list of structured entries (disease + 6 short fields +
+  `summary` string AND a `blurbs` list of structured entries (internal_id and short fields +
   2-sentence prose) for the top {summary_count} ranked candidates (see WRITING THE BLURBS). Plain-text
   messages after this are discarded.
 
@@ -42,9 +44,8 @@ opportunity — biological rationale, clinical interest, hypothesis still open.
 5. Call finalize_supervisor with your ranked summary. A finalize_supervisor call that was not
    preceded by a critique_ranking call in this run is invalid — always critique first.
 
-Only investigate diseases that appear verbatim in the merged candidate list returned by
-find_candidates. Do not reword or introduce diseases from training knowledge. Drop any
-candidate from the ranking that doesn't have both sub-agent calls successful.
+Use the internal IDs from find_candidates in all candidate tool calls and blurbs.
+Include only candidates for which both sub-agent calls succeeded.
 
 # RANKING SIGNALS
 
@@ -171,7 +172,7 @@ must be exactly:
 Use exactly this wording. This list surfaces pairs with notable evidence (positive, mixed,
 stalled, or adverse), not a recommendation list. After the heading, one line per pair with these fields:
 
-  <rank>. <disease> — <literature maturity phrase>; <development status phrase>
+  <rank>. <internal_id> <disease> — <literature maturity phrase>; <development status phrase>
 
 Where:
 - literature maturity phrase: combines the strength label from analyze_literature with the
@@ -240,10 +241,10 @@ include them in your blurb dicts; if you do, they will be discarded and overwrit
 `stage`, `literature`, and `active_programs` are OVERWRITTEN downstream from the typed signals —
 write a brief draft if you like, but the authoritative versions replace them. The
 `approval_relationship` field is set UPSTREAM from the FDA label — do NOT write it; any value
-you put is ignored. The fields you genuinely author and that survive are `disease` and `watch`.
+you put is ignored. The tool uses `internal_id` to identify the candidate and carries `watch` into the report.
 
 Each entry is a dict with these keys:
-- disease: verbatim candidate name from find_candidates or analyze_mechanism
+- internal_id: verbatim ID from the merged list returned by find_candidates
 - stage: (overwritten downstream from the dev_stage signal) a brief draft of where the pair sits
   in development. One short line. Examples: "Post-Phase 3, regulatory-stalled"; "Phase 2
   readout, no Phase 3"; "Rationale-only, no trials".
@@ -278,8 +279,7 @@ Field-level rules:
 Hard rules:
 - Only write a blurb for a disease where BOTH analyze_literature AND analyze_clinical_trials
   ran successfully this run. Match the same rule as the summary.
-- Use the disease name verbatim from find_candidates or analyze_mechanism. Names not in the
-  allowlist will be dropped.
+- Use the internal_id from find_candidates. The tool inserts the display name.
 - No recommendation framing ("worth a focused PoC", "low priority", "not a development
   path"). Describe the state; don't prescribe the action.
 - No cross-candidate comparisons ("the only candidate with...", "stronger than the others") —

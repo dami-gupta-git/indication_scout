@@ -95,8 +95,17 @@ async def test_metformin_supervisor_agent(supervisor_agent):
     assert all(isinstance(f, CandidateFindings) for f in output.disease_findings)
 
     # Every finding must name a disease and have at least one sub-agent result
+    candidates_by_id = {
+        card.internal_id: card for card in get_merged_allowlist().values()
+    }
     for finding in output.disease_findings:
-        assert isinstance(finding.disease, str) and len(finding.disease) > 0
+        assert finding.internal_id is not None
+        card = candidates_by_id[finding.internal_id]
+        assert (finding.disease, finding.source, finding.ot_ids) == (
+            card.name,
+            card.source,
+            card.ot_ids,
+        )
         assert (
             finding.literature is not None or finding.clinical_trials is not None
         ), f"Finding for {finding.disease!r} has no sub-agent results"

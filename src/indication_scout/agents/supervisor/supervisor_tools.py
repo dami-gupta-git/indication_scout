@@ -424,11 +424,11 @@ def build_supervisor_tools(
     drug_intake_tasks: dict[str, asyncio.Task[DrugIntake]] = {}
 
     # Fan-out only: investigate_top_candidates calls analyze_* directly, outside the ReAct loop, so their artifacts are
-    # stashed here for run_supervisor_agent to read via get_auto_findings(). Keyed by lowercase canonical disease name →
+    # stashed here for run_supervisor_agent to read via get_auto_findings(). Keyed by internal disease ID →
     # {"literature": ..., "clinical_trials": ...}.
     auto_findings: dict[str, dict] = {}
 
-    # FDA approval labels for every checked candidate, keyed by lowercase disease name → "approved" | "contaminated" |
+    # FDA approval labels for every checked candidate, keyed by internal disease ID → "approved" | "contaminated" |
     # "combination_only" | "none" | "unresolved". "unresolved" means the lookup could not judge the candidate. Competitor
     # candidates labelled "approved" are dropped from the allowlist in find_candidates. analyze_clinical_trials hands the
     # pair's label to the trials tool; run_supervisor_agent reads it via get_approval_labels() so approval_relationship comes
@@ -437,8 +437,18 @@ def build_supervisor_tools(
     approval_labels: dict[str, str] = {}
 
     # Per-disease sub-agent artifacts from analyze_literature / analyze_clinical_trials, used by finalize_supervisor's
-    # top-N evidence gate. Keyed by lowercase canonical disease name → {"literature": ... | None, "clinical_trials": ... | None}.
+    # top-N evidence gate. Keyed by internal disease ID.
     findings_local: dict[str, dict] = {}
+
+    def _candidate(internal_id: str) -> Disease | None:
+        return next(
+            (
+                card
+                for card in allowed_diseases.values()
+                if card.internal_id == internal_id
+            ),
+            None,
+        )
 
     # Ordering gate: finalize_supervisor is rejected until critique_ranking has run. The LLM ignores the prompt-level
     # "MANDATORY" on its own, so this enforces it in code.
@@ -523,10 +533,8 @@ def build_supervisor_tools(
     async def find_candidates(drug_name: str) -> tuple[str, list[str]]:
         """Surface candidate diseases for repurposing this drug.
 
-        Returns the post-dedup candidate list — diseases where competitor drugs (sharing the same molecular targets) are
-        being developed, PLUS diseases surfaced by the mechanism sub-agent. Waits for analyze_mechanism to finish, then runs
-        merge_and_dedup which performs exact-match dedup (ID, name) followed by a hierarchical LLM pass to
-        collapse super/subtype overlaps. Each line in the content string is tagged [competitor], [mechanism], or [both].
+        Returns the merged candidate list with each candidate's internal ID, name, and source. Use these IDs for
+        analysis and ranking. Call this in parallel with analyze_mechanism so candidates from both routes are included.
         """
         try:
             return await _find_candidates_impl(drug_name)
@@ -559,12 +567,14 @@ def build_supervisor_tools(
                 )
                 # The table carries no contaminated / none verdicts, only combination-product approvals; record those so
                 # a holdout card shows combination_only like a live one.
-                for disease in await get_combination_only_indications(
+                combination_only = await get_combination_only_indications(
                     drug_name=drug_name,
                     candidate_diseases=[d for d in diseases if d not in fda_approved],
                     as_of=date_before,
-                ):
-                    approval_labels[disease.lower().strip()] = "combination_only"
+                )
+                for card in competitors:
+                    if card.name in combination_only:
+                        approval_labels[card.internal_id] = "combination_only"
             else:
                 mapping = await get_fda_approved_disease_mapping(
                     drug_name=drug_name,
@@ -572,14 +582,16 @@ def build_supervisor_tools(
                     approved_indications=list(intake.approved_indications),
                     cache_dir=svc.cache_dir,
                 )
+                checked = {card.internal_id: mapping[card.name] for card in competitors}
                 fda_approved = {
-                    disease for disease, label in mapping.items() if label == "approved"
+                    card.name
+                    for card in competitors
+                    if checked[card.internal_id] == "approved"
                 }
                 # Record every label (none and unresolved included), so the report renders contaminated and
                 # combination_only from the label, not LLM prose, and the trials sub-agent receives the same verdict for the
                 # pair. The holdout path records only combination_only, from the table.
-                for disease, label in mapping.items():
-                    approval_labels[disease.lower().strip()] = label
+                approval_labels.update(checked)
             if fda_approved:
                 _log_disease_banner(
                     f"FDA-DROPPED (already approved for {drug_name}, source: "
@@ -635,22 +647,20 @@ def build_supervisor_tools(
 
         # Snapshot the post-dedup allowlist in insertion order: competitor entries (OT order), then mechanism-only
         # entries; "both" entries keep their competitor slot.
-        merged: list[tuple[str, str]] = [
-            (disease.name, disease.source) for disease in allowed_diseases.values()
-        ]
-        n_competitor = sum(1 for _, s in merged if s == "competitor")
-        n_both = sum(1 for _, s in merged if s == "both")
-        n_mechanism = sum(1 for _, s in merged if s == "mechanism")
+        merged = list(allowed_diseases.values())
+        n_competitor = sum(1 for card in merged if card.source == "competitor")
+        n_both = sum(1 for card in merged if card.source == "both")
+        n_mechanism = sum(1 for card in merged if card.source == "mechanism")
 
         lines = [
             f"Found {len(merged)} candidate diseases for {drug_name} ({chembl_id}) — "
             f"{n_competitor} competitor, {n_both} both, {n_mechanism} mechanism-only:"
         ]
-        for i, (canonical, source) in enumerate(merged, start=1):
-            lines.append(f"  {i}. {canonical} [{source}]")
+        for i, card in enumerate(merged, start=1):
+            lines.append(f"  {i}. {card.internal_id} {card.name} [{card.source}]")
         content = "\n".join(lines)
 
-        merged_names = [canonical for canonical, _ in merged]
+        merged_names = [card.name for card in merged]
         emit_progress(PHASE_CANDIDATES, f"Found {len(merged)} candidate diseases")
         return content, merged_names
 
@@ -687,7 +697,7 @@ def build_supervisor_tools(
         approved = [
             (key, disease.name)
             for key, disease in allowed_diseases.items()
-            if approval_labels.get(key) == "approved"
+            if approval_labels.get(disease.internal_id) == "approved"
         ]
         if not approved:
             return
@@ -833,27 +843,27 @@ def build_supervisor_tools(
         #     )
 
     def _reject(
-        disease_name: str, tool_label: str, empty_output: _EmptyOutputT
+        internal_id: str, tool_label: str, empty_output: _EmptyOutputT
     ) -> tuple[str, _EmptyOutputT]:
-        valid = sorted(allowed_diseases.keys())
+        valid = ", ".join(
+            f"{card.internal_id} {card.name}" for card in allowed_diseases.values()
+        )
         msg = (
-            f"REJECTED: '{disease_name}' is not in the allowed candidate list. "
-            f"You must call {tool_label} only with a disease_name returned VERBATIM by "
-            f"find_candidates or added from mechanism associations. "
-            f"Do not reword, substitute synonyms, or introduce diseases from training knowledge. "
+            f"REJECTED: '{internal_id}' is not in the allowed candidate list. "
+            f"Call {tool_label} with an internal_id from find_candidates. "
             f"Valid candidates: {valid}"
         )
-        # logger.warning("[TOOL] %s REJECTED disease=%r", tool_label, disease_name)
+        logger.warning("[TOOL] %s REJECTED internal_id=%r", tool_label, internal_id)
         return msg, empty_output
 
     @tool(response_format="content_and_artifact")
     async def analyze_literature(
-        drug_name: str, disease_name: str
+        drug_name: str, internal_id: str
     ) -> tuple[str, LiteratureOutput]:
         """Run a full literature analysis for a drug-disease pair.
 
         Investigates published evidence via PubMed, embeds and re-ranks abstracts, and produces a structured evidence
-        summary with strength rating (none / weak / moderate / strong).
+        summary with strength rating (none / weak / moderate / strong). Pass the internal_id from find_candidates.
         """
         # Wait for both seed tools to populate the allowlist; otherwise a parallel call can reject legitimate diseases.
         await find_candidates_done.wait()
@@ -861,8 +871,10 @@ def build_supervisor_tools(
 
         drug_name = normalize_drug_name(drug_name)
         # Fresh agent per call so literature_tools' closure-scoped store dict is not shared across diseases.
-        if disease_name.lower().strip() not in allowed_diseases:
-            return _reject(disease_name, "analyze_literature", LiteratureOutput())
+        card = _candidate(internal_id)
+        if card is None:
+            return _reject(internal_id, "analyze_literature", LiteratureOutput())
+        disease_name = card.name
 
         # logger.warning("[TOOL] analyze_literature(drug=%r, disease=%r)", drug_name, disease_name)
 
@@ -939,29 +951,31 @@ def build_supervisor_tools(
         summary = "\n\n".join(parts)
         # Write-through for the top-N evidence gate in finalize_supervisor.
         slot = findings_local.setdefault(
-            disease_name.lower().strip(), {"literature": None, "clinical_trials": None}
+            card.internal_id, {"literature": None, "clinical_trials": None}
         )
         slot["literature"] = output
         return summary, output
 
     @tool(response_format="content_and_artifact")
     async def analyze_clinical_trials(
-        drug_name: str, disease_name: str
+        drug_name: str, internal_id: str
     ) -> tuple[str, ClinicalTrialsOutput]:
         """Run a full clinical trials analysis for a drug-disease pair.
 
         Checks ClinicalTrials.gov for existing trials, competitive landscape, and terminated trials (safety/efficacy red
-        flags).
+        flags). Pass the internal_id from find_candidates.
         """
         # Wait for both seed tools to finish populating the allowlist (see analyze_literature).
         await find_candidates_done.wait()
         await analyze_mechanism_done.wait()
 
         drug_name = normalize_drug_name(drug_name)
-        if disease_name.lower().strip() not in allowed_diseases:
+        card = _candidate(internal_id)
+        if card is None:
             return _reject(
-                disease_name, "analyze_clinical_trials", ClinicalTrialsOutput()
+                internal_id, "analyze_clinical_trials", ClinicalTrialsOutput()
             )
+        disease_name = card.name
 
         # logger.warning("[TOOL] analyze_clinical_trials(drug=%r, disease=%r)", drug_name, disease_name)
         _t0 = time.perf_counter()
@@ -981,9 +995,7 @@ def build_supervisor_tools(
         ct_approval_label: ApprovalLabel | None = None
         if date_before is None:
             await _record_missing_approval_labels(drug_name)
-            ct_approval_label = cast(
-                ApprovalLabel, approval_labels[disease_name.lower().strip()]
-            )
+            ct_approval_label = cast(ApprovalLabel, approval_labels[card.internal_id])
         # Fresh agent per call so concurrent investigations don't accumulate each other's trials in shown_by_pair.
         ct_agent = build_clinical_trials_agent(
             llm=llm,
@@ -1147,7 +1159,7 @@ def build_supervisor_tools(
             summary = f"{summary}\n\nSub-agent trial-section prose (context):\n{output.summary}"
         # Write-through for the top-N evidence gate in finalize_supervisor.
         slot = findings_local.setdefault(
-            disease_name.lower().strip(), {"literature": None, "clinical_trials": None}
+            card.internal_id, {"literature": None, "clinical_trials": None}
         )
         slot["clinical_trials"] = output
         return summary, output
@@ -1158,6 +1170,7 @@ def build_supervisor_tools(
 
         The mechanism agent returns target-level MoA data and the agent's narrative summary. Raw mechanism candidates are
         buffered for the centralized merge_and_dedup pass that find_candidates runs once both seed tools have completed.
+        The displayed mechanism IDs are assigned before merging. Use the final candidate IDs from find_candidates.
         """
         try:
             return await _analyze_mechanism_impl(drug_name)
@@ -1233,6 +1246,14 @@ def build_supervisor_tools(
         summary = (
             f"{header}\n\n{sub_agent_summary}".strip() if sub_agent_summary else header
         )
+        if raw_received:
+            mechanism_list = "\n".join(
+                f"  M{n:04d} {name}" for n, name in enumerate(raw_received, start=1)
+            )
+            summary += (
+                "\n\nMechanism candidates before merging. Use the final IDs from find_candidates.\n"
+                + mechanism_list
+            )
         emit_progress(
             PHASE_MECHANISM,
             f"Analyzed mechanism: {n_targets} targets, "
@@ -1260,9 +1281,9 @@ def build_supervisor_tools(
         (drug, disease), so this is a cache read after the first run.
         """
         missing = [
-            disease.name
-            for key, disease in allowed_diseases.items()
-            if key not in approval_labels
+            disease
+            for disease in allowed_diseases.values()
+            if disease.internal_id not in approval_labels
         ]
         if not missing:
             return
@@ -1270,7 +1291,7 @@ def build_supervisor_tools(
         try:
             mapping = await get_fda_approved_disease_mapping(
                 drug_name=drug_name,
-                candidate_diseases=missing,
+                candidate_diseases=[disease.name for disease in missing],
                 approved_indications=list(entry["approved_indications"]),
                 cache_dir=svc.cache_dir,
             )
@@ -1281,10 +1302,11 @@ def build_supervisor_tools(
                 e,
             )
             for disease in missing:
-                approval_labels[disease.lower().strip()] = "unresolved"
+                approval_labels[disease.internal_id] = "unresolved"
             return
-        for disease, label in mapping.items():
-            approval_labels[disease.lower().strip()] = label
+        approval_labels.update(
+            {disease.internal_id: mapping[disease.name] for disease in missing}
+        )
 
     # Fan-out tool: bulk-investigate the top-N candidates (settings.supervisor_investigation_cap, env-tunable via
     # SUPERVISOR_INVESTIGATION_CAP). The supervisor LLM systematically skipped "obvious" candidates like T2DM for
@@ -1318,14 +1340,14 @@ def build_supervisor_tools(
         if date_before is None:
             await _record_missing_approval_labels(drug_name)
         eligible = [
-            (key, value)
-            for key, value in allowed_diseases.items()
-            if approval_labels.get(key) != "contaminated"
+            disease
+            for disease in allowed_diseases.values()
+            if approval_labels.get(disease.internal_id) != "contaminated"
         ]
         skipped = [
             disease.name
-            for key, disease in allowed_diseases.items()
-            if approval_labels.get(key) == "contaminated"
+            for disease in allowed_diseases.values()
+            if approval_labels.get(disease.internal_id) == "contaminated"
         ]
         if skipped:
             _log_disease_banner(
@@ -1339,7 +1361,7 @@ def build_supervisor_tools(
         if not top_n:
             return "No candidates in allowlist; nothing to investigate.", []
 
-        canonical_diseases = [disease.name for _, disease in top_n]
+        canonical_diseases = [disease.name for disease in top_n]
         drug_entry = _ensure_drug_entry(drug_name)
         chembl_id = drug_entry["chembl_id"]
         if chembl_id is None:
@@ -1356,7 +1378,8 @@ def build_supervisor_tools(
 
         # Fan out analyze_literature + analyze_clinical_trials in parallel. Pass a ToolCall-shaped dict so .ainvoke()
         # returns a ToolMessage with .artifact populated; a plain dict returns only the content string.
-        async def _invest(disease: str) -> tuple[str, dict]:
+        async def _invest(card: Disease) -> tuple[str, dict]:
+            disease = card.name
             disease_slug = disease.lower().replace(" ", "_")
             _t0 = time.perf_counter()
 
@@ -1365,7 +1388,10 @@ def build_supervisor_tools(
                 msg = await analyze_literature.ainvoke(
                     {
                         "name": "analyze_literature",
-                        "args": {"drug_name": drug_name, "disease_name": disease},
+                        "args": {
+                            "drug_name": drug_name,
+                            "internal_id": card.internal_id,
+                        },
                         "id": f"auto_lit_{disease_slug}",
                         "type": "tool_call",
                     }
@@ -1382,7 +1408,10 @@ def build_supervisor_tools(
                 msg = await analyze_clinical_trials.ainvoke(
                     {
                         "name": "analyze_clinical_trials",
-                        "args": {"drug_name": drug_name, "disease_name": disease},
+                        "args": {
+                            "drug_name": drug_name,
+                            "internal_id": card.internal_id,
+                        },
                         "id": f"auto_ct_{disease_slug}",
                         "type": "tool_call",
                     }
@@ -1404,7 +1433,7 @@ def build_supervisor_tools(
             lit_artifact = lit_msg.artifact
             ct_artifact = ct_msg.artifact
             # Stash artifacts in the closure for run_supervisor_agent; the ReAct loop doesn't see these direct invocations.
-            auto_findings[disease.lower().strip()] = {
+            auto_findings[card.internal_id] = {
                 "literature": lit_artifact,
                 "clinical_trials": ct_artifact,
             }
@@ -1455,7 +1484,8 @@ def build_supervisor_tools(
             relevant_phase3_terminated = (
                 ct_signals.phase3_terminated_for_cause if ct_signals else False
             )
-            return disease, {
+            return card.internal_id, {
+                "internal_id": card.internal_id,
                 "disease": disease,
                 "literature_strength": strength,
                 "literature_direction": direction,
@@ -1493,7 +1523,7 @@ def build_supervisor_tools(
         )
         _done_count = 0
 
-        async def _invest_tracked(disease: str) -> tuple[str, dict]:
+        async def _invest_tracked(disease: Disease) -> tuple[str, dict]:
             nonlocal _done_count
             # Jitter before acquiring the semaphore so concurrently-started candidates (and regression drug processes)
             # don't hit their heavy calls at the same instant. See SUPERVISOR_CANDIDATE_JITTER_MAX_SECONDS.
@@ -1509,9 +1539,7 @@ def build_supervisor_tools(
             )
             return result
 
-        results = await asyncio.gather(
-            *(_invest_tracked(d) for d in canonical_diseases)
-        )
+        results = await asyncio.gather(*(_invest_tracked(disease) for disease in top_n))
         logger.debug(
             "[TIMING] investigate_top_candidates: %d candidates in parallel took %.1fs",
             len(canonical_diseases),
@@ -1562,7 +1590,7 @@ def build_supervisor_tools(
             _sflag = a.get("literature_safety_flag") or ""
             safety_note = f"; {_sflag}" if _sflag else ""
             lines.append(
-                f"  - {a['disease']}: literature {a['literature_strength']}{dir_note}, "
+                f"  - {a['internal_id']} {a['disease']}: literature {a['literature_strength']}{dir_note}, "
                 f"{a['literature_pmids']} PMIDs; trials {a['trial_evidence']}; "
                 f"{a['trials_completed'] if a['trials_completed'] is not None else 'unavailable'} relevant completed, "
                 f"{a['trials_terminated'] if a['trials_terminated'] is not None else 'unavailable'} relevant terminated; "
@@ -1571,11 +1599,10 @@ def build_supervisor_tools(
         # Name the exact candidates the ranking must cover, using finalize's own evidence gate and unresolved-trial rule;
         # left to decide, the model cut the list short at an arbitrary length and misapplied the gate.
         must_rank = [
-            a["disease"]
-            for a in artifacts
+            f"{internal_id} {a['disease']}"
+            for internal_id, a in results
             if not a["trial_query_unresolved"]
-            and _evidence_gate_reason(auto_findings[a["disease"].lower().strip()])
-            is None
+            and _evidence_gate_reason(auto_findings[internal_id]) is None
         ]
         if must_rank:
             lines.append(
@@ -1594,11 +1621,12 @@ def build_supervisor_tools(
         """
         lines: list[str] = []
         for i, item in enumerate(items, start=1):
-            disease = (item.get("disease") or "").strip() or "(unnamed)"
+            internal_id = item["internal_id"]
+            disease = item["disease"]
             verdict = (item.get("verdict") or "").strip()
             literature = (item.get("literature") or "").strip()
             blocker = (item.get("blocker") or "").strip()
-            slot = findings_local.get(disease.lower().strip()) or {}
+            slot = findings_local.get(internal_id, {})
             ct = slot.get("clinical_trials")
             sig = ct.signals if ct else None
             stage_phrase = _dev_stage_phrase(sig)
@@ -1643,13 +1671,13 @@ def build_supervisor_tools(
             if _sflag:
                 fact += f"; literature: {_sflag} (see report for detail)"
             lines.append(
-                f"{i}. {disease} | FACT: {fact} | verdict: {verdict or '—'} | "
+                f"{i}. {internal_id} {disease} | FACT: {fact} | verdict: {verdict or '—'} | "
                 f"literature: {literature or '—'} | blocker: {blocker or '—'}"
             )
         prompt = (
             "Current ranking (top to bottom), each with its authoritative FACT:\n"
             + "\n".join(lines)
-            + "\n\nFull blurbs to audit and repair (return all of them):\n"
+            + "\n\nFull blurbs to audit and repair. Return all of them with their original internal_id values.\n"
             + json.dumps(items)
         )
         _t0 = time.perf_counter()
@@ -1673,19 +1701,25 @@ def build_supervisor_tools(
         if (
             isinstance(cand, list)
             and len(cand) == len(items)
-            and all(isinstance(b, dict) for b in cand)
-            and {(b.get("disease") or "").strip().lower() for b in cand}
-            == {(b.get("disease") or "").strip().lower() for b in items}
+            and all(
+                isinstance(b, dict) and isinstance(b.get("internal_id"), str)
+                for b in cand
+            )
+            and sorted(b["internal_id"] for b in cand)
+            == sorted(b["internal_id"] for b in items)
         ):
-            repaired = cand
+            names_by_id = {b["internal_id"]: b["disease"] for b in items}
+            repaired = [
+                {**blurb, "disease": names_by_id[blurb["internal_id"]]}
+                for blurb in cand
+            ]
         else:
             logger.warning("[TOOL] fact_critic: blurb set mismatch — keeping originals")
 
         # Closure is an authoritative upstream fact, but the critic can leave a closed candidate above live ones. Apply
         # a stable partition after its review (live before closed), preserving the critic's order within each group.
         def _is_closed(item: dict) -> bool:
-            disease = (item.get("disease") or "").strip().lower()
-            slot = findings_local.get(disease) or {}
+            slot = findings_local.get(item["internal_id"], {})
             ct = slot.get("clinical_trials")
             lit = slot.get("literature")
             es = lit.evidence_summary if lit else None
@@ -1694,6 +1728,20 @@ def build_supervisor_tools(
         return [item for item in repaired if not _is_closed(item)] + [
             item for item in repaired if _is_closed(item)
         ]
+
+    def _allowed_blurbs(blurbs: list[dict], tool_name: str) -> list[dict]:
+        """Validate candidate IDs and attach their display names."""
+        result: list[dict] = []
+        for blurb in blurbs:
+            internal_id = blurb.get("internal_id")
+            card = _candidate(internal_id) if isinstance(internal_id, str) else None
+            if card is None:
+                logger.warning(
+                    "[TOOL] %s rejected blurb internal_id=%r", tool_name, internal_id
+                )
+            else:
+                result.append({**blurb, "disease": card.name})
+        return result
 
     @tool
     async def critique_ranking(blurbs: list[dict] | None = None) -> str:
@@ -1706,11 +1754,11 @@ def build_supervisor_tools(
         THEM — they are the reviewed ranking.
 
         Arguments:
-        - blurbs: your draft ranked blurbs, same shape as finalize_supervisor.
+        - blurbs: your draft ranked blurbs, each with an internal_id from find_candidates, same shape as finalize_supervisor.
         """
         critique_state["ran"] = True
         emit_progress(PHASE_SUMMARY, "Ranking candidates and writing the summary")
-        items = blurbs or []
+        items = _allowed_blurbs(blurbs or [], "critique_ranking")
         if not items:
             return "No blurbs provided — nothing to critique."
         repaired = await _run_fact_critic(items)
@@ -1733,8 +1781,7 @@ def build_supervisor_tools(
         - blurbs: a list of structured per-candidate entries, one for each candidate
           named in the must-include list that ends the investigate_top_candidates result, in rank order. Each entry is a
           dict with these keys:
-            - disease: <verbatim candidate name from find_candidates or
-              analyze_mechanism>
+            - internal_id: <candidate ID from find_candidates>
             - stage: where the pair sits in development (single line)
             - literature: one-line summary of the literature evidence base —
               strength + shape, e.g. "Strong, 5 RCTs / meta-analyses",
@@ -1750,8 +1797,8 @@ def build_supervisor_tools(
           Each blurb must synthesize ONLY the literature and clinical_trials
           sub-agent summaries you saw for that disease this run — do not
           include mechanism content. Pass an empty list if no candidates were
-          investigated. Diseases not in the allowlist are dropped. An entry
-          with empty disease, or empty in BOTH prose AND every structured
+          investigated. IDs not in the allowlist are dropped. An entry
+          with an empty ID, or empty in BOTH prose AND every structured
           field, is dropped.
         """
         # Fact-check gate: refuse to finalize until critique_ranking has run this run. Returns a non-terminal instruction
@@ -1777,7 +1824,11 @@ def build_supervisor_tools(
         # The finalize `blurbs` arg is the LLM's re-passed copy and may silently revert the reorder, so use the critic's
         # list when present and fall back to the passed blurbs only if the critic produced none (e.g. called with []).
         critic_blurbs = critique_state.get("last_blurbs")
-        source_blurbs = critic_blurbs if critic_blurbs else (blurbs or [])
+        source_blurbs = (
+            critic_blurbs
+            if critic_blurbs
+            else _allowed_blurbs(blurbs or [], "finalize_supervisor")
+        )
         if critic_blurbs:
             logger.info(
                 "[TOOL] finalize_supervisor using %d critic-reviewed blurbs (ignoring the LLM's "
@@ -1788,13 +1839,16 @@ def build_supervisor_tools(
         # candidate, even when the model left it out: its card says trial status is unknown instead of the candidate
         # disappearing into a footer. Its structured fields are set deterministically in the loop below, so a stub
         # blurb carrying only the disease is enough.
-        listed_keys = {(b.get("disease") or "").lower().strip() for b in source_blurbs}
+        allowed_by_id = {
+            disease.internal_id: disease for disease in allowed_diseases.values()
+        }
+        listed_ids = {blurb["internal_id"] for blurb in source_blurbs}
         omitted_unresolved = [
             dkey
             for dkey, dslot in findings_local.items()
-            if dkey not in listed_keys
+            if dkey not in listed_ids
             and _trial_query_unresolved((dslot or {}).get("clinical_trials"))
-            and dkey in allowed_diseases
+            and dkey in allowed_by_id
         ]
         if omitted_unresolved:
             logger.info(
@@ -1803,7 +1857,8 @@ def build_supervisor_tools(
             )
             source_blurbs = list(source_blurbs) + [
                 {
-                    "disease": allowed_diseases[dkey].name,
+                    "internal_id": dkey,
+                    "disease": allowed_by_id[dkey].name,
                     "stage": _UNRESOLVED_TRIAL_STAGE,
                 }
                 for dkey in omitted_unresolved
@@ -1813,7 +1868,7 @@ def build_supervisor_tools(
         # rebuilt from this, not the LLM's prose, which named a kept candidate (semaglutide × hypoglycemia) on an invented
         # criterion.
         gate_excluded: list[tuple[str, str]] = []
-        # Lowercase keys already accepted into `validated`. The critic has returned the same disease twice (metformin x
+        # Internal IDs already accepted into `validated`. The critic has returned the same disease twice (metformin x
         # cardiovascular disorder); keep the first entry.
         seen_validated: set[str] = set()
         structured_keys = (
@@ -1833,14 +1888,7 @@ def build_supervisor_tools(
             prose = (item.get("prose") or "").strip()
             if not prose and not any(fields.values()):
                 continue
-            disease_key = disease.lower().strip()
-            if disease_key not in allowed_diseases:
-                logger.warning(
-                    "[TOOL] finalize_supervisor dropping blurb for disease=%r "
-                    "(not in allowlist)",
-                    disease,
-                )
-                continue
+            disease_key = item["internal_id"]
             if disease_key in seen_validated:
                 logger.warning(
                     "[TOOL] finalize_supervisor dropping duplicate blurb for disease=%r",
@@ -1850,7 +1898,7 @@ def build_supervisor_tools(
             # Top-N evidence gate: drop candidates with 0 trials AND no usable literature signal (strength="none" OR
             # study_count==0). Literature with at least one relevant abstract and 0 trials is kept. The PMID-count
             # fallback applies only when synthesize didn't run. Filtered candidates still appear in disease_findings.
-            slot = findings_local.get(disease_key) or {}
+            slot = findings_local.get(disease_key, {})
             lit = slot.get("literature")
             ct = slot.get("clinical_trials")
             coverage = ct.search_coverage if ct is not None else None
@@ -1861,7 +1909,7 @@ def build_supervisor_tools(
                     disease,
                     gate_reason,
                 )
-                gate_excluded.append((disease, gate_reason))
+                gate_excluded.append((disease_key, gate_reason))
                 seen_validated.add(disease_key)
                 continue
             # Deterministic STAGE override: the development stage is a fact the LLM must not author. Render the
@@ -1933,8 +1981,8 @@ def build_supervisor_tools(
                     "literature_summary": es.summary if es is not None else "",
                     # Authoritative upstream FDA label relationship (NOT the LLM blurb value).
                     "relationship": (
-                        approval_labels[disease.lower().strip()]
-                        if approval_labels.get(disease.lower().strip())
+                        approval_labels[disease_key]
+                        if approval_labels.get(disease_key)
                         in ("contaminated", "combination_only")
                         else "none"
                     ),
@@ -1950,6 +1998,7 @@ def build_supervisor_tools(
                 else None
             )
             entry = {
+                "internal_id": disease_key,
                 "disease": disease,
                 "prose": prose,
                 "_interp_facts": interp_facts,
@@ -1995,87 +2044,42 @@ def build_supervisor_tools(
             e.pop("_interp_facts", None)
             e.pop("_closed", None)
 
-        # Drop LLM summary ranked lines whose disease didn't pass the evidence gate (not in validated); non-ranked lines
-        # pass through and survivors are renumbered. Uses the same regex and longest-substring match as the report
-        # formatter's _splice_blurbs_into_summary.
-        validated_diseases = {e["disease"].lower().strip() for e in validated}
-
-        # Authoritative dev_stage phrase per disease from every investigated candidate (demoted ones appear only in the
-        # footer and need correcting there too), used to overwrite a false stage clause in a demotion footer line.
-        dev_stage_by_disease: dict[str, str] = {}
-        unresolved_trial_queries: set[str] = set()
-        for _dkey, _slot in findings_local.items():
-            _ct = (_slot or {}).get("clinical_trials")
-            if _trial_query_unresolved(_ct):
-                unresolved_trial_queries.add(_dkey)
-            _phrase = _dev_stage_phrase(_ct.signals if _ct else None)
-            if _phrase is not None:
-                dev_stage_by_disease[_dkey] = _phrase
+        validated_ids = {e["internal_id"] for e in validated}
 
         # Reuses the module-level _FALSE_STAGE_FRAGMENT / _PROGRAM_STAGES so footer, ranked line and blurb share one rule.
-        footer_line = re.compile(r"^\s*-\s+(?P<disease>.+?)\s+—\s+.+$")
+        footer_line = re.compile(
+            r"^\s*-\s+(?P<id>\S+)(?:\s+[^—]+?)?\s+—\s+(?P<tail>.+)$"
+        )
 
-        def _repair_stage_clause(disease_text: str, line: str, context: str) -> str:
+        def _repair_stage_clause(internal_id: str, tail: str, context: str) -> str:
             """Replace a false 'no program / Phase 4 only' stage clause in `line` with the authoritative dev_stage phrase,
             when the matched disease's dev_stage asserts a real Phase 3 program. Used for both ranked lines and footers.
             """
-            head_lower = disease_text.lower()
-            # Match the disease by longest containing key (same strategy as ranked lines).
-            matched_key = next(
-                (
-                    d
-                    for d in sorted(dev_stage_by_disease, key=len, reverse=True)
-                    if d and d in head_lower
-                ),
-                None,
-            )
-            if matched_key is None:
-                return line
-            _ct = (findings_local.get(matched_key) or {}).get("clinical_trials")
+            _ct = findings_local.get(internal_id, {}).get("clinical_trials")
             _sig = _ct.signals if _ct else None
-            if _sig is None or _sig.dev_stage not in _PROGRAM_STAGES:
-                return line
-            if not _FALSE_STAGE_FRAGMENT.search(line):
-                return line
-            repaired = _FALSE_STAGE_FRAGMENT.sub(
-                dev_stage_by_disease[matched_key], line, count=1
-            )
+            if (
+                _sig is None
+                or _sig.dev_stage not in _PROGRAM_STAGES
+                or not _FALSE_STAGE_FRAGMENT.search(tail)
+            ):
+                return tail
+            stage = _dev_stage_phrase(_sig)
+            if stage is None:
+                return tail
+            repaired = _FALSE_STAGE_FRAGMENT.sub(stage, tail, count=1)
             logger.warning(
                 "[TOOL] finalize_supervisor repaired false stage in %s for "
-                "disease=%r (dev_stage=%s); was: %r",
+                "internal_id=%r (dev_stage=%s); was: %r",
                 context,
-                disease_text,
+                internal_id,
                 _sig.dev_stage,
-                line,
+                tail,
             )
             return repaired
 
-        def _repair_footer_stage(line: str) -> str:
-            """Correct a false stage clause in a demotion footer line ('- <disease> — ...')."""
-            fm = footer_line.match(line)
-            if fm is None:
-                return line
-            disease_text = fm.group("disease")
-            disease_lower = disease_text.lower()
-            unresolved_key = next(
-                (
-                    key
-                    for key in sorted(unresolved_trial_queries, key=len, reverse=True)
-                    if key and key in disease_lower
-                ),
-                None,
-            )
-            if unresolved_key is not None:
-                return (
-                    f"- {disease_text} — {_UNRESOLVED_TRIAL_STAGE}; "
-                    f"active programs {_UNRESOLVED_ACTIVE_PROGRAMS}"
-                )
-            return _repair_stage_clause(disease_text, line, "demotion footer")
-
-        # A ranked summary line: "N. <disease> — <tail>" or tail-less "N. <disease>". The tail is optional because the
-        # formatter discards it, and a tail-less line must still be recognized so it isn't leaked into the footer.
+        # Recognize ranked lines even when an ID or the tail is missing, so unverified entries can be dropped.
         rank_line = re.compile(
-            r"^\s*(?P<rank>\d+)\.\s+(?P<head>.+?)(?:\s+—\s+(?P<tail>.+))?$"
+            r"^\s*\d+\.\s+(?P<id>\S+)(?:\s+[^—]+?)?(?:\s+—\s+(?P<tail>.+))?$"
         )
         # Footer lines rebuilt below from finalize's own decisions; the LLM's versions are discarded.
         rebuilt_footer_line = re.compile(
@@ -2096,17 +2100,6 @@ def build_supervisor_tools(
         # only per-disease tail text; the ranked block is rebuilt by iterating `validated`, so numbering agrees with
         # top_diseases/blurbs. Heading and non-ranked footer lines keep their position; the block goes where the LLM's
         # first ranked line sat.
-        def _match_validated(head_lower: str) -> str | None:
-            """The validated-disease key contained in `head_lower` (longest match), or None."""
-            return next(
-                (
-                    d
-                    for d in sorted(validated_diseases, key=len, reverse=True)
-                    if d and d in head_lower
-                ),
-                None,
-            )
-
         # First pass: collect each LLM ranked line's tail by matched validated disease, and record where the ranked block
         # begins so the rebuilt block goes back in the same place.
         tail_by_disease: dict[str, str] = {}
@@ -2130,20 +2123,31 @@ def build_supervisor_tools(
                     continue
                 fm = footer_line.match(line)
                 if fm is not None:
-                    footer_disease = fm.group("disease").lower()
-                    if any(key in footer_disease for key in unresolved_trial_queries):
+                    internal_id = fm.group("id")
+                    card = allowed_by_id.get(internal_id)
+                    if card is not None:
+                        footer_slot = findings_local.get(internal_id)
+                        if footer_slot is None or _trial_query_unresolved(
+                            footer_slot.get("clinical_trials")
+                        ):
+                            continue
+                        tail = _repair_stage_clause(
+                            internal_id, fm.group("tail"), "demotion footer"
+                        )
+                        line = f"- {card.name} — {tail}"
+                    elif re.fullmatch(r"[CM][0-9]{4,}", internal_id):
                         continue
-                passthrough.append(_repair_footer_stage(line))
+                passthrough.append(line)
                 continue
-            matched = _match_validated(m.group("head").lower())
-            if matched is None:
+            internal_id = m.group("id")
+            if internal_id not in validated_ids:
                 logger.warning(
                     "[TOOL] finalize_supervisor dropping summary line for "
-                    "disease=%r (failed evidence gate)",
-                    m.group("head"),
+                    "internal_id=%r (absent from validated blurbs)",
+                    internal_id,
                 )
                 continue
-            tail_by_disease[matched] = m.group("tail") or ""
+            tail_by_disease[internal_id] = m.group("tail") or ""
             if ranked_block_index is None:
                 ranked_block_index = len(passthrough)
                 passthrough.append(None)  # reserve the ranked-block slot
@@ -2152,11 +2156,12 @@ def build_supervisor_tools(
         # with an empty tail (the formatter splices the blurb regardless).
         ranked_lines: list[str] = []
         for entry in validated:
-            disease_key = entry["disease"].lower().strip()
-            tail = tail_by_disease.get(disease_key, "")
+            internal_id = entry["internal_id"]
+            tail = _repair_stage_clause(
+                internal_id, tail_by_disease.get(internal_id, ""), "ranked summary line"
+            )
             head = entry["disease"]
             line = f"{len(ranked_lines) + 1}. {head}" + (f" — {tail}" if tail else "")
-            line = _repair_stage_clause(head, line, "ranked summary line")
             ranked_lines.append(line)
 
         # If the LLM produced no ranked lines at all, the block still must appear — put it right after the heading.
@@ -2179,16 +2184,18 @@ def build_supervisor_tools(
 
         # Every disease that reached the findings stage and is neither ranked nor gate-excluded gets a "Not ranked:" line
         # with its reason, so an assessed candidate cannot vanish silently.
-        investigated_keys = list(findings_local.keys()) + [
+        investigated_keys = list(findings_local) + [
             k for k in auto_findings if k not in findings_local
         ]
-        gate_excluded_keys = {d.lower().strip() for d, _ in gate_excluded}
+        gate_excluded_ids = {internal_id for internal_id, _ in gate_excluded}
         not_ranked: list[tuple[str, str]] = []
         for dkey in investigated_keys:
-            if dkey in validated_diseases or dkey in gate_excluded_keys:
+            allowed_entry = allowed_by_id.get(dkey)
+            if allowed_entry is None:
                 continue
-            allowed_entry = allowed_diseases.get(dkey)
-            canonical = allowed_entry.name if allowed_entry is not None else dkey
+            canonical = allowed_entry.name
+            if dkey in validated_ids or dkey in gate_excluded_ids:
+                continue
             # The gate above only sees blurbs the model submitted; a disease it left out gets the same zero-evidence check
             # here, so "Absent from ranking" is reserved for candidates that had evidence.
             unranked_gate_reason = _evidence_gate_reason(
@@ -2200,7 +2207,7 @@ def build_supervisor_tools(
                     canonical,
                     unranked_gate_reason,
                 )
-                gate_excluded.append((canonical, unranked_gate_reason))
+                gate_excluded.append((dkey, unranked_gate_reason))
                 continue
             if approval_labels.get(dkey) == "combination_only":
                 reason = _NOT_RANKED_REASON_COMBINATION
@@ -2216,8 +2223,8 @@ def build_supervisor_tools(
         # reasons are replaced by a fixed plain-language summary and the list of diseases checked.
         if not validated and not not_ranked and gate_excluded:
             checked: list[str] = []
-            for disease, _reason in gate_excluded:
-                dkey = disease.lower().strip()
+            for dkey, _reason in gate_excluded:
+                disease = allowed_by_id[dkey].name
                 dslot = findings_local.get(dkey) or auto_findings.get(dkey) or {}
                 if _trial_query_unresolved(dslot.get("clinical_trials")):
                     checked.append(
@@ -2253,7 +2260,8 @@ def build_supervisor_tools(
             filtered_lines.append(
                 "Evidence gate exclusions: "
                 + "; ".join(
-                    f"{disease} — {reason}" for disease, reason in gate_excluded
+                    f"{allowed_by_id[dkey].name} — {reason}"
+                    for dkey, reason in gate_excluded
                 )
             )
         filtered_summary = "\n".join(filtered_lines)
@@ -2268,17 +2276,13 @@ def build_supervisor_tools(
     def get_auto_findings() -> dict[str, dict]:
         """Snapshot artifacts produced by investigate_top_candidates (fan-out only).
 
-        Returns {lowercase_canonical_disease: {"literature": LiteratureOutput,
+        Returns {internal_id: {"literature": LiteratureOutput,
         "clinical_trials": ClinicalTrialsOutput}}. Empty when fan-out is off.
         """
         return dict(auto_findings)
 
     def get_approval_labels() -> dict[str, str]:
-        """Snapshot upstream FDA approval-relationship labels for kept candidates.
-
-        Returns {lowercase_disease: "contaminated" | "combination_only"}. Diseases with no relationship ("none") or that
-        were dropped ("approved") are absent. Empty in holdout runs (no label data on the date_before path).
-        """
+        """Snapshot upstream FDA approval-relationship labels keyed by internal disease ID."""
         return dict(approval_labels)
 
     # supervisor_fanout has no default in Settings, so a missing SUPERVISOR_FANOUT fails loudly at startup. False

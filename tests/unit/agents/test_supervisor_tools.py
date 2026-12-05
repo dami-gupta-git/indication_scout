@@ -36,15 +36,19 @@ from indication_scout.models.model_drug_profile import DrugProfile
 from indication_scout.models.model_evidence_summary import EvidenceSummary
 
 
+def _test_id(name: str) -> str:
+    return "test-" + name.lower().replace(" ", "-")
+
+
 def _disease(
     name: str,
     source: str = "competitor",
     ot_id: str | None = None,
-    internal_id: str = "C0001",
+    internal_id: str | None = None,
 ) -> Disease:
     """An allowlist entry with one Open Targets ID."""
     return Disease(
-        internal_id=internal_id,
+        internal_id=internal_id if internal_id is not None else _test_id(name),
         name=name,
         ot_ids=[ot_id or f"TEST_{name}"],
         source=source,
@@ -286,7 +290,12 @@ async def test_investigate_top_candidates_bounds_concurrency_and_preserves_order
 
     async def run_literature(tool_call: dict[str, Any]) -> MagicMock:
         nonlocal active, maximum_active
-        disease = tool_call["args"]["disease_name"]
+        internal_id = tool_call["args"]["internal_id"]
+        disease = next(
+            card.name
+            for card in allowed_diseases.values()
+            if card.internal_id == internal_id
+        )
         active += 1
         maximum_active = max(maximum_active, active)
         started.append(disease)
@@ -317,7 +326,7 @@ async def test_investigate_top_candidates_bounds_concurrency_and_preserves_order
         # No candidate is contaminated, so all four are investigated without a live openFDA/LLM approval check.
         patch(
             "indication_scout.agents.supervisor.supervisor_tools.get_fda_approved_disease_mapping",
-            new=AsyncMock(return_value={}),
+            new=AsyncMock(return_value=dict.fromkeys(diseases, "none")),
         ),
     ):
         task = asyncio.create_task(investigate.coroutine("metformin"))
@@ -401,7 +410,11 @@ async def test_concurrent_literature_calls_use_distinct_sessions():
                 strict=False,
             )
         )
-        closure["allowed_diseases"].cell_contents.update(
+        candidate = closure["_candidate"].cell_contents
+        candidate_closure = dict(
+            zip(candidate.__code__.co_freevars, candidate.__closure__, strict=False)
+        )
+        candidate_closure["allowed_diseases"].cell_contents.update(
             {
                 "disease a": _disease("Disease A"),
                 "disease b": _disease("Disease B"),
@@ -413,7 +426,7 @@ async def test_concurrent_literature_calls_use_distinct_sessions():
         drug_entry["drug_profile"] = DrugProfile(chembl_id="CHEMBL1431")
 
         tasks = [
-            asyncio.create_task(analyze.coroutine("metformin", disease))
+            asyncio.create_task(analyze.coroutine("metformin", _test_id(disease)))
             for disease in ("Disease A", "Disease B")
         ]
         await asyncio.wait_for(both_started.wait(), timeout=1)
@@ -731,21 +744,21 @@ async def test_finalize_does_not_treat_unresolved_trial_query_as_zero_evidence()
     allowed_diseases["unresolved disease"] = _disease(
         "unresolved disease", "competitor"
     )
-    findings_local["unresolved disease"] = {
+    findings_local[allowed_diseases["unresolved disease"].internal_id] = {
         "literature": _make_lit("moderate", 2, 2, direction="supports"),
         "clinical_trials": ClinicalTrialsOutput(
             search=SearchTrialsResult(resolution_status="unresolved")
         ),
     }
     allowed_diseases["unresolved footer"] = _disease("unresolved footer", "competitor")
-    findings_local["unresolved footer"] = {
+    findings_local[allowed_diseases["unresolved footer"].internal_id] = {
         "literature": _make_lit("none", 0, 0, direction="none"),
         "clinical_trials": ClinicalTrialsOutput(
             search=SearchTrialsResult(resolution_status="unresolved")
         ),
     }
     blurb = {
-        "disease": "unresolved disease",
+        "internal_id": _test_id("unresolved disease"),
         "stage": "No relevant trials found in reviewed registry records",
         "literature": "None",
         "blocker": "No registered trials exist",
@@ -775,8 +788,8 @@ async def test_finalize_does_not_treat_unresolved_trial_query_as_zero_evidence()
                 "args": {
                     "summary": (
                         "Ranked repurposing signals:\n"
-                        "1. unresolved disease\n"
-                        "- unresolved footer — no relevant trials; none active"
+                        "1. test-unresolved-disease unresolved disease\n"
+                        "- test-unresolved-footer unresolved footer — no relevant trials; none active"
                     ),
                     "blurbs": [blurb],
                 },
@@ -819,7 +832,7 @@ async def test_fact_critic_flags_withdrawn_only_pair():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     allowed_diseases["asthma"] = _disease("asthma", "competitor")
-    findings_local["asthma"] = {
+    findings_local[allowed_diseases["asthma"].internal_id] = {
         "literature": _make_lit("weak", 1, 1, direction="supports"),
         # 1 trial total, all withdrawn; no completed/terminated; dev_stage withdrawn_only.
         "clinical_trials": _make_ct(
@@ -836,7 +849,15 @@ async def test_fact_critic_flags_withdrawn_only_pair():
     async def _capture(prompt: str, system: str | None = None) -> str:
         captured["prompt"] = prompt
         return json.dumps(
-            {"ordering": "consistent", "blurbs": [{"disease": "asthma", "prose": ""}]}
+            {
+                "ordering": "consistent",
+                "blurbs": [
+                    {
+                        "internal_id": _test_id("asthma"),
+                        "prose": "",
+                    }
+                ],
+            }
         )
 
     with patch(
@@ -846,7 +867,14 @@ async def test_fact_critic_flags_withdrawn_only_pair():
         await by_name["critique_ranking"].ainvoke(
             {
                 "name": "critique_ranking",
-                "args": {"blurbs": [{"disease": "asthma", "prose": ""}]},
+                "args": {
+                    "blurbs": [
+                        {
+                            "internal_id": _test_id("asthma"),
+                            "prose": "",
+                        }
+                    ]
+                },
                 "id": "test_critique",
                 "type": "tool_call",
             }
@@ -865,7 +893,7 @@ async def test_fact_critic_accepts_repairs_after_prose_reasoning():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     allowed_diseases["asthma"] = _disease("asthma", "competitor")
-    findings_local["asthma"] = {
+    findings_local[allowed_diseases["asthma"].internal_id] = {
         "literature": _make_lit("weak", 1, 1, direction="supports"),
         "clinical_trials": _make_ct(
             1, 0, 0, signals=TrialSignals(dev_stage="untested")
@@ -878,7 +906,12 @@ async def test_fact_critic_accepts_repairs_after_prose_reasoning():
             + json.dumps(
                 {
                     "ordering": "consistent",
-                    "blurbs": [{"disease": "asthma", "prose": "repaired"}],
+                    "blurbs": [
+                        {
+                            "internal_id": _test_id("asthma"),
+                            "prose": "repaired",
+                        }
+                    ],
                 }
             )
         )
@@ -890,7 +923,14 @@ async def test_fact_critic_accepts_repairs_after_prose_reasoning():
         out = await by_name["critique_ranking"].ainvoke(
             {
                 "name": "critique_ranking",
-                "args": {"blurbs": [{"disease": "asthma", "prose": "original"}]},
+                "args": {
+                    "blurbs": [
+                        {
+                            "internal_id": _test_id("asthma"),
+                            "prose": "original",
+                        }
+                    ]
+                },
                 "id": "test_critique",
                 "type": "tool_call",
             }
@@ -906,7 +946,7 @@ async def test_fact_critic_places_controlled_efficacy_failure_after_live_signal(
 
     for name in ("closed disease", "live disease"):
         allowed_diseases[name] = _disease(name, "competitor")
-    findings_local["closed disease"] = {
+    findings_local[allowed_diseases["closed disease"].internal_id] = {
         "literature": LiteratureOutput(
             evidence_summary=EvidenceSummary(
                 strength="moderate",
@@ -919,13 +959,19 @@ async def test_fact_critic_places_controlled_efficacy_failure_after_live_signal(
         ),
         "clinical_trials": ClinicalTrialsOutput(closure="live"),
     }
-    findings_local["live disease"] = {
+    findings_local[allowed_diseases["live disease"].internal_id] = {
         "literature": _make_lit("weak", 1, 1, direction="supports"),
         "clinical_trials": ClinicalTrialsOutput(closure="live"),
     }
     blurbs = [
-        {"disease": "closed disease", "prose": "failed"},
-        {"disease": "live disease", "prose": "live"},
+        {
+            "internal_id": _test_id("closed disease"),
+            "prose": "failed",
+        },
+        {
+            "internal_id": _test_id("live disease"),
+            "prose": "live",
+        },
     ]
 
     with patch(
@@ -956,7 +1002,7 @@ async def test_finalize_uses_critic_order_not_llm_repassed_order():
 
     for name in ("asthma", "crmo"):
         allowed_diseases[name] = _disease(name, "competitor")
-        findings_local[name] = {
+        findings_local[allowed_diseases[name].internal_id] = {
             "literature": _make_lit("weak", 1, 1, direction="supports"),
             "clinical_trials": _make_ct(
                 0, 0, 0, signals=TrialSignals(dev_stage="untested")
@@ -968,8 +1014,14 @@ async def test_finalize_uses_critic_order_not_llm_repassed_order():
         {
             "ordering": "reordered",
             "blurbs": [
-                {"disease": "crmo", "prose": "human observational."},
-                {"disease": "asthma", "prose": "animal-only."},
+                {
+                    "internal_id": _test_id("crmo"),
+                    "prose": "human observational.",
+                },
+                {
+                    "internal_id": _test_id("asthma"),
+                    "prose": "animal-only.",
+                },
             ],
         }
     )
@@ -982,8 +1034,14 @@ async def test_finalize_uses_critic_order_not_llm_repassed_order():
                 "name": "critique_ranking",
                 "args": {
                     "blurbs": [
-                        {"disease": "asthma", "prose": "animal-only."},
-                        {"disease": "crmo", "prose": "human observational."},
+                        {
+                            "internal_id": _test_id("asthma"),
+                            "prose": "animal-only.",
+                        },
+                        {
+                            "internal_id": _test_id("crmo"),
+                            "prose": "human observational.",
+                        },
                     ]
                 },
                 "id": "test_critique",
@@ -995,10 +1053,16 @@ async def test_finalize_uses_critic_order_not_llm_repassed_order():
             {
                 "name": "finalize_supervisor",
                 "args": {
-                    "summary": "Ranked repurposing signals:\n1. asthma\n2. crmo",
+                    "summary": "Ranked repurposing signals:\n1. test-asthma asthma\n2. test-crmo crmo",
                     "blurbs": [
-                        {"disease": "asthma", "prose": "animal-only."},
-                        {"disease": "crmo", "prose": "human observational."},
+                        {
+                            "internal_id": _test_id("asthma"),
+                            "prose": "animal-only.",
+                        },
+                        {
+                            "internal_id": _test_id("crmo"),
+                            "prose": "human observational.",
+                        },
                     ],
                 },
                 "id": "test_call",
@@ -1029,7 +1093,7 @@ async def test_fact_critic_no_withdrawn_note_when_live_trials_present():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     allowed_diseases["crmo"] = _disease("crmo", "competitor")
-    findings_local["crmo"] = {
+    findings_local[allowed_diseases["crmo"].internal_id] = {
         "literature": _make_lit("weak", 2, 1, direction="supports"),
         # 3 total, 1 withdrawn but 2 others on record → not withdrawn-only.
         "clinical_trials": _make_ct(
@@ -1046,7 +1110,10 @@ async def test_fact_critic_no_withdrawn_note_when_live_trials_present():
     async def _capture(prompt: str, system: str | None = None) -> str:
         captured["prompt"] = prompt
         return json.dumps(
-            {"ordering": "consistent", "blurbs": [{"disease": "crmo", "prose": ""}]}
+            {
+                "ordering": "consistent",
+                "blurbs": [{"internal_id": _test_id("crmo"), "prose": ""}],
+            }
         )
 
     with patch(
@@ -1056,7 +1123,14 @@ async def test_fact_critic_no_withdrawn_note_when_live_trials_present():
         await by_name["critique_ranking"].ainvoke(
             {
                 "name": "critique_ranking",
-                "args": {"blurbs": [{"disease": "crmo", "prose": ""}]},
+                "args": {
+                    "blurbs": [
+                        {
+                            "internal_id": _test_id("crmo"),
+                            "prose": "",
+                        }
+                    ]
+                },
                 "id": "test_critique",
                 "type": "tool_call",
             }
@@ -1072,7 +1146,7 @@ async def test_fact_critic_flags_animal_only_literature():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     allowed_diseases["asthma"] = _disease("asthma", "competitor")
-    findings_local["asthma"] = {
+    findings_local[allowed_diseases["asthma"].internal_id] = {
         "literature": _make_lit(
             "weak", 1, 1, direction="supports", is_animal_only=True
         ),
@@ -1086,7 +1160,15 @@ async def test_fact_critic_flags_animal_only_literature():
     async def _capture(prompt: str, system: str | None = None) -> str:
         captured["prompt"] = prompt
         return json.dumps(
-            {"ordering": "consistent", "blurbs": [{"disease": "asthma", "prose": ""}]}
+            {
+                "ordering": "consistent",
+                "blurbs": [
+                    {
+                        "internal_id": _test_id("asthma"),
+                        "prose": "",
+                    }
+                ],
+            }
         )
 
     with patch(
@@ -1096,7 +1178,14 @@ async def test_fact_critic_flags_animal_only_literature():
         await by_name["critique_ranking"].ainvoke(
             {
                 "name": "critique_ranking",
-                "args": {"blurbs": [{"disease": "asthma", "prose": ""}]},
+                "args": {
+                    "blurbs": [
+                        {
+                            "internal_id": _test_id("asthma"),
+                            "prose": "",
+                        }
+                    ]
+                },
                 "id": "test_critique",
                 "type": "tool_call",
             }
@@ -1111,7 +1200,7 @@ async def test_fact_critic_no_animal_note_when_human_or_undetermined():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     allowed_diseases["crmo"] = _disease("crmo", "competitor")  # human evidence → False
-    findings_local["crmo"] = {
+    findings_local[allowed_diseases["crmo"].internal_id] = {
         "literature": _make_lit(
             "weak", 2, 2, direction="supports", is_animal_only=False
         ),
@@ -1122,7 +1211,7 @@ async def test_fact_critic_no_animal_note_when_human_or_undetermined():
     allowed_diseases["psoriasis"] = _disease(
         "psoriasis", "competitor"
     )  # undetermined → None
-    findings_local["psoriasis"] = {
+    findings_local[allowed_diseases["psoriasis"].internal_id] = {
         "literature": _make_lit("none", 0, 0, direction="none", is_animal_only=None),
         "clinical_trials": _make_ct(
             0, 0, 0, signals=TrialSignals(dev_stage="untested")
@@ -1137,8 +1226,11 @@ async def test_fact_critic_no_animal_note_when_human_or_undetermined():
             {
                 "ordering": "consistent",
                 "blurbs": [
-                    {"disease": "crmo", "prose": ""},
-                    {"disease": "psoriasis", "prose": ""},
+                    {"internal_id": _test_id("crmo"), "prose": ""},
+                    {
+                        "internal_id": _test_id("psoriasis"),
+                        "prose": "",
+                    },
                 ],
             }
         )
@@ -1152,8 +1244,14 @@ async def test_fact_critic_no_animal_note_when_human_or_undetermined():
                 "name": "critique_ranking",
                 "args": {
                     "blurbs": [
-                        {"disease": "crmo", "prose": ""},
-                        {"disease": "psoriasis", "prose": ""},
+                        {
+                            "internal_id": _test_id("crmo"),
+                            "prose": "",
+                        },
+                        {
+                            "internal_id": _test_id("psoriasis"),
+                            "prose": "",
+                        },
                     ]
                 },
                 "id": "test_critique",
@@ -1170,7 +1268,7 @@ async def test_fact_critic_flags_indication_harm_literature():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     allowed_diseases["arthritis"] = _disease("arthritis", "competitor")
-    findings_local["arthritis"] = {
+    findings_local[allowed_diseases["arthritis"].internal_id] = {
         "literature": _make_lit(
             "strong",
             2,
@@ -1190,7 +1288,12 @@ async def test_fact_critic_flags_indication_harm_literature():
         return json.dumps(
             {
                 "ordering": "consistent",
-                "blurbs": [{"disease": "arthritis", "prose": ""}],
+                "blurbs": [
+                    {
+                        "internal_id": _test_id("arthritis"),
+                        "prose": "",
+                    }
+                ],
             }
         )
 
@@ -1201,7 +1304,14 @@ async def test_fact_critic_flags_indication_harm_literature():
         await by_name["critique_ranking"].ainvoke(
             {
                 "name": "critique_ranking",
-                "args": {"blurbs": [{"disease": "arthritis", "prose": ""}]},
+                "args": {
+                    "blurbs": [
+                        {
+                            "internal_id": _test_id("arthritis"),
+                            "prose": "",
+                        }
+                    ]
+                },
                 "id": "test_critique",
                 "type": "tool_call",
             }
@@ -1216,7 +1326,7 @@ async def test_fact_critic_no_safety_note_when_no_indication_harm():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     allowed_diseases["crmo"] = _disease("crmo", "competitor")
-    findings_local["crmo"] = {
+    findings_local[allowed_diseases["crmo"].internal_id] = {
         "literature": _make_lit(
             "weak",
             2,
@@ -1235,7 +1345,10 @@ async def test_fact_critic_no_safety_note_when_no_indication_harm():
     async def _capture(prompt: str, system: str | None = None) -> str:
         captured["prompt"] = prompt
         return json.dumps(
-            {"ordering": "consistent", "blurbs": [{"disease": "crmo", "prose": ""}]}
+            {
+                "ordering": "consistent",
+                "blurbs": [{"internal_id": _test_id("crmo"), "prose": ""}],
+            }
         )
 
     with patch(
@@ -1245,7 +1358,14 @@ async def test_fact_critic_no_safety_note_when_no_indication_harm():
         await by_name["critique_ranking"].ainvoke(
             {
                 "name": "critique_ranking",
-                "args": {"blurbs": [{"disease": "crmo", "prose": ""}]},
+                "args": {
+                    "blurbs": [
+                        {
+                            "internal_id": _test_id("crmo"),
+                            "prose": "",
+                        }
+                    ]
+                },
                 "id": "test_critique",
                 "type": "tool_call",
             }
@@ -1260,7 +1380,7 @@ async def test_finalize_keeps_observational_when_fact_is_true():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     allowed_diseases["disease x"] = _disease("disease x", "competitor")
-    findings_local["disease x"] = {
+    findings_local[allowed_diseases["disease x"].internal_id] = {
         "literature": _make_lit(
             "moderate", 5, 2, direction="supports", is_observational=True
         ),
@@ -1279,10 +1399,10 @@ async def test_finalize_keeps_observational_when_fact_is_true():
         {
             "name": "finalize_supervisor",
             "args": {
-                "summary": "Ranked repurposing signals:\n1. disease x — x",
+                "summary": "Ranked repurposing signals:\n1. test-disease-x disease x — x",
                 "blurbs": [
                     {
-                        "disease": "disease x",
+                        "internal_id": _test_id("disease x"),
                         "key_risk": "Evidence is observational only",
                         "prose": "",
                         "literature": "Moderate, supports",
@@ -1305,7 +1425,7 @@ async def test_finalize_repairs_false_no_phase3_stage():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     allowed_diseases["pcos"] = _disease("pcos", "competitor")
-    findings_local["pcos"] = {
+    findings_local[allowed_diseases["pcos"].internal_id] = {
         "literature": _make_lit("strong", 10, 5, direction="supports"),
         "clinical_trials": _make_ct(
             50,
@@ -1337,7 +1457,7 @@ async def test_finalize_repairs_false_no_phase3_stage():
             "ordering": "consistent",
             "blurbs": [
                 {
-                    "disease": "pcos",
+                    "internal_id": _test_id("pcos"),
                     "stage": "Phase 4 exploratory only (no dedicated development program)",
                     "prose": "",
                 }
@@ -1352,10 +1472,10 @@ async def test_finalize_repairs_false_no_phase3_stage():
             {
                 "name": "finalize_supervisor",
                 "args": {
-                    "summary": "Ranked repurposing signals:\n1. pcos — x",
+                    "summary": "Ranked repurposing signals:\n1. test-pcos pcos — x",
                     "blurbs": [
                         {
-                            "disease": "pcos",
+                            "internal_id": _test_id("pcos"),
                             "stage": "Phase 4 exploratory only (no dedicated development program)",
                             "prose": "",
                         }
@@ -1378,7 +1498,7 @@ async def test_finalize_keeps_stage_when_no_completed_phase3():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     allowed_diseases["disease y"] = _disease("disease y", "competitor")
-    findings_local["disease y"] = {
+    findings_local[allowed_diseases["disease y"].internal_id] = {
         "literature": _make_lit("moderate", 4, 2, direction="supports"),
         "clinical_trials": _make_ct(
             5,
@@ -1404,10 +1524,10 @@ async def test_finalize_keeps_stage_when_no_completed_phase3():
         {
             "name": "finalize_supervisor",
             "args": {
-                "summary": "Ranked repurposing signals:\n1. disease y — x",
+                "summary": "Ranked repurposing signals:\n1. test-disease-y disease y — x",
                 "blurbs": [
                     {
-                        "disease": "disease y",
+                        "internal_id": _test_id("disease y"),
                         "stage": "Phase 4 exploratory only (no dedicated development program)",
                         "prose": "",
                     }
@@ -1435,7 +1555,7 @@ async def test_finalize_repairs_false_stage_in_demotion_footer():
     allowed_diseases["type 1 diabetes mellitus"] = _disease(
         "type 1 diabetes mellitus", "competitor"
     )
-    findings_local["type 1 diabetes mellitus"] = {
+    findings_local[allowed_diseases["type 1 diabetes mellitus"].internal_id] = {
         "literature": _make_lit("moderate", 6, 3, direction="supports"),
         "clinical_trials": _make_ct(
             16,
@@ -1460,7 +1580,7 @@ async def test_finalize_repairs_false_stage_in_demotion_footer():
     summary = (
         "Ranked repurposing signals:\n"
         "Demoted — approval relationship:\n"
-        "- Type 1 Diabetes Mellitus — related_family (T2DM approved; T1DM is a distinct "
+        "- test-type-1-diabetes-mellitus Type 1 Diabetes Mellitus — related_family (T2DM approved; T1DM is a distinct "
         "disease; Phase 4 exploratory only, no dedicated development program; "
         "moderate literature)"
     )
@@ -1490,7 +1610,7 @@ async def test_finalize_leaves_footer_when_dev_stage_agrees():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     allowed_diseases["disease z"] = _disease("disease z", "competitor")
-    findings_local["disease z"] = {
+    findings_local[allowed_diseases["disease z"].internal_id] = {
         "literature": _make_lit("weak", 2, 1, direction="supports"),
         "clinical_trials": _make_ct(
             3, 0, 0, signals=TrialSignals(dev_stage="exploratory_phase4_only")
@@ -1508,8 +1628,10 @@ async def test_finalize_leaves_footer_when_dev_stage_agrees():
     summary = (
         "Ranked repurposing signals:\n"
         "Demoted — approval relationship:\n"
-        "- Disease Z — related_family (Phase 4 exploratory only, no dedicated development "
-        "program; weak literature)"
+        "- test-disease-z Disease Z — related_family (Phase 4 exploratory only, no dedicated development "
+        "program; weak literature)\n"
+        "- Disease Z — weak literature\n"
+        "- C9999 Unknown — should be excluded"
     )
     msg = await by_name["finalize_supervisor"].ainvoke(
         {
@@ -1520,7 +1642,14 @@ async def test_finalize_leaves_footer_when_dev_stage_agrees():
         }
     )
 
-    assert "Phase 4 exploratory only" in msg.artifact["summary"]
+    assert msg.artifact["summary"] == (
+        "Ranked repurposing signals:\n"
+        "Demoted — approval relationship:\n"
+        "- disease z — related_family (Phase 4 exploratory only, no dedicated development "
+        "program; weak literature)\n"
+        "- Disease Z — weak literature\n"
+        "Not ranked: disease z — investigated but absent from the supervisor's ranking"
+    )
 
 
 async def test_finalize_repairs_false_stage_in_ranked_summary_line():
@@ -1532,7 +1661,7 @@ async def test_finalize_repairs_false_stage_in_ranked_summary_line():
     allowed_diseases["type 1 diabetes mellitus"] = _disease(
         "type 1 diabetes mellitus", "competitor"
     )
-    findings_local["type 1 diabetes mellitus"] = {
+    findings_local[allowed_diseases["type 1 diabetes mellitus"].internal_id] = {
         "literature": _make_lit("moderate", 6, 3, direction="supports"),
         "clinical_trials": _make_ct(
             16,
@@ -1556,7 +1685,7 @@ async def test_finalize_repairs_false_stage_in_ranked_summary_line():
     )
     summary = (
         "Ranked repurposing signals:\n"
-        "1. Type 1 Diabetes Mellitus — moderate literature; no formal development program; "
+        "1. test-type-1-diabetes-mellitus Type 1 Diabetes Mellitus — moderate literature; no formal development program; "
         "watch nothing"
     )
     msg = await by_name["finalize_supervisor"].ainvoke(
@@ -1565,7 +1694,11 @@ async def test_finalize_repairs_false_stage_in_ranked_summary_line():
             "args": {
                 "summary": summary,
                 "blurbs": [
-                    {"disease": "type 1 diabetes mellitus", "stage": "x", "prose": "p"}
+                    {
+                        "internal_id": _test_id("type 1 diabetes mellitus"),
+                        "stage": "x",
+                        "prose": "p",
+                    }
                 ],
             },
             "id": "test_ranked",
@@ -1589,7 +1722,7 @@ async def test_finalize_enrich_overwrites_interpretive_fields():
 
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
     allowed_diseases["pcos"] = _disease("pcos", "competitor")
-    findings_local["pcos"] = {
+    findings_local[allowed_diseases["pcos"].internal_id] = {
         "literature": _make_lit("strong", 10, 5, direction="supports"),
         "clinical_trials": _make_ct(
             50,
@@ -1635,10 +1768,10 @@ async def test_finalize_enrich_overwrites_interpretive_fields():
             {
                 "name": "finalize_supervisor",
                 "args": {
-                    "summary": "Ranked repurposing signals:\n1. pcos — x",
+                    "summary": "Ranked repurposing signals:\n1. test-pcos pcos — x",
                     "blurbs": [
                         {
-                            "disease": "pcos",
+                            "internal_id": _test_id("pcos"),
                             "stage": "draft",
                             "verdict": "LLM-WROTE-THIS-SHOULD-BE-REPLACED",
                             "blocker": "LLM-WROTE-THIS",
@@ -1786,30 +1919,35 @@ async def _critique_then_finalize(by_name, critic_blurbs: list[dict], summary: s
         )
 
 
-async def test_finalize_dedups_duplicate_blurbs_and_emits_no_empty_footers():
-    """The critic returned the same disease twice (metformin x cardiovascular disorder) and the
-    ranked block rendered it twice. Keep the first entry only; with nothing closed, unranked or
-    gate-dropped, no footer line is emitted at all."""
+async def test_finalize_matches_blurbs_by_internal_id():
+    """Normalize the display name from the ID and keep only the first blurb for each ID."""
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
     allowed_diseases["cardiovascular disorder"] = _disease(
         "cardiovascular disorder", "competitor"
     )
-    findings_local["cardiovascular disorder"] = {
+    findings_local[allowed_diseases["cardiovascular disorder"].internal_id] = {
         "literature": _make_lit("strong", 3, 3, direction="supports"),
         "clinical_trials": _make_ct(
             2, 1, 0, signals=TrialSignals(dev_stage="untested")
         ),
     }
     blurbs = [
-        {"disease": "cardiovascular disorder", "prose": "first copy."},
-        {"disease": "cardiovascular disorder", "prose": "second copy."},
+        {
+            "internal_id": _test_id("cardiovascular disorder"),
+            "disease": "different label",
+            "prose": "first copy.",
+        },
+        {
+            "internal_id": _test_id("cardiovascular disorder"),
+            "prose": "second copy.",
+        },
     ]
     msg = await _critique_then_finalize(
         by_name,
         blurbs,
         "Candidates assessed for testdrug:\n"
-        "1. cardiovascular disorder — strong\n"
-        "2. cardiovascular disorder — strong",
+        "1. test-cardiovascular-disorder cardiovascular disorder — strong\n"
+        "2. test-cardiovascular-disorder cardiovascular disorder — strong",
     )
 
     assert [b["disease"] for b in msg.artifact["blurbs"]] == ["cardiovascular disorder"]
@@ -1831,19 +1969,19 @@ async def test_finalize_rebuilds_closed_signals_footer_from_closure_verdicts():
     ).model_copy(update={"closure": "live", "closure_reason": "No failure on record."})
     for name, ct in (("copd", closed_ct), ("aki", closed_ct), ("raynaud", live_ct)):
         allowed_diseases[name] = _disease(name, "competitor")
-        findings_local[name] = {
+        findings_local[allowed_diseases[name].internal_id] = {
             "literature": _make_lit("moderate", 2, 2, direction="mixed"),
             "clinical_trials": ct,
         }
     blurbs = [
-        {"disease": "raynaud", "prose": "live."},
-        {"disease": "copd", "prose": "closed."},
-        {"disease": "aki", "prose": "closed."},
+        {"internal_id": _test_id("raynaud"), "prose": "live."},
+        {"internal_id": _test_id("copd"), "prose": "closed."},
+        {"internal_id": _test_id("aki"), "prose": "closed."},
     ]
     msg = await _critique_then_finalize(
         by_name,
         blurbs,
-        "Candidates assessed for testdrug:\n1. raynaud\n2. copd\n3. aki\n\nClosed signals: raynaud",
+        "Candidates assessed for testdrug:\n1. test-raynaud raynaud\n2. test-copd copd\n3. test-aki aki\n\nClosed signals: raynaud",
     )
 
     lines = msg.artifact["summary"].splitlines()
@@ -1875,14 +2013,14 @@ async def test_finalize_discloses_every_investigated_disease_not_ranked():
     supported = _make_lit("moderate", 2, 2, direction="supports")
     for name in ("ranked one", "endothelial dysfunction", "obesity"):
         allowed_diseases[name] = _disease(name, "competitor")
-        findings_local[name] = {
+        findings_local[allowed_diseases[name].internal_id] = {
             "literature": supported,
             "clinical_trials": _make_ct(
                 1, 1, 0, signals=TrialSignals(dev_stage="untested")
             ),
         }
     allowed_diseases["unresolved one"] = _disease("unresolved one", "competitor")
-    findings_local["unresolved one"] = {
+    findings_local[allowed_diseases["unresolved one"].internal_id] = {
         "literature": supported,
         "clinical_trials": ClinicalTrialsOutput(
             search=SearchTrialsResult(resolution_status="unresolved")
@@ -1890,22 +2028,28 @@ async def test_finalize_discloses_every_investigated_disease_not_ranked():
     }
     for name in ("gate drop", "silent gate drop"):
         allowed_diseases[name] = _disease(name, "competitor")
-        findings_local[name] = {
+        findings_local[allowed_diseases[name].internal_id] = {
             "literature": _make_lit("none", 0, 0, direction="none"),
             "clinical_trials": _make_ct(
                 0, 0, 0, signals=TrialSignals(dev_stage="untested")
             ),
         }
-    approval_labels["obesity"] = "combination_only"
+    approval_labels[allowed_diseases["obesity"].internal_id] = "combination_only"
 
     blurbs = [
-        {"disease": "ranked one", "prose": "ranked."},
-        {"disease": "gate drop", "prose": "dropped by gate."},
+        {
+            "internal_id": _test_id("ranked one"),
+            "prose": "ranked.",
+        },
+        {
+            "internal_id": _test_id("gate drop"),
+            "prose": "dropped by gate.",
+        },
     ]
     msg = await _critique_then_finalize(
         by_name,
         blurbs,
-        "Candidates assessed for testdrug:\n1. ranked one\n2. gate drop",
+        "Candidates assessed for testdrug:\n1. test-ranked-one ranked one\n2. test-gate-drop gate drop",
     )
 
     assert msg.artifact["summary"] == (
@@ -1926,14 +2070,14 @@ async def test_finalize_replaces_summary_when_every_candidate_fails_evidence_gat
     """
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
     allowed_diseases["tourette syndrome"] = _disease("tourette syndrome", "mechanism")
-    findings_local["tourette syndrome"] = {
+    findings_local[allowed_diseases["tourette syndrome"].internal_id] = {
         "literature": _make_lit("none", 0, 0, direction="none"),
         "clinical_trials": _make_ct(
             0, 0, 0, signals=TrialSignals(dev_stage="untested")
         ),
     }
     allowed_diseases["stuttering"] = _disease("stuttering", "mechanism")
-    findings_local["stuttering"] = {
+    findings_local[allowed_diseases["stuttering"].internal_id] = {
         "literature": _make_lit("none", 0, 0, direction="none"),
         "clinical_trials": ClinicalTrialsOutput(
             search=SearchTrialsResult(resolution_status="unresolved")
@@ -1942,7 +2086,12 @@ async def test_finalize_replaces_summary_when_every_candidate_fails_evidence_gat
 
     msg = await _critique_then_finalize(
         by_name,
-        [{"disease": "tourette syndrome", "prose": "no evidence."}],
+        [
+            {
+                "internal_id": _test_id("tourette syndrome"),
+                "prose": "no evidence.",
+            }
+        ],
         "Candidates assessed for testdrug:\n\nNo candidates met the evidence gate (direction=none, study_count=0).",
     )
 
@@ -1963,14 +2112,14 @@ async def test_finalize_ranks_unresolved_candidates_after_searched_ones():
     supported = _make_lit("moderate", 2, 2, direction="supports")
     for name in ("searched a", "searched b"):
         allowed_diseases[name] = _disease(name, "competitor")
-        findings_local[name] = {
+        findings_local[allowed_diseases[name].internal_id] = {
             "literature": supported,
             "clinical_trials": _make_ct(
                 1, 1, 0, signals=TrialSignals(dev_stage="untested")
             ),
         }
     allowed_diseases["unresolved one"] = _disease("unresolved one", "competitor")
-    findings_local["unresolved one"] = {
+    findings_local[allowed_diseases["unresolved one"].internal_id] = {
         "literature": supported,
         "clinical_trials": ClinicalTrialsOutput(
             search=SearchTrialsResult(resolution_status="unresolved")
@@ -1978,14 +2127,17 @@ async def test_finalize_ranks_unresolved_candidates_after_searched_ones():
     }
 
     blurbs = [
-        {"disease": "unresolved one", "prose": "first by the model."},
-        {"disease": "searched a", "prose": "a."},
-        {"disease": "searched b", "prose": "b."},
+        {
+            "internal_id": _test_id("unresolved one"),
+            "prose": "first by the model.",
+        },
+        {"internal_id": _test_id("searched a"), "prose": "a."},
+        {"internal_id": _test_id("searched b"), "prose": "b."},
     ]
     msg = await _critique_then_finalize(
         by_name,
         blurbs,
-        "Candidates assessed for testdrug:\n1. unresolved one\n2. searched a\n3. searched b",
+        "Candidates assessed for testdrug:\n1. test-unresolved-one unresolved one\n2. test-searched-a searched a\n3. test-searched-b searched b",
     )
 
     assert msg.artifact["summary"] == (
@@ -2030,7 +2182,7 @@ async def test_investigate_top_candidates_names_every_candidate_to_rank():
             return_value=MagicMock(),
         ),
     ):
-        tools, _, _, _ = build_supervisor_tools(
+        tools, _, get_auto_findings, _ = build_supervisor_tools(
             llm=MagicMock(), svc=svc, db=MagicMock()
         )
 
@@ -2066,7 +2218,8 @@ async def test_investigate_top_candidates_names_every_candidate_to_rank():
     async def run_tool(
         tool_instance: Any, tool_call: dict[str, Any], *args: Any, **kwargs: Any
     ) -> MagicMock:
-        disease = tool_call["args"]["disease_name"]
+        internal_id = tool_call["args"]["internal_id"]
+        disease = next(name for name in literature if _test_id(name) == internal_id)
         if tool_instance.name == "analyze_literature":
             return MagicMock(artifact=literature[disease])
         return MagicMock(artifact=trials[disease])
@@ -2082,12 +2235,16 @@ async def test_investigate_top_candidates_names_every_candidate_to_rank():
         content, artifacts = await investigate.coroutine("metformin")
 
     assert [a["disease"] for a in artifacts] == list(literature)
+    assert get_auto_findings() == {
+        _test_id(name): {"literature": output, "clinical_trials": trials[name]}
+        for name, output in literature.items()
+    }
     assert (
         content.splitlines()[0] == "Auto-investigated 4 top candidates for metformin:"
     )
     assert content.splitlines()[-1] == (
         "Your ranking (summary and blurbs) must include every one of these 2 candidates: "
-        "Registered Disease, Thin Disease."
+        "test-registered-disease Registered Disease, test-thin-disease Thin Disease."
     )
 
 
@@ -2119,8 +2276,11 @@ def _tools_and_closure(
     return tool, closure
 
 
-async def test_find_candidates_stores_every_label():
-    """Every label is stored, approved included; an approved candidate is dropped from the allowlist."""
+@pytest.mark.parametrize(
+    "missing_name", [None, "disease e"], ids=["complete", "missing"]
+)
+async def test_approval_answers_read_back_per_card(missing_name: str | None):
+    """Read submitted names in card order and ignore approval answers for other names."""
     svc = MagicMock()
     svc.cache_dir = Path("unused")
     competitors = {
@@ -2151,27 +2311,35 @@ async def test_find_candidates_stores_every_label():
         )
     )
     mapping = {
-        "disease a": "none",
-        "disease b": "unresolved",
-        "disease c": "contaminated",
-        "disease d": "approved",
+        "unrequested": "approved",
         "disease e": "combination_only",
+        "disease d": "approved",
+        "disease c": "contaminated",
+        "disease b": "unresolved",
+        "disease a": "none",
     }
+    if missing_name is not None:
+        del mapping[missing_name]
     with (
         patch(
             "indication_scout.agents.supervisor.supervisor_tools.get_fda_approved_disease_mapping",
             new=AsyncMock(return_value=mapping),
         ),
     ):
+        if missing_name is not None:
+            with pytest.raises(KeyError, match=missing_name):
+                await impl("metformin")
+            assert closure["approval_labels"].cell_contents == {}
+            return
         await impl("metformin")
 
     approval_labels = closure["approval_labels"].cell_contents
     assert approval_labels == {
-        "disease a": "none",
-        "disease b": "unresolved",
-        "disease c": "contaminated",
-        "disease d": "approved",
-        "disease e": "combination_only",
+        "C0001": "none",
+        "C0002": "unresolved",
+        "C0003": "contaminated",
+        "C0004": "approved",
+        "C0005": "combination_only",
     }
     assert "disease d" not in closure["allowed_diseases"].cell_contents
 
@@ -2203,10 +2371,23 @@ async def test_record_missing_approval_labels_stores_every_label():
     ):
         await record("metformin")
     assert closure["approval_labels"].cell_contents == {
-        "disease a": "none",
-        "disease b": "unresolved",
-        "disease c": "approved",
+        _test_id("Disease A"): "none",
+        _test_id("Disease B"): "unresolved",
+        _test_id("Disease C"): "approved",
     }
+
+
+async def test_record_missing_approval_labels_rejects_incomplete_response():
+    closure = await _investigate_closure()
+    record = closure["_record_missing_approval_labels"].cell_contents
+    with patch(
+        "indication_scout.agents.supervisor.supervisor_tools.get_fda_approved_disease_mapping",
+        new=AsyncMock(return_value={"Disease A": "none", "Disease B": "unresolved"}),
+    ):
+        with pytest.raises(KeyError, match="Disease C"):
+            await record("metformin")
+
+    assert closure["approval_labels"].cell_contents == {}
 
 
 async def test_record_missing_approval_labels_marks_all_unresolved_when_mapping_raises():
@@ -2218,9 +2399,9 @@ async def test_record_missing_approval_labels_marks_all_unresolved_when_mapping_
     ):
         await record("metformin")
     assert closure["approval_labels"].cell_contents == {
-        "disease a": "unresolved",
-        "disease b": "unresolved",
-        "disease c": "unresolved",
+        _test_id("Disease A"): "unresolved",
+        _test_id("Disease B"): "unresolved",
+        _test_id("Disease C"): "unresolved",
     }
 
 
@@ -2232,9 +2413,9 @@ async def _finalize_relationship(label: str | None) -> str:
         zip(fin.coroutine.__code__.co_freevars, fin.coroutine.__closure__, strict=False)
     )
     if label is not None:
-        fin_closure["approval_labels"].cell_contents["disease x"] = label
+        fin_closure["approval_labels"].cell_contents[_test_id("disease x")] = label
     allowed_diseases["disease x"] = _disease("disease x", "competitor")
-    findings_local["disease x"] = {
+    findings_local[allowed_diseases["disease x"].internal_id] = {
         "literature": _make_lit("moderate", 2, 2, direction="supports"),
         "clinical_trials": _make_ct(
             1, 1, 0, signals=TrialSignals(dev_stage="untested")
@@ -2247,8 +2428,13 @@ async def _finalize_relationship(label: str | None) -> str:
     ):
         await _critique_then_finalize(
             by_name,
-            [{"disease": "disease x", "prose": "x."}],
-            "Candidates assessed for testdrug:\n1. disease x",
+            [
+                {
+                    "internal_id": _test_id("disease x"),
+                    "prose": "x.",
+                }
+            ],
+            "Candidates assessed for testdrug:\n1. test-disease-x disease x",
         )
     judge.assert_awaited_once()
     return judge.await_args.kwargs["relationship"]
@@ -2283,7 +2469,7 @@ async def test_analyze_clinical_trials_hands_the_pair_label_to_the_trials_agent(
     )
     closure["find_candidates_done"].cell_contents.set()
     closure["analyze_mechanism_done"].cell_contents.set()
-    closure["allowed_diseases"].cell_contents["disease a"] = _disease(
+    investigate["allowed_diseases"].cell_contents["disease a"] = _disease(
         "Disease A", "mechanism"
     )
     mapping = AsyncMock(return_value={"Disease A": "unresolved"})
@@ -2305,7 +2491,10 @@ async def test_analyze_clinical_trials_hands_the_pair_label_to_the_trials_agent(
         await tool.ainvoke(
             {
                 "name": "analyze_clinical_trials",
-                "args": {"drug_name": "metformin", "disease_name": "Disease A"},
+                "args": {
+                    "drug_name": "metformin",
+                    "internal_id": _test_id("Disease A"),
+                },
                 "id": "tc_ct",
                 "type": "tool_call",
             }
@@ -2319,9 +2508,28 @@ async def test_analyze_clinical_trials_hands_the_pair_label_to_the_trials_agent(
     assert build_ct.call_args.kwargs["assigned_indication"] == "Disease A"
 
 
-async def test_merge_drops_an_approved_mechanism_candidate_before_publishing_the_allowlist():
-    """A mechanism-route candidate the FDA label check calls approved leaves the allowlist and joins
-    the drug's approved indications; a kept candidate keeps its label."""
+async def test_tool_rejects_unknown_internal_id(caplog: pytest.LogCaptureFixture):
+    """A disease name in the ID field cannot open the clinical trials tool."""
+    _, investigate = _tools_and_closure("investigate_top_candidates")
+    tool = investigate["analyze_clinical_trials"].cell_contents
+    investigate["find_candidates_done"].cell_contents.set()
+    investigate["analyze_mechanism_done"].cell_contents.set()
+    investigate["allowed_diseases"].cell_contents["asthma"] = _disease(
+        "asthma", internal_id="C0001"
+    )
+
+    content, output = await tool.coroutine("metformin", "asthma")
+
+    assert content.startswith(
+        "REJECTED: 'asthma' is not in the allowed candidate list."
+    )
+    assert content.endswith("Valid candidates: C0001 asthma")
+    assert output == ClinicalTrialsOutput()
+    assert "analyze_clinical_trials REJECTED internal_id='asthma'" in caplog.text
+
+
+async def test_card_without_verdict_is_checked_before_drop():
+    """A survivor keeps its verdict after absorbing a synonym, and the unlabelled card is checked before publishing."""
     merge_and_dedup, mechanism_candidates_buffer, allowed_diseases = (
         _build_tools_and_allowlists({"disease a": "EFO_A"})
     )
@@ -2335,9 +2543,12 @@ async def test_merge_drops_an_approved_mechanism_candidate_before_publishing_the
     drop = md_closure["_drop_approved_merged_candidates"].cell_contents
     drop_closure = dict(zip(drop.__code__.co_freevars, drop.__closure__, strict=False))
     approval_labels = drop_closure["approval_labels"].cell_contents
-    approval_labels["disease a"] = "none"
-    mechanism_candidates_buffer.append(
-        MechanismCandidate(disease_name="disease m", disease_id="EFO_M")
+    approval_labels["C0001"] = "none"
+    mechanism_candidates_buffer.extend(
+        [
+            MechanismCandidate(disease_name="disease a alias", disease_id="EFO_A"),
+            MechanismCandidate(disease_name="disease m", disease_id="EFO_M"),
+        ]
     )
     mapping = AsyncMock(return_value={"disease m": "approved"})
 
@@ -2357,8 +2568,8 @@ async def test_merge_drops_an_approved_mechanism_candidate_before_publishing_the
     assert [
         (key, d.internal_id, d.name, d.source, d.ot_ids)
         for key, d in allowed_diseases.items()
-    ] == [("disease a", "C0001", "disease a", "competitor", ["EFO_A"])]
-    assert approval_labels == {"disease a": "none", "disease m": "approved"}
+    ] == [("disease a", "C0001", "disease a", "both", ["EFO_A"])]
+    assert approval_labels == {"C0001": "none", "M0002": "approved"}
     entry = drop_closure["_ensure_drug_entry"].cell_contents("testdrug")
     assert entry["approved_indications"] == ["disease m"]
 
@@ -2417,5 +2628,5 @@ async def test_find_candidates_holdout_records_table_combination_only():
         "candidate_diseases": ["obesity", "anxiety"],
         "as_of": date(2020, 1, 1),
     }
-    assert closure["approval_labels"].cell_contents == {"obesity": "combination_only"}
+    assert closure["approval_labels"].cell_contents == {"C0002": "combination_only"}
     assert set(closure["allowed_diseases"].cell_contents) == {"obesity", "anxiety"}

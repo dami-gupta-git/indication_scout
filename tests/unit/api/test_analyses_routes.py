@@ -358,10 +358,12 @@ def test_delete_finished_job_is_idempotent_204(client, fresh_store, run_ledger):
     assert run_ledger.runs[job.job_id].status == "done"
 
 
-def test_get_uses_durable_ledger_after_runtime_state_is_lost(
-    client, fresh_store, run_ledger
-):
-    output = SupervisorOutput(drug_name="metformin", summary="Persisted.")
+def test_saved_report_without_ids_loads(client, fresh_store, run_ledger):
+    output = SupervisorOutput(
+        drug_name="metformin",
+        disease_findings=[CandidateFindings(disease="heart failure")],
+        summary="Persisted.",
+    )
     run = run_ledger.create_run(
         "metformin",
         "live",
@@ -385,6 +387,9 @@ def test_get_uses_durable_ledger_after_runtime_state_is_lost(
         attributes={"message": "Writing summary"},
     )
     run_ledger.complete_validated_attempt(run.run_id, attempt.attempt_id, output)
+    saved_finding = run.result["disease_findings"][0]
+    del saved_finding["internal_id"]
+    del saved_finding["ot_ids"]
 
     assert fresh_store.all() == []
     response = client.get(f"/api/analyses/{run.run_id}")
@@ -392,6 +397,9 @@ def test_get_uses_durable_ledger_after_runtime_state_is_lost(
     assert response.status_code == 200
     assert response.json()["status"] == "done"
     assert response.json()["result"]["summary"] == "Persisted."
+    assert response.json()["result"]["disease_findings"] == [
+        {**saved_finding, "internal_id": None, "ot_ids": []}
+    ]
     assert response.json()["progress"] == [
         {"phase": "summary", "message": "Writing summary"}
     ]
@@ -414,7 +422,12 @@ def test_structured_result_round_trips_through_post_and_get(client, fresh_store)
         drug_name="duloxetine",
         candidate_diseases=["alcohol dependence", "obesity", "bipolar disorder"],
         disease_findings=[
-            CandidateFindings(disease="alcohol dependence", source="mechanism"),
+            CandidateFindings(
+                disease="alcohol dependence",
+                internal_id="M0001",
+                ot_ids=["OT_TEST_A", "OT_TEST_B"],
+                source="mechanism",
+            ),
             CandidateFindings(disease="obesity", source="both"),
         ],
         top_diseases=["alcohol dependence", "obesity"],
@@ -445,6 +458,8 @@ def test_structured_result_round_trips_through_post_and_get(client, fresh_store)
     assert len(result["disease_findings"]) == 2
     assert result["disease_findings"][0] == {
         "disease": "alcohol dependence",
+        "internal_id": "M0001",
+        "ot_ids": ["OT_TEST_A", "OT_TEST_B"],
         "disease_id": None,
         "source": "mechanism",
         "approval_relationship": "none",

@@ -123,7 +123,7 @@ async def run_supervisor_agent(
 ) -> SupervisorOutput:
     """Invoke the supervisor and assemble a SupervisorOutput from the run.
 
-    Drops tool calls rejected by the candidate guard and canonicalises disease names against the merged allowlist.
+    Resolves candidate tool calls and blurbs by the internal IDs on the merged allowlist.
     `get_auto_findings` (fan-out only) supplies artifacts that bypass the ReAct loop; None when fan-out is off.
     """
     _agent_t0 = time.perf_counter()
@@ -175,9 +175,9 @@ async def run_supervisor_agent(
     mechanism: MechanismOutput | None = None
     summary: str = ""
     blurbs: list[dict] = []
-    findings_by_disease: dict[str, CandidateFindings] = {}
+    findings_by_id: dict[str, CandidateFindings] = {}
 
-    # tool_call_id → args, to recover each analyze_* call's disease_name.
+    # tool_call_id → args, to recover each analyze_* call's internal_id.
     tool_call_args: dict[str, dict] = {}
     for msg in result["messages"]:
         if isinstance(msg, AIMessage):
@@ -198,20 +198,19 @@ async def run_supervisor_agent(
     # Merged allowlist enforced by the runtime tools: lowercase name → Disease.
     allowed_lower = get_merged_allowlist()
 
-    def _canonical(disease_raw: str) -> Disease | None:
-        """Return the Disease for disease_raw, or None if not allowed."""
-        key = disease_raw.lower().strip()
-        return allowed_lower.get(key)
+    allowed_by_id = {card.internal_id: card for card in allowed_lower.values()}
 
     def _new_findings(disease: Disease) -> CandidateFindings:
         # A candidate holding several Open Targets IDs gets none: the graph is built from one verified ID.
         return CandidateFindings(
             disease=disease.name,
+            internal_id=disease.internal_id,
+            ot_ids=list(disease.ot_ids),
             disease_id=disease.ot_ids[0] if len(disease.ot_ids) == 1 else None,
             source=disease.source,
         )
 
-    # Second pass: assemble findings, skipping rejected calls and canonicalising keys.
+    # Second pass: assemble findings by candidate ID, skipping rejected calls.
     for msg in result["messages"]:
         if not isinstance(msg, ToolMessage):
             continue
@@ -219,28 +218,27 @@ async def run_supervisor_agent(
             continue
 
         args = tool_call_args.get(msg.tool_call_id, {})
-        disease_raw = args.get("disease_name", "")
-        match = _canonical(disease_raw)
+        internal_id = args.get("internal_id")
+        match = allowed_by_id.get(internal_id) if isinstance(internal_id, str) else None
 
         if match is None:
             logger.warning(
-                "Skipping rejected %s call for disease=%r (not in allowlist)",
+                "Skipping rejected %s call for internal_id=%r (not in allowlist)",
                 msg.name,
-                disease_raw,
+                internal_id,
             )
             continue
 
-        canonical = match.name
         # None artifact = sub-agent errored; skip so an uninvestigated disease gets no empty finding.
         if msg.artifact is None:
             logger.warning(
                 "Skipping %s for disease=%r (None artifact — sub-agent errored)",
                 msg.name,
-                disease_raw,
+                match.name,
             )
             continue
 
-        findings = findings_by_disease.setdefault(canonical, _new_findings(match))
+        findings = findings_by_id.setdefault(match.internal_id, _new_findings(match))
 
         if msg.name == "analyze_literature":
             findings.literature = msg.artifact
@@ -250,11 +248,11 @@ async def run_supervisor_agent(
     # Fan-out merge: LLM-driven calls take precedence; only fill slots the LLM didn't populate.
     if get_auto_findings is not None:
         auto = get_auto_findings()
-        for disease_lower, artifacts in auto.items():
-            match = _canonical(disease_lower)
+        for internal_id, artifacts in auto.items():
+            match = allowed_by_id.get(internal_id)
             if match is None:
                 continue
-            findings = findings_by_disease.setdefault(match.name, _new_findings(match))
+            findings = findings_by_id.setdefault(internal_id, _new_findings(match))
             if findings.literature is None and artifacts.get("literature") is not None:
                 findings.literature = artifacts["literature"]
             if (
@@ -263,18 +261,14 @@ async def run_supervisor_agent(
             ):
                 findings.clinical_trials = artifacts["clinical_trials"]
 
-    # Set approval relationship from the upstream FDA check, matching on canonical key or the finding's disease.
+    # Set approval relationship from the upstream FDA check.
     approval_labels = get_approval_labels() if get_approval_labels is not None else {}
-    finding: CandidateFindings | None
-    if approval_labels:
-        for canonical, finding in findings_by_disease.items():
-            label = approval_labels.get(
-                canonical.lower().strip()
-            ) or approval_labels.get(finding.disease.lower().strip())
-            if label in ("contaminated", "combination_only"):
-                finding.approval_relationship = cast(
-                    Literal["contaminated", "combination_only"], label
-                )
+    for internal_id, finding in findings_by_id.items():
+        label = approval_labels.get(internal_id)
+        if label in ("contaminated", "combination_only"):
+            finding.approval_relationship = cast(
+                Literal["contaminated", "combination_only"], label
+            )
 
     # Attach blurbs to the matching findings (investigated diseases only).
     structured_keys = (
@@ -287,60 +281,59 @@ async def run_supervisor_agent(
         "watch",
     )
     for entry in blurbs:
-        disease_raw = entry.get("disease", "")
-        if not disease_raw:
+        internal_id = entry.get("internal_id")
+        if not isinstance(internal_id, str):
             continue
         prose = (entry.get("prose") or "").strip()
         fields = {k: (entry.get(k) or "").strip() for k in structured_keys}
         if not prose and not any(fields.values()):
             continue
-        match = _canonical(disease_raw)
+        match = allowed_by_id.get(internal_id)
         if match is None:
             logger.warning(
-                "Skipping blurb for disease=%r (not in allowlist)", disease_raw
+                "Skipping blurb for internal_id=%r (not in allowlist)", internal_id
             )
             continue
-        canonical = match.name
-        finding = findings_by_disease.get(canonical)
-        if finding is None:
+        candidate_finding = findings_by_id.get(internal_id)
+        if candidate_finding is None:
             logger.warning(
                 "Skipping blurb for disease=%r (not investigated this run)",
-                disease_raw,
+                match.name,
             )
             continue
-        finding.blurb = CandidateBlurb(prose=prose, **fields)
+        candidate_finding.blurb = CandidateBlurb(prose=prose, **fields)
 
     # Every allowlist disease by canonical name, including mechanism-promoted.
     candidate_diseases = [disease.name for disease in allowed_lower.values()]
 
     # top_diseases from rank-ordered blurbs, dropping uninvestigated ones, then capped.
-    top_diseases: list[str] = []
+    top_ids: list[str] = []
     seen_top: set[str] = set()
     for entry in blurbs:
-        disease_raw = entry.get("disease", "")
-        if not disease_raw:
+        internal_id = entry.get("internal_id")
+        if not isinstance(internal_id, str):
             continue
-        match = _canonical(disease_raw)
+        match = allowed_by_id.get(internal_id)
         if match is None:
             continue
-        canonical = match.name
-        if canonical not in findings_by_disease:
+        if internal_id not in findings_by_id:
             logger.warning(
                 "Skipping top_diseases entry for disease=%r (not investigated this run)",
-                disease_raw,
+                match.name,
             )
             continue
-        if canonical in seen_top:
+        if internal_id in seen_top:
             continue
-        seen_top.add(canonical)
-        top_diseases.append(canonical)
-    top_diseases = top_diseases[: get_settings().supervisor_candidate_cap]
+        seen_top.add(internal_id)
+        top_ids.append(internal_id)
+    top_ids = top_ids[: get_settings().supervisor_candidate_cap]
+    top_diseases = [findings_by_id[internal_id].disease for internal_id in top_ids]
 
     # top_diseases first in rank order, then the rest.
-    top_set = set(top_diseases)
-    disease_findings = [findings_by_disease[name] for name in top_diseases]
-    for canonical, finding in findings_by_disease.items():
-        if canonical not in top_set:
+    top_set = set(top_ids)
+    disease_findings = [findings_by_id[internal_id] for internal_id in top_ids]
+    for internal_id, finding in findings_by_id.items():
+        if internal_id not in top_set:
             disease_findings.append(finding)
 
     # Collapse the drug-wide safety signal to one report-level blurb: first non-empty summary,
