@@ -6,8 +6,10 @@
 # 2026-12-02_21-27-02 (registry lookup also matches the disease name in the title; heart failure reaches Phase 3
 # completed on STEP-HFpEF), then 2026-12-03_23-52-58 (Open Targets 26.12; the approved-use trial check runs on Opus 5.5,
 # so STEP-HFpEF stays heart-failure evidence and the knee osteoarthritis trial NCT05064735 is no longer read as approved
-# obesity use). Each assertion encodes a
-# domain-meaningful invariant a regression must NOT flip.
+# obesity use), then 2026-12-05_13-11-35 (two investigation slots reserved for mechanism-only candidates: hyperlipidemia
+# is investigated and ranks near the bottom on one observational study, not pinned; hypertensive disorder is investigated
+# and dropped by the evidence gate). The pipeline-replay cassette predates the reserved slots and must be re-recorded.
+# Each assertion encodes a domain-meaningful invariant a regression must NOT flip.
 #
 # Anchors are pinned only where they held across ALL THREE post-fix 2026-09-10 runs (20:15, 20:22,
 # 20:41 — temperature 0 restored after the SDK 1.x upgrade). Type 1 diabetes holds ranks 1-2 but
