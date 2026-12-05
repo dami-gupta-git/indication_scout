@@ -20,7 +20,6 @@ from indication_scout.agents.mechanism.mechanism_output import (
     MechanismCandidate,
 )
 from indication_scout.agents.supervisor.supervisor_tools import (
-    _allowlist_with_verified_ids,
     _closure_text,
     _get_shared_drug_intake,
     build_supervisor_tools,
@@ -37,23 +36,19 @@ from indication_scout.models.model_drug_profile import DrugProfile
 from indication_scout.models.model_evidence_summary import EvidenceSummary
 
 
-def test_allowlist_with_verified_ids_fails_closed_on_conflicts():
-    allowed_diseases = {
-        "disease one": ("disease one", "both"),
-        "disease two": ("disease two", "mechanism"),
-        "disease three": ("disease three", "competitor"),
-    }
-    allowed_efo_ids = {
-        "EFO_1": "disease one",
-        "MONDO_1": "disease one",
-        "EFO_2": "disease two",
-    }
-
-    assert _allowlist_with_verified_ids(allowed_diseases, allowed_efo_ids) == {
-        "disease one": ("disease one", "both", None),
-        "disease two": ("disease two", "mechanism", "EFO_2"),
-        "disease three": ("disease three", "competitor", None),
-    }
+def _disease(
+    name: str,
+    source: str = "competitor",
+    ot_id: str | None = None,
+    internal_id: str = "C0001",
+) -> Disease:
+    """An allowlist entry with one Open Targets ID."""
+    return Disease(
+        internal_id=internal_id,
+        name=name,
+        ot_ids=[ot_id or f"TEST_{name}"],
+        source=source,
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -276,7 +271,7 @@ async def test_investigate_top_candidates_bounds_concurrency_and_preserves_order
     diseases = ["Disease A", "Disease B", "Disease C", "Disease D"]
     allowed_diseases = closure["allowed_diseases"].cell_contents
     allowed_diseases.update(
-        {disease.lower(): (disease, "competitor") for disease in diseases}
+        {disease.lower(): _disease(disease) for disease in diseases}
     )
     closure["find_candidates_done"].cell_contents.set()
     closure["analyze_mechanism_done"].cell_contents.set()
@@ -408,8 +403,8 @@ async def test_concurrent_literature_calls_use_distinct_sessions():
         )
         closure["allowed_diseases"].cell_contents.update(
             {
-                "disease a": ("Disease A", "competitor"),
-                "disease b": ("Disease B", "competitor"),
+                "disease a": _disease("Disease A"),
+                "disease b": _disease("Disease B"),
             }
         )
         closure["find_candidates_done"].cell_contents.set()
@@ -444,14 +439,9 @@ def _build_tools_and_allowlists(
 ):
     """Build supervisor tools and seed the closure-scoped competitor allowlist.
 
-    competitors maps lowercase disease name → EFO ID. Each entry is registered as a
-    "competitor"-source allowlist row, with its EFO ID indexed in allowed_efo_ids.
-
-    Returns (merge_and_dedup, mechanism_candidates_buffer, allowed_diseases,
-    allowed_efo_ids). The merge logic now lives on _merge_and_dedup_impl
-    (reached via find_candidates → _find_candidates_impl → merge_and_dedup),
-    so tests seed the buffer directly and invoke merge_and_dedup, bypassing
-    the seed-phase gates and the analyze_mechanism path entirely.
+    competitors maps lowercase disease name → Open Targets ID; each becomes a "competitor" Disease, C0001 onwards.
+    Returns (merge_and_dedup, mechanism_candidates_buffer, allowed_diseases); tests seed the buffer directly and call
+    merge_and_dedup, bypassing the seed-phase gates and analyze_mechanism.
     """
     llm = MagicMock()
     svc = MagicMock()
@@ -470,10 +460,6 @@ def _build_tools_and_allowlists(
 
     by_name = {t.name: t for t in tools}
     fc = by_name["find_candidates"]
-    # find_candidates wraps _find_candidates_impl; _find_candidates_impl closes
-    # over allowed_diseases, allowed_efo_ids, and merge_and_dedup. The merge
-    # function in turn closes over _merge_and_dedup_impl which holds the same
-    # allowlist dicts plus mechanism_candidates_buffer.
     fc_outer = dict(
         zip(fc.coroutine.__code__.co_freevars, fc.coroutine.__closure__, strict=False)
     )
@@ -482,9 +468,7 @@ def _build_tools_and_allowlists(
         zip(fc_impl.__code__.co_freevars, fc_impl.__closure__, strict=False)
     )
     allowed_diseases = fc_closure["allowed_diseases"].cell_contents
-    allowed_efo_ids = fc_closure["allowed_efo_ids"].cell_contents
     merge_and_dedup = fc_closure["merge_and_dedup"].cell_contents
-    # Reach mechanism_candidates_buffer through _merge_and_dedup_impl.
     md_closure = dict(
         zip(
             merge_and_dedup.__code__.co_freevars,
@@ -501,154 +485,90 @@ def _build_tools_and_allowlists(
     ].cell_contents
 
     allowed_diseases.clear()
-    allowed_efo_ids.clear()
     mechanism_candidates_buffer.clear()
-    for name, efo_id in competitors.items():
-        allowed_diseases[name] = (name, "competitor")
-        allowed_efo_ids[efo_id] = name
+    for n, (name, ot_id) in enumerate(competitors.items(), start=1):
+        allowed_diseases[name] = _disease(name, "competitor", ot_id, f"C{n:04d}")
 
-    return (
-        merge_and_dedup,
-        mechanism_candidates_buffer,
-        allowed_diseases,
-        allowed_efo_ids,
-    )
-
-
-def _ot_client_mock(name_to_resolved_id: dict[str, str | None] | None = None):
-    """Return a MagicMock shaped like OpenTargetsClient as an async context manager.
-
-    The yielded client exposes `resolve_disease_id(name)` as an AsyncMock whose
-    return value is looked up in `name_to_resolved_id` (default: returns None for
-    every name, simulating "no OT search hit").
-    """
-    mapping = name_to_resolved_id or {}
-
-    async def _resolve(name: str) -> str | None:
-        return mapping.get(name)
-
-    client = MagicMock()
-    client.resolve_disease_id = AsyncMock(side_effect=_resolve)
-
-    ctx = MagicMock()
-    ctx.__aenter__ = AsyncMock(return_value=client)
-    ctx.__aexit__ = AsyncMock(return_value=None)
-
-    return MagicMock(return_value=ctx)
+    return merge_and_dedup, mechanism_candidates_buffer, allowed_diseases
 
 
 @pytest.mark.parametrize(
-    "competitors, mech_candidates, resolved_ids, expected_diseases, expected_efo_ids",
+    "competitors, mech_candidates, expected_rows",
     [
-        # Path 1: Same EFO, different name → upgrade to "both", no duplicate row.
+        # Path 1: same Open Targets ID, different name → absorbed, source "both".
         (
             {"non-small cell lung cancer": "EFO_0003060"},
             [("NSCLC", "EFO_0003060")],
-            {},
-            {"non-small cell lung cancer": ("non-small cell lung cancer", "both")},
-            {"EFO_0003060": "non-small cell lung cancer"},
+            [
+                (
+                    "non-small cell lung cancer",
+                    "C0001",
+                    "both",
+                    ["EFO_0003060"],
+                    ["NSCLC"],
+                )
+            ],
         ),
-        # No path matches → two separate rows; mechanism candidate is added.
+        # No path matches → two rows; the mechanism candidate is numbered M0001.
         (
-            {"narcolepsy": "EFO_0003757"},
-            [("type 2 diabetes mellitus", "EFO_0001360")],
-            {},
-            {
-                "narcolepsy": ("narcolepsy", "competitor"),
-                "type 2 diabetes mellitus": ("type 2 diabetes mellitus", "mechanism"),
-            },
-            {"EFO_0003757": "narcolepsy", "EFO_0001360": "type 2 diabetes mellitus"},
+            {"narcolepsy": "MONDO_0021107"},
+            [("type 2 diabetes mellitus", "MONDO_0005148")],
+            [
+                ("narcolepsy", "C0001", "competitor", ["MONDO_0021107"], []),
+                (
+                    "type 2 diabetes mellitus",
+                    "M0001",
+                    "mechanism",
+                    ["MONDO_0005148"],
+                    [],
+                ),
+            ],
         ),
-        # Path 2: Mechanism candidate has no EFO but the name matches a competitor →
-        # name-fallback upgrades the existing row to "both".
+        # Path 2: the name matches a competitor that carries a different ID → absorbed; the card holds both IDs.
         (
-            {"narcolepsy": "EFO_0003757"},
-            [("narcolepsy", None)],
-            {},
-            {"narcolepsy": ("narcolepsy", "both")},
-            {"EFO_0003757": "narcolepsy"},
-        ),
-        # Mechanism candidate has no EFO and no name match → added as a new mechanism row;
-        # allowed_efo_ids is unchanged.
-        (
-            {"narcolepsy": "EFO_0003757"},
-            [("alzheimer disease", None)],
-            {},
-            {
-                "narcolepsy": ("narcolepsy", "competitor"),
-                "alzheimer disease": ("alzheimer disease", "mechanism"),
-            },
-            {"EFO_0003757": "narcolepsy"},
-        ),
-        # Path 2 (with no-EFO competitor): Competitor has no EFO (dropped during LLM merge);
-        # mechanism EFO doesn't match an existing entry. Name match still works.
-        (
-            {"narcolepsy": "EFO_0003757", "depression": ""},
+            {"narcolepsy": "MONDO_0021107", "depression": "MONDO_0002050"},
             [("depression", "EFO_0003761")],
-            {},
-            {
-                "narcolepsy": ("narcolepsy", "competitor"),
-                "depression": ("depression", "both"),
-            },
-            {"EFO_0003757": "narcolepsy", "EFO_0003761": "depression"},
+            [
+                ("narcolepsy", "C0001", "competitor", ["MONDO_0021107"], []),
+                ("depression", "C0002", "both", ["MONDO_0002050", "EFO_0003761"], []),
+            ],
         ),
-        # Path 3: candidate ID missing AND name doesn't match — OT search resolves
-        # the candidate name to an existing competitor ID, upgrading the existing row.
+        # No ID and no match → dropped, as on the competitor side.
         (
-            {"non-small cell lung cancer": "EFO_0003060"},
-            [("nsclc adenocarcinoma", None)],
-            {"nsclc adenocarcinoma": "EFO_0003060"},
-            {"non-small cell lung cancer": ("non-small cell lung cancer", "both")},
-            {"EFO_0003060": "non-small cell lung cancer"},
+            {"narcolepsy": "MONDO_0021107"},
+            [("alzheimer disease", None)],
+            [
+                ("narcolepsy", "C0001", "competitor", ["MONDO_0021107"], []),
+            ],
         ),
     ],
 )
-async def test_analyze_mechanism_merges_by_efo_id(
+async def test_analyze_mechanism_merges_by_ot_id(
     competitors,
     mech_candidates,
-    resolved_ids,
-    expected_diseases,
-    expected_efo_ids,
+    expected_rows,
 ):
-    """merge_and_dedup dedups against the competitor allowlist via three steps:
-    (1) ID match, (2) exact-name match, (3) OT name-resolve fallback. The merge
-    runs in find_candidates after analyze_mechanism buffers raw candidates; this
-    test drives merge_and_dedup directly with a pre-seeded buffer."""
-    # Drop empty-string EFOs from the seeded allowed_efo_ids — they're sentinels
-    # for "competitor present but no EFO known" and the helper would index them.
-    competitors_with_efo = {n: e for n, e in competitors.items() if e}
-    (
-        merge_and_dedup,
-        mechanism_candidates_buffer,
-        allowed_diseases,
-        allowed_efo_ids,
-    ) = _build_tools_and_allowlists(competitors_with_efo)
-
-    # Re-add the no-EFO competitor entries (those don't enter allowed_efo_ids).
-    for name, efo_id in competitors.items():
-        if not efo_id:
-            allowed_diseases[name] = (name, "competitor")
-
-    for name, efo in mech_candidates:
+    """merge_and_dedup matches each mechanism candidate against the competitor allowlist by (1) an Open Targets ID the
+    entry holds, (2) exact name; a match absorbs the candidate."""
+    merge_and_dedup, mechanism_candidates_buffer, allowed_diseases = (
+        _build_tools_and_allowlists(competitors)
+    )
+    for name, ot_id in mech_candidates:
         mechanism_candidates_buffer.append(
-            MechanismCandidate(disease_name=name, disease_id=efo)
+            MechanismCandidate(disease_name=name, disease_id=ot_id)
         )
 
-    # Step 5 (LLM merge) is out of scope here and must not reach the network.
-    with (
-        patch(
-            "indication_scout.agents.supervisor.supervisor_tools.OpenTargetsClient",
-            new=_ot_client_mock(resolved_ids),
-        ),
-        patch(
-            "indication_scout.agents.supervisor.supervisor_tools.merge_mechanism_entries",
-            new=AsyncMock(return_value=[]),
-        ),
+    # Step 4 (LLM merge) is out of scope here and must not reach the network.
+    with patch(
+        "indication_scout.agents.supervisor.supervisor_tools.merge_mechanism_entries",
+        new=AsyncMock(return_value=[]),
     ):
         await merge_and_dedup(drug_name="testdrug")
 
-    assert allowed_diseases == expected_diseases
-    assert allowed_efo_ids == expected_efo_ids
+    assert [
+        (key, d.internal_id, d.source, d.ot_ids, d.aliases)
+        for key, d in allowed_diseases.items()
+    ] == expected_rows
 
 
 # --- finalize_supervisor closure helpers (shared by the blurb-repair tests below) --
@@ -808,9 +728,8 @@ async def test_finalize_does_not_treat_unresolved_trial_query_as_zero_evidence()
     unresolved stage. One with no usable literature has no evidence at all and is gate-excluded.
     """
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
-    allowed_diseases["unresolved disease"] = (
-        "unresolved disease",
-        "competitor",
+    allowed_diseases["unresolved disease"] = _disease(
+        "unresolved disease", "competitor"
     )
     findings_local["unresolved disease"] = {
         "literature": _make_lit("moderate", 2, 2, direction="supports"),
@@ -818,10 +737,7 @@ async def test_finalize_does_not_treat_unresolved_trial_query_as_zero_evidence()
             search=SearchTrialsResult(resolution_status="unresolved")
         ),
     }
-    allowed_diseases["unresolved footer"] = (
-        "unresolved footer",
-        "competitor",
-    )
+    allowed_diseases["unresolved footer"] = _disease("unresolved footer", "competitor")
     findings_local["unresolved footer"] = {
         "literature": _make_lit("none", 0, 0, direction="none"),
         "clinical_trials": ClinicalTrialsOutput(
@@ -902,7 +818,7 @@ async def test_fact_critic_flags_withdrawn_only_pair():
     """
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["asthma"] = ("asthma", "competitor")
+    allowed_diseases["asthma"] = _disease("asthma", "competitor")
     findings_local["asthma"] = {
         "literature": _make_lit("weak", 1, 1, direction="supports"),
         # 1 trial total, all withdrawn; no completed/terminated; dev_stage withdrawn_only.
@@ -948,7 +864,7 @@ async def test_fact_critic_accepts_repairs_after_prose_reasoning():
     """The critic reasons in prose, then emits the object last — the repaired blurbs must be used."""
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["asthma"] = ("asthma", "competitor")
+    allowed_diseases["asthma"] = _disease("asthma", "competitor")
     findings_local["asthma"] = {
         "literature": _make_lit("weak", 1, 1, direction="supports"),
         "clinical_trials": _make_ct(
@@ -989,7 +905,7 @@ async def test_fact_critic_places_controlled_efficacy_failure_after_live_signal(
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     for name in ("closed disease", "live disease"):
-        allowed_diseases[name] = (name, "competitor")
+        allowed_diseases[name] = _disease(name, "competitor")
     findings_local["closed disease"] = {
         "literature": LiteratureOutput(
             evidence_summary=EvidenceSummary(
@@ -1039,7 +955,7 @@ async def test_finalize_uses_critic_order_not_llm_repassed_order():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
     for name in ("asthma", "crmo"):
-        allowed_diseases[name] = (name, "competitor")
+        allowed_diseases[name] = _disease(name, "competitor")
         findings_local[name] = {
             "literature": _make_lit("weak", 1, 1, direction="supports"),
             "clinical_trials": _make_ct(
@@ -1112,7 +1028,7 @@ async def test_fact_critic_no_withdrawn_note_when_live_trials_present():
     trial alongside a withdrawn one must NOT get the 'all withdrawn' clause."""
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["crmo"] = ("crmo", "competitor")
+    allowed_diseases["crmo"] = _disease("crmo", "competitor")
     findings_local["crmo"] = {
         "literature": _make_lit("weak", 2, 1, direction="supports"),
         # 3 total, 1 withdrawn but 2 others on record → not withdrawn-only.
@@ -1155,7 +1071,7 @@ async def test_fact_critic_flags_animal_only_literature():
     """
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["asthma"] = ("asthma", "competitor")
+    allowed_diseases["asthma"] = _disease("asthma", "competitor")
     findings_local["asthma"] = {
         "literature": _make_lit(
             "weak", 1, 1, direction="supports", is_animal_only=True
@@ -1194,7 +1110,7 @@ async def test_fact_critic_no_animal_note_when_human_or_undetermined():
     (nothing to grade) must NOT add the clause."""
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["crmo"] = ("crmo", "competitor")  # human evidence → False
+    allowed_diseases["crmo"] = _disease("crmo", "competitor")  # human evidence → False
     findings_local["crmo"] = {
         "literature": _make_lit(
             "weak", 2, 2, direction="supports", is_animal_only=False
@@ -1203,7 +1119,9 @@ async def test_fact_critic_no_animal_note_when_human_or_undetermined():
             0, 0, 0, signals=TrialSignals(dev_stage="untested")
         ),
     }
-    allowed_diseases["psoriasis"] = ("psoriasis", "competitor")  # undetermined → None
+    allowed_diseases["psoriasis"] = _disease(
+        "psoriasis", "competitor"
+    )  # undetermined → None
     findings_local["psoriasis"] = {
         "literature": _make_lit("none", 0, 0, direction="none", is_animal_only=None),
         "clinical_trials": _make_ct(
@@ -1251,7 +1169,7 @@ async def test_fact_critic_flags_indication_harm_literature():
     surface the terse safety clause in the critic FACT."""
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["arthritis"] = ("arthritis", "competitor")
+    allowed_diseases["arthritis"] = _disease("arthritis", "competitor")
     findings_local["arthritis"] = {
         "literature": _make_lit(
             "strong",
@@ -1297,7 +1215,7 @@ async def test_fact_critic_no_safety_note_when_no_indication_harm():
     drug is safe (and a drug-level safety_summary alone does not trigger it)."""
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["crmo"] = ("crmo", "competitor")
+    allowed_diseases["crmo"] = _disease("crmo", "competitor")
     findings_local["crmo"] = {
         "literature": _make_lit(
             "weak",
@@ -1341,7 +1259,7 @@ async def test_finalize_keeps_observational_when_fact_is_true():
     'observational' claim must be left untouched (never add/alter design wording)."""
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["disease x"] = ("disease x", "competitor")
+    allowed_diseases["disease x"] = _disease("disease x", "competitor")
     findings_local["disease x"] = {
         "literature": _make_lit(
             "moderate", 5, 2, direction="supports", is_observational=True
@@ -1386,7 +1304,7 @@ async def test_finalize_repairs_false_no_phase3_stage():
     `stage` that falsely claims 'Phase 4 exploratory only / Phase 3 never initiated'."""
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["pcos"] = ("pcos", "competitor")
+    allowed_diseases["pcos"] = _disease("pcos", "competitor")
     findings_local["pcos"] = {
         "literature": _make_lit("strong", 10, 5, direction="supports"),
         "clinical_trials": _make_ct(
@@ -1459,7 +1377,7 @@ async def test_finalize_keeps_stage_when_no_completed_phase3():
     """
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["disease y"] = ("disease y", "competitor")
+    allowed_diseases["disease y"] = _disease("disease y", "competitor")
     findings_local["disease y"] = {
         "literature": _make_lit("moderate", 4, 2, direction="supports"),
         "clinical_trials": _make_ct(
@@ -1514,9 +1432,8 @@ async def test_finalize_repairs_false_stage_in_demotion_footer():
     """
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["type 1 diabetes mellitus"] = (
-        "type 1 diabetes mellitus",
-        "competitor",
+    allowed_diseases["type 1 diabetes mellitus"] = _disease(
+        "type 1 diabetes mellitus", "competitor"
     )
     findings_local["type 1 diabetes mellitus"] = {
         "literature": _make_lit("moderate", 6, 3, direction="supports"),
@@ -1572,7 +1489,7 @@ async def test_finalize_leaves_footer_when_dev_stage_agrees():
     """
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["disease z"] = ("disease z", "competitor")
+    allowed_diseases["disease z"] = _disease("disease z", "competitor")
     findings_local["disease z"] = {
         "literature": _make_lit("weak", 2, 1, direction="supports"),
         "clinical_trials": _make_ct(
@@ -1612,9 +1529,8 @@ async def test_finalize_repairs_false_stage_in_ranked_summary_line():
     with the authoritative dev_stage phrase, keeping the rest of the line intact."""
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
 
-    allowed_diseases["type 1 diabetes mellitus"] = (
-        "type 1 diabetes mellitus",
-        "competitor",
+    allowed_diseases["type 1 diabetes mellitus"] = _disease(
+        "type 1 diabetes mellitus", "competitor"
     )
     findings_local["type 1 diabetes mellitus"] = {
         "literature": _make_lit("moderate", 6, 3, direction="supports"),
@@ -1672,7 +1588,7 @@ async def test_finalize_enrich_overwrites_interpretive_fields():
     from indication_scout.services.judge_interpretive import InterpretiveJudgment
 
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
-    allowed_diseases["pcos"] = ("pcos", "competitor")
+    allowed_diseases["pcos"] = _disease("pcos", "competitor")
     findings_local["pcos"] = {
         "literature": _make_lit("strong", 10, 5, direction="supports"),
         "clinical_trials": _make_ct(
@@ -1875,9 +1791,8 @@ async def test_finalize_dedups_duplicate_blurbs_and_emits_no_empty_footers():
     ranked block rendered it twice. Keep the first entry only; with nothing closed, unranked or
     gate-dropped, no footer line is emitted at all."""
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
-    allowed_diseases["cardiovascular disorder"] = (
-        "cardiovascular disorder",
-        "competitor",
+    allowed_diseases["cardiovascular disorder"] = _disease(
+        "cardiovascular disorder", "competitor"
     )
     findings_local["cardiovascular disorder"] = {
         "literature": _make_lit("strong", 3, 3, direction="supports"),
@@ -1915,7 +1830,7 @@ async def test_finalize_rebuilds_closed_signals_footer_from_closure_verdicts():
         1, 1, 0, signals=TrialSignals(dev_stage="phase3_completed")
     ).model_copy(update={"closure": "live", "closure_reason": "No failure on record."})
     for name, ct in (("copd", closed_ct), ("aki", closed_ct), ("raynaud", live_ct)):
-        allowed_diseases[name] = (name, "competitor")
+        allowed_diseases[name] = _disease(name, "competitor")
         findings_local[name] = {
             "literature": _make_lit("moderate", 2, 2, direction="mixed"),
             "clinical_trials": ct,
@@ -1959,14 +1874,14 @@ async def test_finalize_discloses_every_investigated_disease_not_ranked():
 
     supported = _make_lit("moderate", 2, 2, direction="supports")
     for name in ("ranked one", "endothelial dysfunction", "obesity"):
-        allowed_diseases[name] = (name, "competitor")
+        allowed_diseases[name] = _disease(name, "competitor")
         findings_local[name] = {
             "literature": supported,
             "clinical_trials": _make_ct(
                 1, 1, 0, signals=TrialSignals(dev_stage="untested")
             ),
         }
-    allowed_diseases["unresolved one"] = ("unresolved one", "competitor")
+    allowed_diseases["unresolved one"] = _disease("unresolved one", "competitor")
     findings_local["unresolved one"] = {
         "literature": supported,
         "clinical_trials": ClinicalTrialsOutput(
@@ -1974,7 +1889,7 @@ async def test_finalize_discloses_every_investigated_disease_not_ranked():
         ),
     }
     for name in ("gate drop", "silent gate drop"):
-        allowed_diseases[name] = (name, "competitor")
+        allowed_diseases[name] = _disease(name, "competitor")
         findings_local[name] = {
             "literature": _make_lit("none", 0, 0, direction="none"),
             "clinical_trials": _make_ct(
@@ -2010,14 +1925,14 @@ async def test_finalize_replaces_summary_when_every_candidate_fails_evidence_gat
     plain-language summary listing the diseases checked; an unresolved trial search is noted per disease.
     """
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
-    allowed_diseases["tourette syndrome"] = ("tourette syndrome", "mechanism")
+    allowed_diseases["tourette syndrome"] = _disease("tourette syndrome", "mechanism")
     findings_local["tourette syndrome"] = {
         "literature": _make_lit("none", 0, 0, direction="none"),
         "clinical_trials": _make_ct(
             0, 0, 0, signals=TrialSignals(dev_stage="untested")
         ),
     }
-    allowed_diseases["stuttering"] = ("stuttering", "mechanism")
+    allowed_diseases["stuttering"] = _disease("stuttering", "mechanism")
     findings_local["stuttering"] = {
         "literature": _make_lit("none", 0, 0, direction="none"),
         "clinical_trials": ClinicalTrialsOutput(
@@ -2047,14 +1962,14 @@ async def test_finalize_ranks_unresolved_candidates_after_searched_ones():
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
     supported = _make_lit("moderate", 2, 2, direction="supports")
     for name in ("searched a", "searched b"):
-        allowed_diseases[name] = (name, "competitor")
+        allowed_diseases[name] = _disease(name, "competitor")
         findings_local[name] = {
             "literature": supported,
             "clinical_trials": _make_ct(
                 1, 1, 0, signals=TrialSignals(dev_stage="untested")
             ),
         }
-    allowed_diseases["unresolved one"] = ("unresolved one", "competitor")
+    allowed_diseases["unresolved one"] = _disease("unresolved one", "competitor")
     findings_local["unresolved one"] = {
         "literature": supported,
         "clinical_trials": ClinicalTrialsOutput(
@@ -2142,7 +2057,7 @@ async def test_investigate_top_candidates_names_every_candidate_to_rank():
         ),
     }
     closure["allowed_diseases"].cell_contents.update(
-        {d.lower(): (d, "competitor") for d in literature}
+        {d.lower(): _disease(d) for d in literature}
     )
     closure["find_candidates_done"].cell_contents.set()
     closure["analyze_mechanism_done"].cell_contents.set()
@@ -2242,18 +2157,10 @@ async def test_find_candidates_stores_every_label():
         "disease d": "approved",
         "disease e": "combination_only",
     }
-    ot_client = MagicMock()
-    ot_client.get_drug_competitors = AsyncMock(return_value={"disease_efo_ids": {}})
-    ot_client.__aenter__ = AsyncMock(return_value=ot_client)
-    ot_client.__aexit__ = AsyncMock(return_value=None)
     with (
         patch(
             "indication_scout.agents.supervisor.supervisor_tools.get_fda_approved_disease_mapping",
             new=AsyncMock(return_value=mapping),
-        ),
-        patch(
-            "indication_scout.agents.supervisor.supervisor_tools.OpenTargetsClient",
-            return_value=ot_client,
         ),
     ):
         await impl("metformin")
@@ -2274,7 +2181,7 @@ async def _investigate_closure():
     allowed = closure["allowed_diseases"].cell_contents
     allowed.update(
         {
-            name: (name.title(), "mechanism")
+            name: _disease(name.title(), "mechanism")
             for name in ("disease a", "disease b", "disease c")
         }
     )
@@ -2326,7 +2233,7 @@ async def _finalize_relationship(label: str | None) -> str:
     )
     if label is not None:
         fin_closure["approval_labels"].cell_contents["disease x"] = label
-    allowed_diseases["disease x"] = ("disease x", "competitor")
+    allowed_diseases["disease x"] = _disease("disease x", "competitor")
     findings_local["disease x"] = {
         "literature": _make_lit("moderate", 2, 2, direction="supports"),
         "clinical_trials": _make_ct(
@@ -2376,7 +2283,9 @@ async def test_analyze_clinical_trials_hands_the_pair_label_to_the_trials_agent(
     )
     closure["find_candidates_done"].cell_contents.set()
     closure["analyze_mechanism_done"].cell_contents.set()
-    closure["allowed_diseases"].cell_contents["disease a"] = ("Disease A", "mechanism")
+    closure["allowed_diseases"].cell_contents["disease a"] = _disease(
+        "Disease A", "mechanism"
+    )
     mapping = AsyncMock(return_value={"Disease A": "unresolved"})
     build_ct = MagicMock(return_value=MagicMock())
     with (
@@ -2411,14 +2320,11 @@ async def test_analyze_clinical_trials_hands_the_pair_label_to_the_trials_agent(
 
 
 async def test_merge_drops_an_approved_mechanism_candidate_before_publishing_the_allowlist():
-    """A mechanism-route candidate the FDA label check calls approved leaves the allowlist (and its EFO index) and joins
+    """A mechanism-route candidate the FDA label check calls approved leaves the allowlist and joins
     the drug's approved indications; a kept candidate keeps its label."""
-    (
-        merge_and_dedup,
-        mechanism_candidates_buffer,
-        allowed_diseases,
-        allowed_efo_ids,
-    ) = _build_tools_and_allowlists({"disease a": "EFO_A"})
+    merge_and_dedup, mechanism_candidates_buffer, allowed_diseases = (
+        _build_tools_and_allowlists({"disease a": "EFO_A"})
+    )
     md_closure = dict(
         zip(
             merge_and_dedup.__code__.co_freevars,
@@ -2437,10 +2343,6 @@ async def test_merge_drops_an_approved_mechanism_candidate_before_publishing_the
 
     with (
         patch(
-            "indication_scout.agents.supervisor.supervisor_tools.OpenTargetsClient",
-            new=_ot_client_mock({"disease m": "EFO_M"}),
-        ),
-        patch(
             "indication_scout.agents.supervisor.supervisor_tools.merge_mechanism_entries",
             new=AsyncMock(return_value=[]),
         ),
@@ -2452,8 +2354,10 @@ async def test_merge_drops_an_approved_mechanism_candidate_before_publishing_the
         await merge_and_dedup(drug_name="testdrug")
 
     assert mapping.await_args.kwargs["candidate_diseases"] == ["disease m"]
-    assert allowed_diseases == {"disease a": ("disease a", "competitor")}
-    assert allowed_efo_ids == {"EFO_A": "disease a"}
+    assert [
+        (key, d.internal_id, d.name, d.source, d.ot_ids)
+        for key, d in allowed_diseases.items()
+    ] == [("disease a", "C0001", "disease a", "competitor", ["EFO_A"])]
     assert approval_labels == {"disease a": "none", "disease m": "approved"}
     entry = drop_closure["_ensure_drug_entry"].cell_contents("testdrug")
     assert entry["approved_indications"] == ["disease m"]
@@ -2495,10 +2399,6 @@ async def test_find_candidates_holdout_records_table_combination_only():
     closure["_get_drug_intake"].cell_contents = AsyncMock(
         return_value=DrugIntake(chembl_id="CHEMBL894", aliases=["bupropion"])
     )
-    ot_client = MagicMock()
-    ot_client.get_drug_competitors = AsyncMock(return_value={"disease_efo_ids": {}})
-    ot_client.__aenter__ = AsyncMock(return_value=ot_client)
-    ot_client.__aexit__ = AsyncMock(return_value=None)
     combination = AsyncMock(return_value={"obesity"})
     with (
         patch(
@@ -2508,10 +2408,6 @@ async def test_find_candidates_holdout_records_table_combination_only():
         patch(
             "indication_scout.agents.supervisor.supervisor_tools.get_combination_only_indications",
             new=combination,
-        ),
-        patch(
-            "indication_scout.agents.supervisor.supervisor_tools.OpenTargetsClient",
-            return_value=ot_client,
         ),
     ):
         await impl("bupropion")

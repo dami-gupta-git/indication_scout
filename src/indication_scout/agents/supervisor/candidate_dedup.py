@@ -1,6 +1,6 @@
 """Hierarchical LLM dedup pass for candidate diseases.
 
-`merge_and_dedup()` calls `run_hierarchical_dedup` after the exact-match passes (ID, name, OT name-resolve). The LLM
+`merge_and_dedup()` calls `run_hierarchical_dedup` after the exact-match passes (ID, name). The LLM
 identifies super/subtype pairs those passes miss (e.g. "ulcerative colitis" ⊂ "inflammatory bowel disease") and picks
 ONE survivor per pair by which level is most actionable for the drug's mechanism. On any failure it logs a WARNING and
 yields zero decisions, so the caller keeps all candidates (error by omission).
@@ -10,18 +10,17 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 from pydantic import BaseModel, Field, model_validator
 
 from indication_scout.constants import DISEASE_SYNONYM_CANONICAL
 from indication_scout.data_sources.base_client import DataSourceError
+from indication_scout.models.model_disease import Disease
 from indication_scout.services.disease_helper import merge_duplicate_diseases
 from indication_scout.services.llm import parse_last_json_object, query_llm
 
 logger = logging.getLogger(__name__)
-
-DiseaseSource = Literal["competitor", "mechanism", "both"]
 
 
 class HierarchyDecision(BaseModel):
@@ -235,47 +234,41 @@ Return only the JSON object. Do not include any other text.
 
 
 def _apply_collapse(
-    allowed_diseases: dict[str, tuple[str, DiseaseSource]],
-    allowed_efo_ids: dict[str, str],
+    allowed_diseases: dict[str, Disease],
     survivor_key: str,
     dropped_keys: list[str],
 ) -> list[tuple[str, str]]:
-    """Fold `dropped_keys` into `survivor_key`, mutating both dicts. Returns (dropped_name, survivor_name) pairs.
+    """Fold `dropped_keys` into `survivor_key`, mutating `allowed_diseases`. Returns (dropped_name, survivor_name) pairs.
 
-    Sources merge to "both" when the collapsed entries came from different routes, matching the exact-match passes.
-    An EFO ID pointing at a dropped key is repointed at the survivor so later ID lookups still resolve.
-    The survivor takes the earliest list slot of the group, so a collapse never demotes a disease the competitor
-    route ranked high.
+    The survivor absorbs each dropped entry, taking its Open Targets IDs and names; its source becomes "both" when the
+    entries came from different routes. The survivor takes the earliest list slot of the group, so a collapse never
+    demotes a disease the competitor route ranked high.
     """
-    survivor_name, survivor_source = allowed_diseases[survivor_key]
+    survivor = allowed_diseases[survivor_key]
     group = {survivor_key, *dropped_keys}
-    sources = {allowed_diseases[k][1] for k in group}
-    if len(sources) > 1:
-        survivor_source = "both"
 
     collapsed: list[tuple[str, str]] = []
     for key in dropped_keys:
         if key == survivor_key:
             continue
-        for efo_id in [e for e, v in allowed_efo_ids.items() if v == key]:
-            allowed_efo_ids[efo_id] = survivor_key
-        collapsed.append((allowed_diseases[key][0], survivor_name))
+        dropped = allowed_diseases[key]
+        survivor.absorb(dropped)
+        collapsed.append((dropped.name, survivor.name))
 
     # Rebuild in place: the survivor goes where the group's first entry was; the group's other entries are dropped.
-    rebuilt: dict[str, tuple[str, DiseaseSource]] = {}
+    rebuilt: dict[str, Disease] = {}
     for key, value in allowed_diseases.items():
         if key not in group:
             rebuilt[key] = value
         elif survivor_key not in rebuilt:
-            rebuilt[survivor_key] = (survivor_name, survivor_source)
+            rebuilt[survivor_key] = survivor
     allowed_diseases.clear()
     allowed_diseases.update(rebuilt)
     return collapsed
 
 
 def collapse_synonym_entries(
-    allowed_diseases: dict[str, tuple[str, DiseaseSource]],
-    allowed_efo_ids: dict[str, str],
+    allowed_diseases: dict[str, Disease],
 ) -> list[tuple[str, str]]:
     """Collapse allowlist entries that are the same disease under two names.
 
@@ -284,10 +277,9 @@ def collapse_synonym_entries(
     so a lone entry is never renamed.
 
     Survivor is the entry carrying the group's canonical name, else the earliest entry. Either way it takes the
-    group's earliest list slot (competitor entries are inserted in score order, so this keeps the best rank). Sources merge to "both" when the entries came
-    from different routes, and EFO IDs pointing at a dropped key are repointed at the survivor.
+    group's earliest list slot (competitor entries are inserted in score order, so this keeps the best rank).
 
-    Mutates both dicts in place. Returns (dropped_name, survivor_name) pairs in collapse order, for logging.
+    Mutates `allowed_diseases` in place. Returns (dropped_name, survivor_name) pairs in collapse order, for logging.
     """
     groups: dict[str, list[str]] = {}
     for key in allowed_diseases:
@@ -305,7 +297,6 @@ def collapse_synonym_entries(
         collapsed.extend(
             _apply_collapse(
                 allowed_diseases,
-                allowed_efo_ids,
                 survivor_key,
                 [k for k in keys if k != survivor_key],
             )
@@ -316,8 +307,7 @@ def collapse_synonym_entries(
 
 async def merge_mechanism_entries(
     drug_name: str,
-    allowed_diseases: dict[str, tuple[str, DiseaseSource]],
-    allowed_efo_ids: dict[str, str],
+    allowed_diseases: dict[str, Disease],
 ) -> list[tuple[str, str]]:
     """Ask the merge LLM to fold mechanism-route names into an existing candidate under another name.
 
@@ -331,12 +321,29 @@ async def merge_mechanism_entries(
     A merge failure leaves every candidate in place, at the cost of a duplicate name.
     """
     mechanism_keys = {
-        key for key, (_, source) in allowed_diseases.items() if source == "mechanism"
+        key
+        for key, disease in allowed_diseases.items()
+        if disease.source == "mechanism"
     }
     if not mechanism_keys or len(allowed_diseases) < 2:
         return []
 
-    names = [name for name, _ in allowed_diseases.values()]
+    # Every name of every candidate, including the names already folded into it, so a pair is judged against all of
+    # them: a card made of A and B by the competitor merge must not take C on an A-C pair while B-C was never judged.
+    names_of: dict[str, list[str]] = {
+        key: list(
+            dict.fromkeys(n.lower().strip() for n in [disease.name, *disease.aliases])
+        )
+        for key, disease in allowed_diseases.items()
+    }
+    owner = {n: key for key, ns in names_of.items() for n in ns}
+    names = list(
+        dict.fromkeys(
+            n
+            for disease in allowed_diseases.values()
+            for n in [disease.name, *disease.aliases]
+        )
+    )
     try:
         result = await merge_duplicate_diseases(names)
     except DataSourceError as e:
@@ -351,19 +358,23 @@ async def merge_mechanism_entries(
     same: set[frozenset[str]] = set()
     for name_a, name_b in result:
         a, b = name_a.lower().strip(), name_b.lower().strip()
-        if a != b and a in allowed_diseases and b in allowed_diseases:
+        if a in owner and b in owner and owner[a] != owner[b]:
             same.add(frozenset({a, b}))
 
-    # A name joins an earlier card only when the model paired it with every name already on that card. Never on one
-    # shared link alone: given only A-B and A-C, C stays apart from A and B because B-C was never judged.
-    paired = {k for pair in same for k in pair}
+    def judged_same(key_a: str, key_b: str) -> bool:
+        return all(
+            frozenset({x, y}) in same for x in names_of[key_a] for y in names_of[key_b]
+        )
+
+    # A candidate joins an earlier card only when the model paired every one of its names with every name already on
+    # that card. Never on one shared link alone: given only A-B and A-C, C stays apart from A and B because B-C was never
+    # judged.
+    paired = {owner[n] for pair in same for n in pair}
     cards: list[list[str]] = []
     for key in allowed_diseases:
         if key not in paired:
             continue
-        card = next(
-            (c for c in cards if all(frozenset({m, key}) in same for m in c)), None
-        )
+        card = next((c for c in cards if all(judged_same(m, key) for m in c)), None)
         if card is None:
             cards.append([key])
         else:
@@ -379,7 +390,6 @@ async def merge_mechanism_entries(
         collapsed.extend(
             _apply_collapse(
                 allowed_diseases,
-                allowed_efo_ids,
                 survivor_key,
                 [k for k in keys if k != survivor_key],
             )

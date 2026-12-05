@@ -11,7 +11,7 @@ import time
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import Any, Literal, TypedDict, TypeVar, cast
+from typing import Any, TypedDict, TypeVar, cast
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import tool
@@ -56,12 +56,12 @@ from indication_scout.constants import (
     SUPERVISOR_CANDIDATE_JITTER_MAX_SECONDS,
     SUPERVISOR_MIN_PMIDS_NO_TRIALS,
 )
-from indication_scout.data_sources.open_targets import OpenTargetsClient
 from indication_scout.helpers.drug_helpers import (
     DrugIntake,
     normalize_drug_name,
     seed_drug_intake,
 )
+from indication_scout.models.model_disease import Disease
 from indication_scout.models.model_evidence_summary import EvidenceSummary
 from indication_scout.services.approval_check import (
     ApprovalLabel,
@@ -84,36 +84,6 @@ from indication_scout.services.progress import (
 from indication_scout.services.retrieval import RetrievalService
 
 logger = logging.getLogger(__name__)
-
-
-def _allowlist_with_verified_ids(
-    allowed_diseases: dict[str, tuple[str, Literal["competitor", "mechanism", "both"]]],
-    allowed_efo_ids: dict[str, str],
-) -> dict[
-    str,
-    tuple[
-        str,
-        Literal["competitor", "mechanism", "both"],
-        str | None,
-    ],
-]:
-    """Attach one verified ontology ID to each allowlist entry, failing closed on conflicting IDs."""
-    ids_by_key: dict[str, set[str]] = {}
-    for disease_id, disease_key in allowed_efo_ids.items():
-        if disease_key in allowed_diseases:
-            ids_by_key.setdefault(disease_key, set()).add(disease_id)
-    return {
-        key: (
-            canonical,
-            source,
-            (
-                next(iter(ids_by_key[key]))
-                if len(ids_by_key.get(key, set())) == 1
-                else None
-            ),
-        )
-        for key, (canonical, source) in allowed_diseases.items()
-    }
 
 
 _EmptyOutputT = TypeVar("_EmptyOutputT")
@@ -398,17 +368,7 @@ def build_supervisor_tools(
     date_before: date | None = None,
 ) -> tuple[
     list,
-    Callable[
-        [],
-        dict[
-            str,
-            tuple[
-                str,
-                Literal["competitor", "mechanism", "both"],
-                str | None,
-            ],
-        ],
-    ],
+    Callable[[], dict[str, Disease]],
     Callable[[], dict[str, dict]],
     Callable[[], dict[str, str]],
 ]:
@@ -424,8 +384,7 @@ def build_supervisor_tools(
     mechanism sub-agent doesn't accept it (OpenTargets has no date-filtering API).
 
     Returns (tools, get_merged_allowlist, get_auto_findings, get_approval_labels). get_merged_allowlist() snapshots the
-    post-merge disease allowlist (lowercase name → (canonical_name, source, disease_id)) and is read after the agent
-    loop finishes. disease_id is None when a merged survivor has zero or multiple ontology IDs.
+    post-merge disease allowlist (lowercase name → Disease, in list order) and is read after the agent loop finishes.
     """
     # Reuse the run db's engine when no shared factory was passed (db.get_bind() creates no new engine/pool).
     if session_factory is None:
@@ -444,13 +403,10 @@ def build_supervisor_tools(
     safety_svc = DrugSafetyService(svc.cache_dir)
 
     # Closure-scoped allowlist, populated by find_candidates and analyze_mechanism and checked by analyze_literature /
-    # analyze_clinical_trials. allowed_diseases: lowercase disease name → (canonical_name, source)
-    allowed_diseases: dict[
-        str, tuple[str, Literal["competitor", "mechanism", "both"]]
-    ] = {}
-    # EFO ID → lowercase disease name (key into allowed_diseases), to dedup mechanism candidates against competitor
-    # entries by ontology ID even when names differ (e.g. "NSCLC" vs "non-small cell lung cancer").
-    allowed_efo_ids: dict[str, str] = {}
+    # analyze_clinical_trials. allowed_diseases: lowercase disease name → Disease, in list order. Each Disease carries the
+    # Open Targets IDs merged into it, so a mechanism candidate is matched to a competitor entry by ID even when the names
+    # differ (e.g. "NSCLC" vs "non-small cell lung cancer").
+    allowed_diseases: dict[str, Disease] = {}
     # Raw mechanism candidates buffered by analyze_mechanism; find_candidates consumes them in merge_and_dedup() so the
     # dedup pass sees the full competitor + mechanism union.
     mechanism_candidates_buffer: list = []
@@ -569,7 +525,7 @@ def build_supervisor_tools(
 
         Returns the post-dedup candidate list — diseases where competitor drugs (sharing the same molecular targets) are
         being developed, PLUS diseases surfaced by the mechanism sub-agent. Waits for analyze_mechanism to finish, then runs
-        merge_and_dedup which performs exact-match dedup (ID, name, OT name-resolve) followed by a hierarchical LLM pass to
+        merge_and_dedup which performs exact-match dedup (ID, name) followed by a hierarchical LLM pass to
         collapse super/subtype overlaps. Each line in the content string is tagged [competitor], [mechanism], or [both].
         """
         try:
@@ -587,6 +543,7 @@ def build_supervisor_tools(
         intake = await _get_drug_intake(drug_name)
         chembl_id = intake.chembl_id
         competitors = await svc.get_drug_competitors(chembl_id, date_before=date_before)
+        # The approval checks read FDA label text, so they are asked by name.
         diseases = [d.name for d in competitors]
 
         entry = _ensure_drug_entry(drug_name)
@@ -641,36 +598,27 @@ def build_supervisor_tools(
                         entry["approved_indications"].append(ind)
             fda_approved_lower = {d.lower().strip() for d in fda_approved}
 
-        diseases = [d for d in diseases if d.lower().strip() not in fda_approved_lower]
+        competitors = [
+            d for d in competitors if d.name.lower().strip() not in fda_approved_lower
+        ]
 
         # Cap applies to competitor entries only; mechanism-promoted entries are appended after the merge (already capped
         # upstream by settings.mechanism_top_candidates).
         candidate_cap = get_settings().supervisor_candidate_cap
-        if len(diseases) > candidate_cap:
+        if len(competitors) > candidate_cap:
             logger.warning(
                 "[TOOL] find_candidates capping competitor candidates from %d to %d "
                 "(SUPERVISOR_CANDIDATE_CAP)",
-                len(diseases),
+                len(competitors),
                 candidate_cap,
             )
-            diseases = diseases[:candidate_cap]
+            competitors = competitors[:candidate_cap]
 
+        diseases = [d.name for d in competitors]
         logger.warning(f"{diseases=}")
         allowed_diseases.clear()
-        allowed_efo_ids.clear()
-        for d in diseases:
-            allowed_diseases[d.lower().strip()] = (d, "competitor")
-
-        # EFO IDs for the competitor allowlist, from the raw OT cache, to dedup mechanism candidates by ontology ID.
-        # Names that don't resolve (e.g. renamed by the LLM merge) get no entry and fall back to name match.
-        async with OpenTargetsClient(cache_dir=svc.cache_dir) as ot_client:
-            raw = await ot_client.get_drug_competitors(
-                chembl_id, date_before=date_before
-            )
-        for disease_lower in allowed_diseases:
-            efo_id = raw["disease_efo_ids"].get(disease_lower)
-            if efo_id:
-                allowed_efo_ids[efo_id] = disease_lower
+        for d in competitors:
+            allowed_diseases[d.name.lower().strip()] = d
 
         _log_disease_banner(
             f"CANDIDATE ALLOWLIST for {drug_name} ({chembl_id}) — competitor source",
@@ -688,7 +636,7 @@ def build_supervisor_tools(
         # Snapshot the post-dedup allowlist in insertion order: competitor entries (OT order), then mechanism-only
         # entries; "both" entries keep their competitor slot.
         merged: list[tuple[str, str]] = [
-            (canonical, source) for (canonical, source) in allowed_diseases.values()
+            (disease.name, disease.source) for disease in allowed_diseases.values()
         ]
         n_competitor = sum(1 for _, s in merged if s == "competitor")
         n_both = sum(1 for _, s in merged if s == "both")
@@ -710,14 +658,13 @@ def build_supervisor_tools(
         """Merge buffered mechanism candidates into the competitor-seeded allowlist.
 
         Single chokepoint for candidate-disease deduplication:
-          1. Exact ID match: drop a mechanism candidate whose disease_id is already in allowed_efo_ids; upgrade the
-             matched competitor entry's source to "both".
+          1. Exact ID match: a mechanism candidate whose Open Targets ID an allowlist entry already holds is absorbed by
+             that entry; a competitor entry's source becomes "both".
           2. Exact name match: same for a lowercased name already in allowed_diseases.
-          3. OT name-resolve: resolve unresolved mechanism names to EFO IDs and retry step 1.
-          4. Synonym collapse: merge same-disease entries per the hardcoded DISEASE_SYNONYM_CANONICAL table.
-          5. LLM merge: the competitor path's merge, re-run over the full list; only groups with a mechanism-route
+          3. Synonym collapse: merge same-disease entries per the hardcoded DISEASE_SYNONYM_CANONICAL table.
+          4. LLM merge: the competitor path's merge, re-run over the full list; only cards with a mechanism-route
              name are applied.
-          6. Hierarchical LLM pass: identify super/subtype overlaps (UC ⊂ IBD, T2DM ⊂ DM) and pick one survivor each.
+          5. Hierarchical LLM pass: identify super/subtype overlaps (UC ⊂ IBD, T2DM ⊂ DM) and pick one survivor each.
 
         Sets find_candidates_done before returning; the find_candidates wrapper's try/finally also sets it on exceptions.
         """
@@ -738,8 +685,8 @@ def build_supervisor_tools(
         """
         await _record_missing_approval_labels(drug_name)
         approved = [
-            (key, canonical)
-            for key, (canonical, _) in allowed_diseases.items()
+            (key, disease.name)
+            for key, disease in allowed_diseases.items()
             if approval_labels.get(key) == "approved"
         ]
         if not approved:
@@ -752,69 +699,71 @@ def build_supervisor_tools(
         existing = {ind.lower().strip() for ind in entry["approved_indications"]}
         for key, canonical in approved:
             del allowed_diseases[key]
-            for efo_id in [e for e, v in allowed_efo_ids.items() if v == key]:
-                del allowed_efo_ids[efo_id]
             if key not in existing:
                 entry["approved_indications"].append(canonical)
                 existing.add(key)
 
     async def _merge_and_dedup_impl(drug_name: str) -> None:
-        # Steps 1-3: exact-match dedup against the competitor-seeded allowlist.
+        # Steps 1-2: exact-match dedup against the competitor-seeded allowlist. Each mechanism candidate becomes a Disease
+        # ("M0001", …) as the mechanism list arrives; a match absorbs it.
         promoted: list[str] = []
+        dropped_without_id: list[str] = []
         if mechanism_candidates_buffer:
-            async with OpenTargetsClient(cache_dir=svc.cache_dir) as ot_client:
-                for candidate in mechanism_candidates_buffer:
-                    key = candidate.disease_name.lower().strip()
-                    if not key:
-                        continue
 
-                    existing_key: str | None = None
-                    if candidate.disease_id and candidate.disease_id in allowed_efo_ids:
-                        existing_key = allowed_efo_ids[candidate.disease_id]
-                    elif key in allowed_diseases:
-                        existing_key = key
-                    else:
-                        resolved_id = await ot_client.resolve_disease_id(
-                            candidate.disease_name
-                        )
-                        if resolved_id and resolved_id in allowed_efo_ids:
-                            existing_key = allowed_efo_ids[resolved_id]
+            def holding(ot_id: str) -> Disease | None:
+                return next(
+                    (d for d in allowed_diseases.values() if ot_id in d.ot_ids), None
+                )
 
-                    if existing_key is not None:
-                        existing_name, source = allowed_diseases[existing_key]
-                        if source == "competitor":
-                            allowed_diseases[existing_key] = (existing_name, "both")
-                        if (
-                            candidate.disease_id
-                            and candidate.disease_id not in allowed_efo_ids
-                        ):
-                            allowed_efo_ids[candidate.disease_id] = existing_key
-                    else:
-                        allowed_diseases[key] = (candidate.disease_name, "mechanism")
-                        if candidate.disease_id:
-                            allowed_efo_ids[candidate.disease_id] = key
-                        promoted.append(candidate.disease_name)
+            for n, candidate in enumerate(mechanism_candidates_buffer, start=1):
+                key = candidate.disease_name.lower().strip()
+                if not key:
+                    continue
+                incoming = Disease(
+                    internal_id=f"M{n:04d}",
+                    name=candidate.disease_name,
+                    ot_ids=[candidate.disease_id] if candidate.disease_id else [],
+                    source="mechanism",
+                )
 
+                match = holding(candidate.disease_id) if candidate.disease_id else None
+                if match is None and key in allowed_diseases:
+                    match = allowed_diseases[key]
+
+                if match is not None:
+                    match.absorb(incoming)
+                elif not incoming.ot_ids:
+                    # A new candidate needs its own Open Targets ID, as on the competitor side.
+                    dropped_without_id.append(candidate.disease_name)
+                else:
+                    allowed_diseases[key] = incoming
+                    promoted.append(candidate.disease_name)
+
+        if dropped_without_id:
+            logger.warning(
+                "merge_and_dedup: dropping mechanism candidates with no Open Targets ID for %s: %s",
+                drug_name,
+                dropped_without_id,
+            )
         if promoted:
             _log_disease_banner(
                 f"MECHANISM-PROMOTED candidates added to allowlist for {drug_name}",
                 promoted,
             )
 
-        # Step 4: deterministic synonym collapse of same-disease entries (DISEASE_SYNONYM_CANONICAL); exact synonyms only.
-        collapsed = collapse_synonym_entries(allowed_diseases, allowed_efo_ids)
+        # Step 3: deterministic synonym collapse of same-disease entries (DISEASE_SYNONYM_CANONICAL); exact synonyms only.
+        collapsed = collapse_synonym_entries(allowed_diseases)
         if collapsed:
             _log_disease_banner(
                 f"SYNONYM-COLLAPSED candidates for {drug_name}",
                 [f"{dropped} → {survivor}" for dropped, survivor in collapsed],
             )
 
-        # Step 5: LLM merge over the full list. Mechanism names arrive after the competitor path's merge, so the same
+        # Step 4: LLM merge over the full list. Mechanism names arrive after the competitor path's merge, so the same
         # disease under a second name survives. Only groups with a mechanism entry are applied.
         merged_by_llm = await merge_mechanism_entries(
             drug_name,
             allowed_diseases,
-            allowed_efo_ids,
         )
         if merged_by_llm:
             _log_disease_banner(
@@ -822,7 +771,7 @@ def build_supervisor_tools(
                 [f"{dropped} → {survivor}" for dropped, survivor in merged_by_llm],
             )
 
-        # Step 6: hierarchical LLM pass — temporarily disabled: it collapsed actionable subtypes (PCOS, gestational
+        # Step 5: hierarchical LLM pass — temporarily disabled: it collapsed actionable subtypes (PCOS, gestational
         # diabetes) into broad parents (metabolic disease) for broadly-acting drugs like metformin. All candidates from
         # the exact-match dedup are kept until a hardcoded equivalence-group approach is decided.
         # if len(allowed_diseases) < 2:
@@ -1311,8 +1260,8 @@ def build_supervisor_tools(
         (drug, disease), so this is a cache read after the first run.
         """
         missing = [
-            canonical
-            for key, (canonical, _) in allowed_diseases.items()
+            disease.name
+            for key, disease in allowed_diseases.items()
             if key not in approval_labels
         ]
         if not missing:
@@ -1374,8 +1323,8 @@ def build_supervisor_tools(
             if approval_labels.get(key) != "contaminated"
         ]
         skipped = [
-            canonical
-            for key, (canonical, _) in allowed_diseases.items()
+            disease.name
+            for key, disease in allowed_diseases.items()
             if approval_labels.get(key) == "contaminated"
         ]
         if skipped:
@@ -1390,7 +1339,7 @@ def build_supervisor_tools(
         if not top_n:
             return "No candidates in allowlist; nothing to investigate.", []
 
-        canonical_diseases = [canonical for _, (canonical, _) in top_n]
+        canonical_diseases = [disease.name for _, disease in top_n]
         drug_entry = _ensure_drug_entry(drug_name)
         chembl_id = drug_entry["chembl_id"]
         if chembl_id is None:
@@ -1853,7 +1802,10 @@ def build_supervisor_tools(
                 omitted_unresolved,
             )
             source_blurbs = list(source_blurbs) + [
-                {"disease": allowed_diseases[dkey][0], "stage": _UNRESOLVED_TRIAL_STAGE}
+                {
+                    "disease": allowed_diseases[dkey].name,
+                    "stage": _UNRESOLVED_TRIAL_STAGE,
+                }
                 for dkey in omitted_unresolved
             ]
         validated: list[dict] = []
@@ -2235,7 +2187,8 @@ def build_supervisor_tools(
         for dkey in investigated_keys:
             if dkey in validated_diseases or dkey in gate_excluded_keys:
                 continue
-            canonical, _src = allowed_diseases.get(dkey, (dkey, "competitor"))
+            allowed_entry = allowed_diseases.get(dkey)
+            canonical = allowed_entry.name if allowed_entry is not None else dkey
             # The gate above only sees blurbs the model submitted; a disease it left out gets the same zero-evidence check
             # here, so "Absent from ranking" is reserved for candidates that had evidence.
             unranked_gate_reason = _evidence_gate_reason(
@@ -2308,20 +2261,9 @@ def build_supervisor_tools(
         artifact = {"summary": filtered_summary, "blurbs": validated}
         return "Supervisor analysis complete.", artifact
 
-    def get_merged_allowlist() -> dict[
-        str,
-        tuple[
-            str,
-            Literal["competitor", "mechanism", "both"],
-            str | None,
-        ],
-    ]:
-        """Snapshot the post-merge competitor + mechanism disease allowlist.
-
-        Returns a copy keyed by lowercase disease name → (canonical_name, source, disease_id). A survivor receives an
-        ID only when exactly one ontology ID points to it; conflicting IDs fail closed as None.
-        """
-        return _allowlist_with_verified_ids(allowed_diseases, allowed_efo_ids)
+    def get_merged_allowlist() -> dict[str, Disease]:
+        """Snapshot the post-merge competitor + mechanism disease allowlist: lowercase name → Disease, in list order."""
+        return dict(allowed_diseases)
 
     def get_auto_findings() -> dict[str, dict]:
         """Snapshot artifacts produced by investigate_top_candidates (fan-out only).

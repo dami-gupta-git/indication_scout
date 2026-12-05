@@ -213,8 +213,8 @@ async def test_glp1r_target_data(open_targets_client):
     [assoc] = [a for a in target.associations if a.disease_name == "gastroparesis"]
     assert assoc.disease_id.startswith("EFO_") or assoc.disease_id.startswith("MONDO_")
     assert assoc.overall_score > 0.2
-    assert 0.35 < assoc.datatype_scores["genetic_association"] < 0.4
-    assert 0.15 < assoc.datatype_scores["literature"] < 0.2
+    assert 0.30 < assoc.datatype_scores["genetic_association"] < 0.35
+    assert 0.40 < assoc.datatype_scores["literature"] < 0.45
     assert "gastrointestinal disease" in assoc.therapeutic_areas
 
     # DrugSummary — liraglutide
@@ -274,16 +274,17 @@ async def test_glp1r_target_mouse_phenotype_and_erbb2_constraint(open_targets_cl
     """Test MousePhenotype (GLP1R) and GeneticConstraint (ERBB2) — two small single-field tests combined."""
     # GLP1R — MousePhenotype + BiologicalModel
     glp1r = await open_targets_client.get_target_data("ENSG00000112164")
+    # Release 26.12 lists four GLP1R mouse phenotypes; MP:0013279 (increased fasting circulating glucose level) is gone.
     phenotype = next(
-        p for p in glp1r.mouse_phenotypes if p.phenotype_id == "MP:0013279"
+        p for p in glp1r.mouse_phenotypes if p.phenotype_id == "MP:0005559"
     )
-    assert phenotype.phenotype_label == "increased fasting circulating glucose level"
+    assert phenotype.phenotype_label == "increased circulating glucose level"
     assert "homeostasis/metabolism phenotype" in phenotype.phenotype_categories
     assert len(phenotype.biological_models) == 1
     [model] = phenotype.biological_models
-    assert model.allelic_composition == "Glp1r<tm1b(KOMP)Mbp> hom early"
-    assert model.genetic_background == "C57BL/6NTac"
-    assert model.model_id == "MGI:5637223"
+    assert model.allelic_composition == "Glp1r<tm1Ddr>/Glp1r<tm1Ddr>"
+    assert model.genetic_background == "B6.129-Glp1r<tm1Ddr>"
+    assert model.model_id == "MGI:5510320"
     assert "8898756" in model.literature
 
     # ERBB2 — GeneticConstraint (lof)
@@ -379,7 +380,7 @@ async def test_get_rich_drug_data_semaglutide(open_targets_client):
     assert glp1r.name == "glucagon like peptide 1 receptor"
     assert len(glp1r.associations) > 10
     assert len(glp1r.drug_summaries) > 5
-    assert len(glp1r.mouse_phenotypes) > 5
+    assert len(glp1r.mouse_phenotypes) >= 4
     assert len(glp1r.pathways) > 0
     assert len(glp1r.interactions) > 0
 
@@ -390,8 +391,8 @@ async def test_get_rich_drug_data_semaglutide(open_targets_client):
     assert gastroparesis.disease_id == "MONDO_0006769"
     assert gastroparesis.disease_name == "gastroparesis"
     assert gastroparesis.overall_score > 0.2
-    assert 0.35 < gastroparesis.datatype_scores["genetic_association"] < 0.4
-    assert 0.15 < gastroparesis.datatype_scores["literature"] < 0.2
+    assert 0.30 < gastroparesis.datatype_scores["genetic_association"] < 0.35
+    assert 0.40 < gastroparesis.datatype_scores["literature"] < 0.45
     assert "gastrointestinal disease" in gastroparesis.therapeutic_areas
 
     # DrugSummary — semaglutide on GLP1R
@@ -406,21 +407,18 @@ async def test_get_rich_drug_data_semaglutide(open_targets_client):
     )
     assert t2d_disease.disease_id == "MONDO_0005148"
 
-    # MousePhenotype — increased fasting circulating glucose level
+    # MousePhenotype — increased circulating glucose level
     glucose_phenotype = next(
-        p for p in glp1r.mouse_phenotypes if p.phenotype_id == "MP:0013279"
+        p for p in glp1r.mouse_phenotypes if p.phenotype_id == "MP:0005559"
     )
-    assert glucose_phenotype.phenotype_id == "MP:0013279"
-    assert (
-        glucose_phenotype.phenotype_label
-        == "increased fasting circulating glucose level"
-    )
+    assert glucose_phenotype.phenotype_id == "MP:0005559"
+    assert glucose_phenotype.phenotype_label == "increased circulating glucose level"
     assert "homeostasis/metabolism phenotype" in glucose_phenotype.phenotype_categories
     assert len(glucose_phenotype.biological_models) == 1
     [bio_model] = glucose_phenotype.biological_models
-    assert bio_model.allelic_composition == "Glp1r<tm1b(KOMP)Mbp> hom early"
-    assert bio_model.genetic_background == "C57BL/6NTac"
-    assert bio_model.model_id == "MGI:5637223"
+    assert bio_model.allelic_composition == "Glp1r<tm1Ddr>/Glp1r<tm1Ddr>"
+    assert bio_model.genetic_background == "B6.129-Glp1r<tm1Ddr>"
+    assert bio_model.model_id == "MGI:5510320"
     assert len(bio_model.literature) > 0
 
     # Interaction — pick a STRING interaction
@@ -464,32 +462,33 @@ async def test_get_drug_competitors_keeps_phase_4_rivals(open_targets_client):
     """Rivals Open Targets labels PHASE_4 on a shared target must pass the PHASE_3 competitor cut.
 
     Since the 2026-09 release, target drug rows report PHASE_4 in place of APPROVAL for approved drugs with phase 4
-    trials. On SLC6A3 (a bupropion target) modafinil, armodafinil and methylphenidate carry PHASE_4 and list fatigue.
+    trials. On SLC6A3 (a bupropion target) modafinil, armodafinil, methylphenidate and dextroamphetamine carry PHASE_4 and
+    list fatigue; levomilnacipran reaches fatigue through another bupropion target (release 26.12).
     """
     summaries = await open_targets_client.get_target_data_drug_summaries(
         "ENSG00000142319"
     )
-    fatigue_rivals = {
+    slc6a3_fatigue_rivals = {
         "armodafinil",
-        "dexmethylphenidate",
+        "dextroamphetamine",
         "methylphenidate",
         "modafinil",
     }
     stages = {
         s.drug_name: s.max_clinical_stage
         for s in summaries
-        if s.drug_name in fatigue_rivals
+        if s.drug_name in slc6a3_fatigue_rivals
     }
     assert stages == {
         "armodafinil": "PHASE_4",
-        "dexmethylphenidate": "APPROVAL",
+        "dextroamphetamine": "PHASE_4",
         "methylphenidate": "PHASE_4",
         "modafinil": "PHASE_4",
     }
 
     result = await open_targets_client.get_drug_competitors("CHEMBL894")
 
-    assert result["diseases"]["fatigue"] == fatigue_rivals
+    assert result["diseases"]["fatigue"] == slc6a3_fatigue_rivals | {"levomilnacipran"}
 
 
 async def test_get_drug_competitors_bupropion(open_targets_client):

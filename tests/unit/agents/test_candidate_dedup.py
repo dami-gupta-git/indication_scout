@@ -17,6 +17,7 @@ from indication_scout.agents.supervisor.candidate_dedup import (
     run_hierarchical_dedup,
 )
 from indication_scout.data_sources.base_client import DataSourceError
+from indication_scout.models.model_disease import Disease
 
 CANDIDATES_UC_IBD = [
     ("inflammatory bowel disease", "competitor", "EFO_0003767"),
@@ -224,158 +225,164 @@ def test_hierarchy_dedup_output_coerce_nones():
     assert o.decisions == []
 
 
-def test_collapse_merges_two_names_for_one_disease():
-    """Two names in one synonym group collapse onto the canonical entry, merging source and EFO IDs."""
-    allowed = {
-        "obesity": ("Obesity", "competitor"),
-        "obesity disorder": ("Obesity Disorder", "mechanism"),
-        "psoriasis": ("Psoriasis", "competitor"),
-    }
-    efo_ids = {
-        "EFO_0001073": "obesity",
-        "MONDO_0011122": "obesity disorder",
-        "EFO_0000676": "psoriasis",
-    }
+def _disease(internal_id: str, name: str, source: str, ot_id: str) -> Disease:
+    return Disease(internal_id=internal_id, name=name, ot_ids=[ot_id], source=source)
 
-    collapsed = collapse_synonym_entries(allowed, efo_ids)
+
+def _table(*diseases: Disease) -> dict[str, Disease]:
+    return {d.name.lower().strip(): d for d in diseases}
+
+
+def _rows(allowed: dict[str, Disease]) -> list[tuple]:
+    """Every field a collapse can change, per entry, in list order."""
+    return [
+        (key, d.internal_id, d.name, d.source, d.ot_ids, d.aliases)
+        for key, d in allowed.items()
+    ]
+
+
+def test_collapse_merges_two_names_for_one_disease():
+    """Two names in one synonym group collapse onto the canonical entry, which takes both IDs and merges sources."""
+    allowed = _table(
+        _disease("C0001", "Obesity", "competitor", "EFO_0001073"),
+        _disease("M0001", "Obesity Disorder", "mechanism", "MONDO_0011122"),
+        _disease("C0002", "Psoriasis", "competitor", "EFO_0000676"),
+    )
+
+    collapsed = collapse_synonym_entries(allowed)
 
     assert collapsed == [("Obesity Disorder", "Obesity")]
-    assert allowed == {
-        "obesity": ("Obesity", "both"),
-        "psoriasis": ("Psoriasis", "competitor"),
-    }
-    assert efo_ids == {
-        "EFO_0001073": "obesity",
-        "MONDO_0011122": "obesity",
-        "EFO_0000676": "psoriasis",
-    }
+    assert _rows(allowed) == [
+        (
+            "obesity",
+            "C0001",
+            "Obesity",
+            "both",
+            ["EFO_0001073", "MONDO_0011122"],
+            ["Obesity Disorder"],
+        ),
+        ("psoriasis", "C0002", "Psoriasis", "competitor", ["EFO_0000676"], []),
+    ]
 
 
 def test_collapse_leaves_lone_and_distinct_entries_untouched():
     """A lone alias and clinically distinct disease terms are never collapsed."""
-    allowed = {
-        "obesity disorder": ("Obesity Disorder", "mechanism"),
-        "type 2 diabetes mellitus": ("Type 2 Diabetes Mellitus", "competitor"),
-        "diabetes mellitus": ("Diabetes Mellitus", "competitor"),
-        "anxiety": ("Anxiety", "competitor"),
-        "anxiety disorder": ("Anxiety Disorder", "mechanism"),
-        "non-alcoholic fatty liver disease": (
-            "Non-alcoholic Fatty Liver Disease",
-            "competitor",
-        ),
-        "metabolic dysfunction-associated fatty liver disease": (
-            "Metabolic Dysfunction-associated Fatty Liver Disease",
-            "mechanism",
-        ),
-    }
-    efo_ids = {"MONDO_0011122": "obesity disorder"}
+    allowed = _table(
+        _disease("M0001", "Obesity Disorder", "mechanism", "MONDO_0011122"),
+        _disease("C0001", "Type 2 Diabetes Mellitus", "competitor", "MONDO_0005148"),
+        _disease("C0002", "Diabetes Mellitus", "competitor", "EFO_0000400"),
+        _disease("C0003", "Anxiety", "competitor", "EFO_0005230"),
+        _disease("M0002", "Anxiety Disorder", "mechanism", "MONDO_0005618"),
+    )
+    before = _rows(allowed)
 
-    collapsed = collapse_synonym_entries(allowed, efo_ids)
+    collapsed = collapse_synonym_entries(allowed)
 
     assert collapsed == []
-    assert allowed == {
-        "obesity disorder": ("Obesity Disorder", "mechanism"),
-        "type 2 diabetes mellitus": ("Type 2 Diabetes Mellitus", "competitor"),
-        "diabetes mellitus": ("Diabetes Mellitus", "competitor"),
-        "anxiety": ("Anxiety", "competitor"),
-        "anxiety disorder": ("Anxiety Disorder", "mechanism"),
-        "non-alcoholic fatty liver disease": (
-            "Non-alcoholic Fatty Liver Disease",
-            "competitor",
-        ),
-        "metabolic dysfunction-associated fatty liver disease": (
-            "Metabolic Dysfunction-associated Fatty Liver Disease",
-            "mechanism",
-        ),
-    }
-    assert efo_ids == {"MONDO_0011122": "obesity disorder"}
+    assert _rows(allowed) == before
 
 
 def test_collapse_without_canonical_name_keeps_earliest_entry():
     """When no entry carries the canonical name, the earliest-inserted alias survives under its own name."""
-    allowed = {
-        "graft vs host disease": ("Graft vs Host Disease", "competitor"),
-        "graft-versus-host disease": ("Graft-Versus-Host Disease", "mechanism"),
-    }
-    efo_ids = {"EFO_0000530": "graft-versus-host disease"}
+    allowed = _table(
+        _disease("C0001", "Graft vs Host Disease", "competitor", "MONDO_0013730"),
+        _disease("M0001", "Graft-Versus-Host Disease", "mechanism", "EFO_0000530"),
+    )
 
-    collapsed = collapse_synonym_entries(allowed, efo_ids)
+    collapsed = collapse_synonym_entries(allowed)
 
     assert collapsed == [("Graft-Versus-Host Disease", "Graft vs Host Disease")]
-    assert allowed == {
-        "graft vs host disease": ("Graft vs Host Disease", "both"),
-    }
-    assert efo_ids == {"EFO_0000530": "graft vs host disease"}
+    assert _rows(allowed) == [
+        (
+            "graft vs host disease",
+            "C0001",
+            "Graft vs Host Disease",
+            "both",
+            ["MONDO_0013730", "EFO_0000530"],
+            ["Graft-Versus-Host Disease"],
+        ),
+    ]
 
 
 def test_collapse_onto_late_canonical_entry_keeps_earliest_slot():
     """A canonical-named survivor inserted late takes the slot of the group's top-ranked entry."""
-    allowed = {
-        "multiple myeloma": ("multiple myeloma", "competitor"),
-        "non-hodgkin lymphoma": ("non-hodgkin lymphoma", "competitor"),
-        "plasma cell myeloma": ("plasma cell myeloma", "mechanism"),
-        "breast cancer": ("breast cancer", "mechanism"),
-    }
-    efo_ids = {
-        "MONDO_0009693": "multiple myeloma",
-        "EFO_0005952": "non-hodgkin lymphoma",
-        "EFO_0001378": "plasma cell myeloma",
-        "MONDO_0007254": "breast cancer",
-    }
+    allowed = _table(
+        _disease("C0001", "multiple myeloma", "competitor", "HP_0006775"),
+        _disease("C0002", "non-hodgkin lymphoma", "competitor", "EFO_0005952"),
+        _disease("M0001", "plasma cell myeloma", "mechanism", "MONDO_0009693"),
+        _disease("M0002", "breast cancer", "mechanism", "MONDO_0007254"),
+    )
 
-    collapsed = collapse_synonym_entries(allowed, efo_ids)
+    collapsed = collapse_synonym_entries(allowed)
 
     assert collapsed == [("multiple myeloma", "plasma cell myeloma")]
-    assert list(allowed.items()) == [
-        ("plasma cell myeloma", ("plasma cell myeloma", "both")),
-        ("non-hodgkin lymphoma", ("non-hodgkin lymphoma", "competitor")),
-        ("breast cancer", ("breast cancer", "mechanism")),
+    assert _rows(allowed) == [
+        (
+            "plasma cell myeloma",
+            "M0001",
+            "plasma cell myeloma",
+            "both",
+            ["MONDO_0009693", "HP_0006775"],
+            ["multiple myeloma"],
+        ),
+        (
+            "non-hodgkin lymphoma",
+            "C0002",
+            "non-hodgkin lymphoma",
+            "competitor",
+            ["EFO_0005952"],
+            [],
+        ),
+        ("breast cancer", "M0002", "breast cancer", "mechanism", ["MONDO_0007254"], []),
     ]
-    assert efo_ids == {
-        "MONDO_0009693": "plasma cell myeloma",
-        "EFO_0005952": "non-hodgkin lymphoma",
-        "EFO_0001378": "plasma cell myeloma",
-        "MONDO_0007254": "breast cancer",
-    }
 
 
 async def test_mechanism_merge_folds_alias_into_established_candidate():
-    """A mechanism name the merge calls an alias folds into the existing candidate, which keeps its own name."""
-    allowed = {
-        "narcolepsy": ("narcolepsy", "competitor"),
-        "narcolepsy-cataplexy syndrome": ("narcolepsy-cataplexy syndrome", "mechanism"),
-    }
-    efo_ids = {
-        "MONDO_0004804": "narcolepsy",
-        "MONDO_0016158": "narcolepsy-cataplexy syndrome",
-    }
-    merge_result = [["narcolepsy-cataplexy syndrome", "narcolepsy"]]
+    """A mechanism name the merge calls a duplicate folds into the existing candidate, which keeps its own name."""
+    allowed = _table(
+        _disease("C0001", "narcolepsy", "competitor", "MONDO_0021107"),
+        _disease(
+            "M0001", "narcolepsy-cataplexy syndrome", "mechanism", "MONDO_0016158"
+        ),
+    )
 
     with patch(
         "indication_scout.agents.supervisor.candidate_dedup.merge_duplicate_diseases",
-        new=AsyncMock(return_value=merge_result),
+        new=AsyncMock(return_value=[["narcolepsy-cataplexy syndrome", "narcolepsy"]]),
     ):
-        collapsed = await merge_mechanism_entries("modafinil", allowed, efo_ids)
+        collapsed = await merge_mechanism_entries("modafinil", allowed)
 
     assert collapsed == [("narcolepsy-cataplexy syndrome", "narcolepsy")]
-    assert allowed == {"narcolepsy": ("narcolepsy", "both")}
-    assert efo_ids == {
-        "MONDO_0004804": "narcolepsy",
-        "MONDO_0016158": "narcolepsy",
-    }
+    assert _rows(allowed) == [
+        (
+            "narcolepsy",
+            "C0001",
+            "narcolepsy",
+            "both",
+            ["MONDO_0021107", "MONDO_0016158"],
+            ["narcolepsy-cataplexy syndrome"],
+        ),
+    ]
 
 
 @pytest.mark.parametrize(
-    "merge_result, expected_collapsed, expected_allowed",
+    "merge_result, expected_collapsed, expected_rows",
     [
         # Only A-B and A-C judged: C never joins the card holding A and B, because B-C was never judged.
         (
             [("a disease", "b disease"), ("a disease", "c disease")],
             [("b disease", "a disease")],
-            {
-                "a disease": ("a disease", "both"),
-                "c disease": ("c disease", "mechanism"),
-            },
+            [
+                (
+                    "a disease",
+                    "C0001",
+                    "a disease",
+                    "both",
+                    ["EFO_A", "EFO_B"],
+                    ["b disease"],
+                ),
+                ("c disease", "M0002", "c disease", "mechanism", ["EFO_C"], []),
+            ],
         ),
         # All three pairs judged: one card.
         (
@@ -385,72 +392,102 @@ async def test_mechanism_merge_folds_alias_into_established_candidate():
                 ("b disease", "c disease"),
             ],
             [("b disease", "a disease"), ("c disease", "a disease")],
-            {"a disease": ("a disease", "both")},
+            [
+                (
+                    "a disease",
+                    "C0001",
+                    "a disease",
+                    "both",
+                    ["EFO_A", "EFO_B", "EFO_C"],
+                    ["b disease", "c disease"],
+                ),
+            ],
         ),
     ],
 )
 async def test_mechanism_merge_joins_a_card_only_when_paired_with_every_member(
-    merge_result, expected_collapsed, expected_allowed
+    merge_result, expected_collapsed, expected_rows
 ):
     """A name joins a card only when the merge paired it with every name already on that card."""
-    allowed = {
-        "a disease": ("a disease", "competitor"),
-        "b disease": ("b disease", "mechanism"),
-        "c disease": ("c disease", "mechanism"),
-    }
+    allowed = _table(
+        _disease("C0001", "a disease", "competitor", "EFO_A"),
+        _disease("M0001", "b disease", "mechanism", "EFO_B"),
+        _disease("M0002", "c disease", "mechanism", "EFO_C"),
+    )
 
     with patch(
         "indication_scout.agents.supervisor.candidate_dedup.merge_duplicate_diseases",
         new=AsyncMock(return_value=merge_result),
     ):
-        collapsed = await merge_mechanism_entries("testdrug", allowed, {})
+        collapsed = await merge_mechanism_entries("testdrug", allowed)
 
     assert collapsed == expected_collapsed
-    assert allowed == expected_allowed
+    assert _rows(allowed) == expected_rows
+
+
+@pytest.mark.parametrize(
+    "merge_result, joins",
+    [
+        # Only A-C judged: B, already folded into A by the competitor merge, was never checked against C.
+        ([("a disease", "c disease")], False),
+        # A-C and B-C both judged: C joins.
+        ([("a disease", "c disease"), ("b disease", "c disease")], True),
+    ],
+)
+async def test_mechanism_merge_checks_names_already_folded_into_a_card(
+    merge_result, joins
+):
+    """A card's earlier names are sent to the merge, and a candidate joins only if paired with each of them."""
+    a = _disease("C0001", "a disease", "competitor", "EFO_A")
+    a.absorb(_disease("C0002", "b disease", "competitor", "EFO_B"))
+    allowed = _table(a, _disease("M0001", "c disease", "mechanism", "EFO_C"))
+    merge = AsyncMock(return_value=merge_result)
+
+    with patch(
+        "indication_scout.agents.supervisor.candidate_dedup.merge_duplicate_diseases",
+        new=merge,
+    ):
+        collapsed = await merge_mechanism_entries("testdrug", allowed)
+
+    assert merge.await_args.args[0] == ["a disease", "b disease", "c disease"]
+    assert collapsed == ([("c disease", "a disease")] if joins else [])
+    assert list(allowed) == (["a disease"] if joins else ["a disease", "c disease"])
 
 
 async def test_mechanism_merge_ignores_competitor_only_groups():
     """Groups without a mechanism entry are left alone."""
-    allowed = {
-        "stroke": ("stroke", "competitor"),
-        "stroke disorder": ("stroke disorder", "competitor"),
-        "cough": ("cough", "mechanism"),
-    }
-    efo_ids = {"EFO_0000712": "stroke"}
-    merge_result = [["stroke", "stroke disorder"]]
+    allowed = _table(
+        _disease("C0001", "stroke", "competitor", "EFO_0000712"),
+        _disease("C0002", "stroke disorder", "competitor", "MONDO_0005098"),
+        _disease("M0001", "cough", "mechanism", "HP_0012735"),
+    )
+    before = _rows(allowed)
 
     with patch(
         "indication_scout.agents.supervisor.candidate_dedup.merge_duplicate_diseases",
-        new=AsyncMock(return_value=merge_result),
+        new=AsyncMock(return_value=[["stroke", "stroke disorder"]]),
     ):
-        collapsed = await merge_mechanism_entries("bupropion", allowed, efo_ids)
+        collapsed = await merge_mechanism_entries("bupropion", allowed)
 
     assert collapsed == []
-    assert allowed == {
-        "stroke": ("stroke", "competitor"),
-        "stroke disorder": ("stroke disorder", "competitor"),
-        "cough": ("cough", "mechanism"),
-    }
-    assert efo_ids == {"EFO_0000712": "stroke"}
+    assert _rows(allowed) == before
 
 
 async def test_mechanism_merge_keeps_all_candidates_when_merge_fails():
     """A merge failure leaves the allowlist untouched rather than dropping or renaming candidates."""
-    allowed = {
-        "narcolepsy": ("narcolepsy", "competitor"),
-        "narcolepsy-cataplexy syndrome": ("narcolepsy-cataplexy syndrome", "mechanism"),
-    }
-    efo_ids = {"MONDO_0004804": "narcolepsy"}
+    allowed = _table(
+        _disease("C0001", "narcolepsy", "competitor", "MONDO_0021107"),
+        _disease(
+            "M0001", "narcolepsy-cataplexy syndrome", "mechanism", "MONDO_0016158"
+        ),
+    )
+    before = _rows(allowed)
 
     with patch(
         "indication_scout.agents.supervisor.candidate_dedup.merge_duplicate_diseases",
         new=AsyncMock(side_effect=DataSourceError("llm", "unparseable response")),
     ):
-        collapsed = await merge_mechanism_entries("modafinil", allowed, efo_ids)
+        collapsed = await merge_mechanism_entries("modafinil", allowed)
 
     assert collapsed == []
-    assert allowed == {
-        "narcolepsy": ("narcolepsy", "competitor"),
-        "narcolepsy-cataplexy syndrome": ("narcolepsy-cataplexy syndrome", "mechanism"),
-    }
-    assert efo_ids == {"MONDO_0004804": "narcolepsy"}
+    assert _rows(allowed) == before

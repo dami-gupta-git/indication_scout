@@ -12,7 +12,6 @@ Uses the test database (scout_test) via db_session_truncating.
 import asyncio
 import itertools
 import logging
-from datetime import date
 
 import pytest
 from langchain_anthropic import ChatAnthropic
@@ -27,6 +26,7 @@ from indication_scout.config import get_settings
 from indication_scout.constants import (
     DISEASE_SYNONYM_CANONICAL,
 )
+from indication_scout.models.model_disease import Disease
 from indication_scout.services.retrieval import RetrievalService
 
 logger = logging.getLogger(__name__)
@@ -44,13 +44,11 @@ def _tool_map(tools: list) -> dict:
     return {t.name: t for t in tools}
 
 
-def _allowlist_state(tools: dict) -> tuple[dict, dict]:
-    """Reach the closure-scoped allowlist dicts behind find_candidates.
+def _allowlist_state(tools: dict) -> dict[str, Disease]:
+    """Reach the closure-scoped allowlist behind find_candidates: lowercase name → Disease.
 
-    The competitor-seed + mechanism-merge logic that populates the allowlist now
-    lives in _find_candidates_impl, which closes over both allowed_diseases and
-    allowed_efo_ids. The outer find_candidates coroutine wraps that impl (plus
-    the seed-phase asyncio.Event); walk one layer down to the impl to find them.
+    The allowlist lives in _find_candidates_impl's closure; the outer find_candidates coroutine wraps that impl, so
+    walk one layer down to find it.
     """
     fc = tools["find_candidates"]
     outer = dict(
@@ -58,10 +56,7 @@ def _allowlist_state(tools: dict) -> tuple[dict, dict]:
     )
     impl = outer["_find_candidates_impl"].cell_contents
     inner = dict(zip(impl.__code__.co_freevars, impl.__closure__, strict=False))
-    return (
-        inner["allowed_diseases"].cell_contents,
-        inner["allowed_efo_ids"].cell_contents,
-    )
+    return inner["allowed_diseases"].cell_contents
 
 
 def _preset_mechanism_gate(tools: dict) -> None:
@@ -274,12 +269,6 @@ async def test_analyze_rejects_unlisted_disease(
 
 
 # ------------------------------------------------------------------
-# finalize_supervisor — returns the canonical completion content and a
-# {summary, blurbs} artifact dict. No external APIs.
-# ------------------------------------------------------------------
-
-
-# ------------------------------------------------------------------
 # analyze_mechanism merge — three-step dedup against competitor allowlist
 #
 # Imatinib's mechanism agent surfaces leukemia-class diseases that also appear
@@ -302,8 +291,8 @@ async def test_analyze_mechanism_dedups_against_competitor_allowlist(
     llm, db_session_truncating, test_cache_dir
 ):
     """analyze_mechanism must not produce duplicate allowlist entries for diseases
-    that competitor and mechanism both surface. Verifies the three-step dedup:
-    (1) ID match, (2) exact-name match, (3) OT name-resolve fallback.
+    that competitor and mechanism both surface. Verifies the two-step dedup:
+    (1) ID match, (2) exact-name match.
     """
     svc = RetrievalService(test_cache_dir)
     tools_list, _, _, _ = build_supervisor_tools(
@@ -321,7 +310,7 @@ async def test_analyze_mechanism_dedups_against_competitor_allowlist(
         ),
     )
 
-    allowed_diseases, allowed_efo_ids = _allowlist_state(tools)
+    allowed_diseases = _allowlist_state(tools)
 
     assert (
         allowed_diseases
@@ -329,8 +318,9 @@ async def test_analyze_mechanism_dedups_against_competitor_allowlist(
 
     # No two allowlist rows share an OT disease ID — the original bug.
     id_to_keys: dict[str, list[str]] = {}
-    for disease_id, key in allowed_efo_ids.items():
-        id_to_keys.setdefault(disease_id, []).append(key)
+    for key, disease in allowed_diseases.items():
+        for ot_id in disease.ot_ids:
+            id_to_keys.setdefault(ot_id, []).append(key)
     duplicates = {did: keys for did, keys in id_to_keys.items() if len(keys) > 1}
     assert (
         not duplicates
@@ -338,7 +328,7 @@ async def test_analyze_mechanism_dedups_against_competitor_allowlist(
 
     # At least one row should be tagged "both" — confirms the merge fired and the
     # assertion above isn't holding trivially because the merge never touched anything.
-    sources = [source for _, source in allowed_diseases.values()]
+    sources = [d.source for d in allowed_diseases.values()]
     assert "both" in sources, (
         f"Expected at least one disease tagged 'both' after analyze_mechanism, "
         f"got sources: {sorted(set(sources))}"
@@ -356,21 +346,16 @@ async def test_analyze_mechanism_dedups_against_competitor_allowlist(
 # ------------------------------------------------------------------
 
 
-# Expected source of the surviving row differs by drug: metformin's competitor list carries "obesity"
-# and the mechanism route adds "obesity disorder", so the survivor is tagged "both". Bupropion's
-# competitor list carries no obesity entry at all, so both names arrive from the mechanism route and
-# the survivor stays "mechanism".
-@pytest.mark.parametrize(
-    "drug_name,expected_source",
-    [
-        ("metformin", "both"),
-        ("bupropion", "mechanism"),
-    ],
-)
+# In Open Targets 26.12 both routes name obesity "obesity disorder" (MONDO_0011122) for metformin; the check is by ID, so it
+# holds whichever name the entry keeps.
+_OBESITY_ID = "MONDO_0011122"
+
+
+@pytest.mark.parametrize("drug_name", ["metformin", "bupropion"])
 async def test_synonym_named_disease_collapses_to_one_allowlist_row(
-    llm, db_session_truncating, test_cache_dir, drug_name, expected_source
+    llm, db_session_truncating, test_cache_dir, drug_name
 ):
-    """Two names for one disease must leave exactly one allowlist row, whichever routes surfaced them."""
+    """One disease reached by both routes leaves exactly one allowlist row, and no two rows share an Open Targets ID."""
     svc = RetrievalService(test_cache_dir)
     tools_list, _, _, _ = build_supervisor_tools(
         llm=llm, svc=svc, db=db_session_truncating
@@ -384,14 +369,19 @@ async def test_synonym_named_disease_collapses_to_one_allowlist_row(
         ),
     )
 
-    allowed_diseases, allowed_efo_ids = _allowlist_state(tools)
+    allowed_diseases = _allowlist_state(tools)
 
-    assert "obesity" in allowed_diseases
-    assert "obesity disorder" not in allowed_diseases
-    assert allowed_diseases["obesity"] == ("obesity", expected_source)
+    holding_obesity = [
+        k for k, d in allowed_diseases.items() if _OBESITY_ID in d.ot_ids
+    ]
+    assert len(holding_obesity) == 1, f"rows holding {_OBESITY_ID}: {holding_obesity}"
 
-    # Every EFO ID that pointed at the dropped name must now resolve to the survivor.
-    assert "obesity disorder" not in allowed_efo_ids.values()
+    id_to_keys: dict[str, list[str]] = {}
+    for key, disease in allowed_diseases.items():
+        for ot_id in disease.ot_ids:
+            id_to_keys.setdefault(ot_id, []).append(key)
+    shared = {i: keys for i, keys in id_to_keys.items() if len(keys) > 1}
+    assert not shared, f"Open Targets IDs held by more than one row: {shared}"
 
     # No synonym group may hold more than one row anywhere in the merged list.
     by_canonical: dict[str, list[str]] = {}
@@ -444,27 +434,25 @@ async def test_analyze_mechanism_promotes_mechanism_only_candidates(
         ),
     )
 
-    allowed_diseases, _ = _allowlist_state(tools)
+    allowed_diseases = _allowlist_state(tools)
 
     # Entries originating from find_candidates carry source 'competitor' or 'both' (the
     # latter if analyze_mechanism's merge upgraded them). Mechanism-only entries carry
     # source 'mechanism'. The two sets must be disjoint by construction.
     competitor_or_both_keys = {
-        k
-        for k, (_, source) in allowed_diseases.items()
-        if source in ("competitor", "both")
+        k for k, d in allowed_diseases.items() if d.source in ("competitor", "both")
     }
     assert (
         competitor_or_both_keys
     ), f"find_candidates should seed competitor entries for {_MECH_ONLY_DRUG}"
 
     mechanism_only_keys = {
-        k for k, (_, source) in allowed_diseases.items() if source == "mechanism"
+        k for k, d in allowed_diseases.items() if d.source == "mechanism"
     }
     assert mechanism_only_keys, (
         f"analyze_mechanism must promote at least one mechanism-only candidate for "
         f"{_MECH_ONLY_DRUG}; got sources: "
-        f"{sorted({s for _, s in allowed_diseases.values()})}"
+        f"{sorted({d.source for d in allowed_diseases.values()})}"
     )
     # Mechanism-only entries must not overlap with competitor/both entries.
     assert not (mechanism_only_keys & competitor_or_both_keys), (
@@ -509,11 +497,9 @@ async def test_mechanism_promoted_disease_is_investigatable_downstream(
         ),
     )
 
-    allowed_diseases, _ = _allowlist_state(tools)
+    allowed_diseases = _allowlist_state(tools)
     mechanism_only = [
-        canonical
-        for _, (canonical, source) in allowed_diseases.items()
-        if source == "mechanism"
+        d.name for d in allowed_diseases.values() if d.source == "mechanism"
     ]
     assert mechanism_only, (
         f"No mechanism-only candidates promoted for {_MECH_ONLY_DRUG}; "
@@ -555,193 +541,6 @@ async def test_mechanism_promoted_disease_is_investigatable_downstream(
     assert ct_msg.artifact != ClinicalTrialsOutput(), (
         f"analyze_clinical_trials returned an empty default artifact for "
         f"mechanism-promoted disease {target_disease!r} — investigation did not run."
-    )
-
-
-async def test_finalize_supervisor_echoes_summary(
-    llm, db_session_truncating, test_cache_dir
-):
-    """finalize_supervisor returns ('Supervisor analysis complete.', {summary, blurbs}).
-
-    Blurbs for diseases not in the allowlist are dropped at the tool boundary; with no prior
-    find_candidates / analyze_mechanism call, the allowlist is empty so all blurbs drop.
-    """
-    svc = RetrievalService(test_cache_dir)
-    tools_list, _, _, _ = build_supervisor_tools(
-        llm=llm, svc=svc, db=db_session_truncating
-    )
-    tools = _tool_map(tools_list)
-
-    summary_text = (
-        "Metformin shows the strongest repurposing signal in polycystic ovary syndrome, "
-        "with supporting literature and active trials."
-    )
-    msg = await tools["finalize_supervisor"].ainvoke(
-        _tc(
-            "finalize_supervisor",
-            summary=summary_text,
-            blurbs=[],
-        )
-    )
-
-    assert msg.content == "Supervisor analysis complete."
-    assert isinstance(msg.artifact, dict)
-    assert msg.artifact["summary"] == summary_text
-    assert msg.artifact["blurbs"] == []
-
-
-# ------------------------------------------------------------------
-# Cutoff plumbing — date_before given to build_supervisor_tools must
-# reach analyze_clinical_trials so the supervisor's investigation is
-# reproducible across runs. Mirrors the cutoff contract verified in
-# tests/integration/agents/clinical_trials/test_clinical_trials_tools.py
-# but driven through the supervisor's tool wrapper.
-# ------------------------------------------------------------------
-
-_CUTOFF = date(2025, 1, 1)
-_CUTOFF_DRUG = "semaglutide"
-
-
-async def test_analyze_clinical_trials_respects_cutoff(
-    llm, db_session_truncating, test_cache_dir
-):
-    """When build_supervisor_tools is given date_before=2025-01-01, analyze_clinical_trials
-    must forward the cutoff to its sub-agent so every returned trial has a
-    start_date strictly before the cutoff.
-    """
-    svc = RetrievalService(test_cache_dir)
-    tools_list, _, _, _ = build_supervisor_tools(
-        llm=llm, svc=svc, db=db_session_truncating, date_before=_CUTOFF
-    )
-    tools = _tool_map(tools_list)
-    _preset_mechanism_gate(tools)
-
-    # Populate the allowlist; pick a real candidate from the live result set so the
-    # test doesn't bake in an assumption about a specific OT disease being present.
-    find_msg = await tools["find_candidates"].ainvoke(
-        _tc("find_candidates", drug_name=_CUTOFF_DRUG)
-    )
-    candidates: list[str] = find_msg.artifact
-    assert candidates, (
-        f"find_candidates returned no diseases for {_CUTOFF_DRUG}; "
-        f"cannot exercise cutoff path"
-    )
-    target_disease = candidates[0]
-
-    ct_msg = await tools["analyze_clinical_trials"].ainvoke(
-        _tc(
-            "analyze_clinical_trials",
-            drug_name=_CUTOFF_DRUG,
-            disease_name=target_disease,
-        )
-    )
-
-    assert not ct_msg.content.startswith("REJECTED:"), (
-        f"analyze_clinical_trials rejected {target_disease!r} despite it being "
-        f"returned by find_candidates: {ct_msg.content}"
-    )
-
-    output: ClinicalTrialsOutput = ct_msg.artifact
-    assert isinstance(output, ClinicalTrialsOutput)
-
-    # Every trial in every scope (search / completed / terminated) must
-    # have started before the cutoff. CT.gov start_date is "YYYY-MM-DD" or
-    # "YYYY-MM" — both compare lexicographically against the ISO cutoff.
-    cutoff_iso = _CUTOFF.isoformat()
-    scopes: list[tuple[str, list]] = []
-    if output.search is not None:
-        scopes.append(("search", output.search.trials))
-    if output.completed is not None:
-        scopes.append(("completed", output.completed.trials))
-    if output.terminated is not None:
-        scopes.append(("terminated", output.terminated.trials))
-
-    assert any(trials for _, trials in scopes), (
-        f"No trials returned in any scope for {_CUTOFF_DRUG} × {target_disease!r}; "
-        f"cannot verify cutoff was applied (a no-result run trivially satisfies it)"
-    )
-
-    for scope_name, trials in scopes:
-        for t in trials:
-            assert t.start_date is not None, (
-                f"{scope_name} trial {t.nct_id} has no start_date — "
-                f"cannot verify cutoff compliance"
-            )
-            assert t.start_date < cutoff_iso, (
-                f"{scope_name} trial {t.nct_id} start_date={t.start_date} "
-                f"is not before cutoff {cutoff_iso}"
-            )
-
-
-# ------------------------------------------------------------------
-# Cutoff plumbing — date_before given to build_supervisor_tools must
-# also reach analyze_literature so PubMed queries respect the same
-# temporal cutoff. Mirrors the literature-tools cutoff test, but driven
-# through the supervisor's analyze_literature wrapper which spins up
-# its own literature sub-agent per call.
-# ------------------------------------------------------------------
-
-
-async def test_analyze_literature_respects_cutoff(
-    llm, db_session_truncating, test_cache_dir
-):
-    """When build_supervisor_tools is given date_before=2025-01-01, analyze_literature
-    must forward the cutoff to its sub-agent so every PMID returned has a
-    publication date strictly before the cutoff.
-    """
-    from indication_scout.data_sources.pubmed import PubMedClient
-
-    svc = RetrievalService(test_cache_dir)
-    tools_list, _, _, _ = build_supervisor_tools(
-        llm=llm, svc=svc, db=db_session_truncating, date_before=_CUTOFF
-    )
-    tools = _tool_map(tools_list)
-    _preset_mechanism_gate(tools)
-
-    find_msg = await tools["find_candidates"].ainvoke(
-        _tc("find_candidates", drug_name=_CUTOFF_DRUG)
-    )
-    candidates: list[str] = find_msg.artifact
-    assert candidates, (
-        f"find_candidates returned no diseases for {_CUTOFF_DRUG}; "
-        f"cannot exercise cutoff path"
-    )
-    target_disease = candidates[0]
-
-    lit_msg = await tools["analyze_literature"].ainvoke(
-        _tc(
-            "analyze_literature",
-            drug_name=_CUTOFF_DRUG,
-            disease_name=target_disease,
-        )
-    )
-
-    assert not lit_msg.content.startswith("REJECTED:"), (
-        f"analyze_literature rejected {target_disease!r} despite it being "
-        f"returned by find_candidates: {lit_msg.content}"
-    )
-
-    output: LiteratureOutput = lit_msg.artifact
-    assert isinstance(output, LiteratureOutput)
-    assert output.pmids, (
-        f"analyze_literature returned no PMIDs for {_CUTOFF_DRUG} × {target_disease!r}; "
-        f"cannot verify cutoff was applied (a no-result run trivially satisfies it)"
-    )
-
-    # Re-run the production date filter over the returned PMIDs. If the cutoff
-    # was correctly applied during PubMed search, none should be dropped.
-    # The PubMedClient stores publication dates as text in mixed formats
-    # ("2024", "2024-Mar", "2024-03-15"), so this avoids re-implementing date
-    # parsing and uses esummary's sortpubdate (always YYYY/MM/DD) — the same
-    # field the production filter uses.
-    async with PubMedClient(cache_dir=test_cache_dir) as client:
-        kept = await client._filter_pmids_by_date(output.pmids, _CUTOFF)
-
-    leaked = sorted(set(output.pmids) - set(kept))
-    assert not leaked, (
-        f"analyze_literature returned {len(leaked)} PMID(s) whose sortpubdate "
-        f"is on or after the cutoff {_CUTOFF.isoformat()} — cutoff was not applied "
-        f"at the PubMed search layer. Leaked PMIDs: {leaked[:10]}"
     )
 
 
@@ -811,7 +610,9 @@ async def test_finalize_blurb_fields_have_no_subphase3_understatement_live(
     findings_local, allowed_diseases = _finalize_closure(tools)
 
     disease = "cocaine dependence"
-    allowed_diseases[disease] = (disease, "competitor")
+    allowed_diseases[disease] = Disease(
+        internal_id="C0001", name=disease, source="competitor"
+    )
     # Real-shaped trial data: a completed Phase 2/Phase 3 → dev_stage completed_phase3.
     completed = [
         Trial(

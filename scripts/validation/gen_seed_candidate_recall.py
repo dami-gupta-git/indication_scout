@@ -88,11 +88,8 @@ async def _merged_for_drug(
             find.ainvoke(_tool_call(find, drug)),
         )
 
-        allowlist = get_merged_allowlist()  # lc -> (canonical, source, disease_id)
-        return [
-            (canonical, source)
-            for (canonical, source, _disease_id) in allowlist.values()
-        ]
+        allowlist = get_merged_allowlist()  # lc -> Disease
+        return [(d.name, d.source) for d in allowlist.values()]
     finally:
         db.close()
 

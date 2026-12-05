@@ -9,20 +9,49 @@ from indication_scout.agents.mechanism.mechanism_agent import (
     build_mechanism_agent,
     run_mechanism_agent,
 )
-from indication_scout.agents.mechanism.mechanism_output import MechanismOutput
+from indication_scout.config import get_settings
+from indication_scout.models.model_open_targets import MechanismOfAction
+from indication_scout.services.llm import sampling_temperature, thinking_off
 
-# Targets that must appear in drug_targets (imatinib's known kinase targets)
-_EXPECTED_TARGET_SYMBOLS = {"ABL1", "BCR", "KIT", "PDGFRB"}
+# Imatinib's mechanisms of action in Open Targets 26.12, in the order Open Targets lists them.
+_IMATINIB_MECHANISMS = [
+    MechanismOfAction(
+        mechanism_of_action="Tyrosine-protein kinase ABL inhibitor",
+        action_type="INHIBITOR",
+        target_ids=["ENSG00000097007"],
+        target_symbols=["ABL1"],
+    ),
+    MechanismOfAction(
+        mechanism_of_action="Platelet-derived growth factor receptor beta inhibitor",
+        action_type="INHIBITOR",
+        target_ids=["ENSG00000113721"],
+        target_symbols=["PDGFRB"],
+    ),
+    MechanismOfAction(
+        mechanism_of_action="Stem cell growth factor receptor inhibitor",
+        action_type="INHIBITOR",
+        target_ids=["ENSG00000157404"],
+        target_symbols=["KIT"],
+    ),
+    MechanismOfAction(
+        mechanism_of_action="Bcr/Abl fusion protein inhibitor",
+        action_type="INHIBITOR",
+        target_ids=["ENSG00000097007", "ENSG00000186716"],
+        target_symbols=["ABL1", "BCR"],
+    ),
+]
 
 
-async def test_metformin_mechanism_agent():
-    """End-to-end: mechanism agent produces correct MechanismOutput for imatinib.
-
-    Verifies:
-    - known kinase targets (ABL1, BCR, KIT, PDGFRB) are in drug_targets
-    - Ensembl IDs are populated for each target
-    """
-    llm = ChatAnthropic(model="claude-sonnet-4-6", temperature=0, max_tokens=4096)
+async def test_imatinib_mechanism_agent():
+    """End-to-end on the configured model: imatinib's mechanisms and targets come from Open Targets, and every
+    candidate names one of those targets and carries its own Open Targets disease ID."""
+    model = get_settings().llm_model
+    llm = ChatAnthropic(
+        model=model,
+        temperature=sampling_temperature(model),
+        thinking=thinking_off(model),
+        max_tokens=4096,
+    )
     agent = build_mechanism_agent(llm)
 
     output = await run_mechanism_agent(
@@ -34,12 +63,13 @@ async def test_metformin_mechanism_agent():
         ],
     )
 
-    assert isinstance(output, MechanismOutput)
-
-    # --- drug_targets ---
-    assert len(output.drug_targets) >= 4
-    assert _EXPECTED_TARGET_SYMBOLS.issubset(set(output.drug_targets.keys()))
-    for symbol, ensembl_id in output.drug_targets.items():
-        assert ensembl_id.startswith(
-            "ENSG"
-        ), f"Expected Ensembl ID for {symbol}, got {ensembl_id!r}"
+    assert output.mechanisms_of_action == _IMATINIB_MECHANISMS
+    assert output.drug_targets == {
+        "ABL1": "ENSG00000097007",
+        "PDGFRB": "ENSG00000113721",
+        "KIT": "ENSG00000157404",
+        "BCR": "ENSG00000186716",
+    }
+    for candidate in output.candidates:
+        assert candidate.target_symbol in output.drug_targets, candidate
+        assert candidate.disease_id, candidate

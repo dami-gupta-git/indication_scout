@@ -15,8 +15,8 @@ async def test_get_target_associations(open_targets_client):
     assert gastroparesis.disease_id == "MONDO_0006769"
     assert gastroparesis.disease_name == "gastroparesis"
     assert gastroparesis.overall_score > 0.2
-    assert 0.35 < gastroparesis.datatype_scores["genetic_association"] < 0.4
-    assert 0.15 < gastroparesis.datatype_scores["literature"] < 0.2
+    assert 0.30 < gastroparesis.datatype_scores["genetic_association"] < 0.35
+    assert 0.40 < gastroparesis.datatype_scores["literature"] < 0.45
     assert "gastrointestinal disease" in gastroparesis.therapeutic_areas
 
 
@@ -167,20 +167,21 @@ async def test_get_target_phenotypes(open_targets_client):
         "ENSG00000112164"
     )
 
-    assert len(phenotypes) > 5
-    glucose = next(p for p in phenotypes if p.phenotype_id == "MP:0013279")
+    # Release 26.12 lists four GLP1R mouse phenotypes; MP:0013279 (increased fasting circulating glucose level) is gone.
+    assert len(phenotypes) >= 4
+    glucose = next(p for p in phenotypes if p.phenotype_id == "MP:0005559")
     # Verify all MousePhenotype fields
-    assert glucose.phenotype_id == "MP:0013279"
-    assert glucose.phenotype_label == "increased fasting circulating glucose level"
+    assert glucose.phenotype_id == "MP:0005559"
+    assert glucose.phenotype_label == "increased circulating glucose level"
     assert "homeostasis/metabolism phenotype" in glucose.phenotype_categories
     assert len(glucose.biological_models) == 1
     # Verify BiologicalModel fields
     [model] = glucose.biological_models
-    assert model.allelic_composition == "Glp1r<tm1b(KOMP)Mbp> hom early"
-    assert model.genetic_background == "C57BL/6NTac"
-    assert model.model_id == "MGI:5637223"
+    assert model.allelic_composition == "Glp1r<tm1Ddr>/Glp1r<tm1Ddr>"
+    assert model.genetic_background == "B6.129-Glp1r<tm1Ddr>"
+    assert model.model_id == "MGI:5510320"
     assert "8898756" in model.literature
-    assert "23959939" in model.literature
+    assert "23403053" in model.literature
     assert "14966573" in model.literature
 
 

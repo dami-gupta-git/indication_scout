@@ -53,7 +53,7 @@ async def test_semaglutide_candidate_list(llm, db_session_truncating, test_cache
     )
 
     allowlist = get_merged_allowlist()
-    names = {canonical.lower() for canonical, _, _ in allowlist.values()}
+    names = {d.name.lower() for d in allowlist.values()}
 
     missing = [sorted(spellings) for spellings in _REQUIRED if not spellings & names]
     assert missing == [], f"required candidates missing: {missing}; got {sorted(names)}"
@@ -64,7 +64,7 @@ async def test_semaglutide_candidate_list(llm, db_session_truncating, test_cache
     ), f"approved uses left in the candidate list: {sorted(leaked)}"
 
     # Every entry is a real source route, never an invented one.
-    assert {source for _, source, _ in allowlist.values()} <= {
+    assert {d.source for d in allowlist.values()} <= {
         "competitor",
         "mechanism",
         "both",

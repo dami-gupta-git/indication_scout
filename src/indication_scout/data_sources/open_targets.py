@@ -364,7 +364,7 @@ class OpenTargetsClient(BaseClient):
         }
         cached = cache_get("competitors_raw", cache_params, self.cache_dir)
         if cached is not None:
-            x= CompetitorRawData(
+            x = CompetitorRawData(
                 diseases={
                     disease: set(drugs) for disease, drugs in cached["diseases"].items()
                 },
@@ -684,24 +684,6 @@ class OpenTargetsClient(BaseClient):
                 f"No disease found for '{name}'",
             )
         return disease_hits[0]["id"]
-
-    async def resolve_disease_id(self, name: str) -> str | None:
-        """Public, cached, non-raising wrapper around _resolve_disease_name.
-
-        Returns OT's canonical disease ID for the given name, or None when no hit
-        is found. Intended for dedup paths where a missing resolution is non-fatal.
-        """
-        cache_params = {"name": name.strip().lower()}
-        cached = cache_get("disease_id_resolver", cache_params, self.cache_dir)
-        if cached is not None:
-            return cached or None
-        try:
-            disease_id = await self._resolve_disease_name(name)
-        except DataSourceError:
-            cache_set("disease_id_resolver", cache_params, "", self.cache_dir)
-            return None
-        cache_set("disease_id_resolver", cache_params, disease_id, self.cache_dir)
-        return disease_id
 
     async def _fetch_drug(self, chembl_id: str) -> DrugData:
         """Fetch full drug node from Open Targets."""
