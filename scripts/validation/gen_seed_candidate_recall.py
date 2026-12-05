@@ -4,17 +4,17 @@ Per runbook row, runs `analyze_mechanism` and `find_candidates` with `date_befor
 `get_merged_allowlist()`, and checks whether the target indication is in it. One run per distinct (drug, cutoff).
 The `#` column is the 1-based data-row index used by `--lines`.
 
-Score: 1 = the `indication` or an `accepted` name (semicolon-separated) equals a candidate after lowercasing and
-trimming; 0 = none does; ERROR = run failed. No fuzzy or LLM matching, so an unlisted synonym reads 0 until added
-to the runbook.
+Rows with `accepted_ids` score by exact Open Targets ID, including IDs absorbed in a merge. Other rows score by
+`indication` or an `accepted` name (semicolon-separated), after lowercasing and trimming. The report also shows the
+name score from the same candidate list for comparison. A failed run scores ERROR.
 
-Args: <runbook.txt> [output.md] [--lines 3-7,12]. Runbook columns: drug,indication,date,accepted. Without output.md,
-writes the next free results/holdout_validation/validation_results_N.md.
+Args: <runbook.txt> [output.md] [--lines 3-7,12]. Runbook columns: drug,indication,date,accepted[,accepted_ids].
+Without output.md, writes the next free results/holdout_validation/validation_results_N.md.
 
 Run:
     MECHANISM_ASSOCIATIONS_PER_TARGET=30 CONSTANTS_FILE=.env.constants \\
         .venv/bin/python scripts/validation/gen_seed_candidate_recall.py \\
-        scripts/validation/runbook.txt --lines 1-5,48
+        scripts/validation/runbook_v2.txt --lines 1-5,48
 """
 
 import asyncio
@@ -33,6 +33,7 @@ from indication_scout.config import get_settings
 from indication_scout.constants import DEFAULT_CACHE_DIR
 from indication_scout.db.session import _make_engine
 from indication_scout.helpers.drug_helpers import normalize_drug_name
+from indication_scout.models.model_disease import Disease
 from indication_scout.services.precision_metrics import (
     CandidatePrediction,
     stable_review_id,
@@ -69,9 +70,13 @@ def _tool_call(tool, drug: str) -> dict:
 
 
 async def _merged_for_drug(
-    llm, svc: RetrievalService, session_factory, drug: str, cutoff: date
-) -> list[tuple[str, str]]:
-    """Return the post-merge allowlist as [(canonical_name, source)] in insertion order."""
+    llm: ChatAnthropic,
+    svc: RetrievalService,
+    session_factory: sessionmaker,
+    drug: str,
+    cutoff: date,
+) -> list[Disease]:
+    """Return the post-merge candidates in allowlist order."""
     drug = normalize_drug_name(drug)
     db = session_factory()
     try:
@@ -88,8 +93,7 @@ async def _merged_for_drug(
             find.ainvoke(_tool_call(find, drug)),
         )
 
-        allowlist = get_merged_allowlist()  # lc -> Disease
-        return [(d.name, d.source) for d in allowlist.values()]
+        return list(get_merged_allowlist().values())
     finally:
         db.close()
 
@@ -101,6 +105,26 @@ def _match_accepted(accepted: list[str], names: list[str]) -> int | None:
         if name.strip().lower() in wanted:
             return i
     return None
+
+
+def _score_row(
+    row: dict[str, str], candidates: list[Disease]
+) -> tuple[int | None, int | None, str | None]:
+    """Return the name-match index, the scoring-match index, and the matched ID."""
+    accepted_names = [row["indication"], *(row.get("accepted") or "").split(";")]
+    name_index = _match_accepted(accepted_names, [d.name for d in candidates])
+    accepted_ids = {
+        part.strip()
+        for part in (row.get("accepted_ids") or "").split(";")
+        if part.strip()
+    }
+    if not accepted_ids:
+        return name_index, name_index, None
+    for index, candidate in enumerate(candidates):
+        for ot_id in candidate.ot_ids:
+            if ot_id in accepted_ids:
+                return name_index, index, ot_id
+    return name_index, None, None
 
 
 def _rows(path: str) -> list[dict[str, str]]:
@@ -144,14 +168,17 @@ def _ensure_header(cap: int) -> None:
         "Mechanism ranking uses the leak-free recomputed OT score (clinical_precedence excluded) in "
         f"holdout mode; `MECHANISM_ASSOCIATIONS_PER_TARGET={per_target}`; investigation cap={cap}.",
         "",
-        "`Score`: 1 = one of the row's accepted names (runbook `indication` + `accepted` column) is "
-        "in the merged candidate list by exact name, 0 = none is. "
+        "`Score`: 1 = a candidate holds an ID in `accepted_ids`, including an ID absorbed in a merge. "
+        "If that column is blank or absent, an exact match to `indication` or `accepted` counts instead. "
+        "`Name score` applies the name rule to the same candidate list. "
+        "`Matched ID` shows the Open Targets ID that counted on an ID-scored row. "
+        "`Notes` marks rows whose hit changes under ID scoring. "
         "Holdout measures presence only (no ranking), so position does not affect the score. "
         "`List position`/`Source` = the target's 1-based spot in the merged list and its origin "
         "(competitor/mechanism/both), for context only.",
         "",
-        "| # | Drug | Indication | Cutoff | Score | List position | Notes | Source | Matched |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| # | Drug | Indication | Cutoff | Score | List position | Notes | Source | Matched | Name score | Name match | Matched ID |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     OUT_MD.write_text("\n".join(lines) + "\n")
 
@@ -165,7 +192,7 @@ def _append_row(r: dict) -> None:
         f.write(
             f"| {r['n']} | {r['drug']} | {r['indication']} | {r['cutoff']} | {score} "
             f"| {r['rank']} | {r.get('note', '')} | {r['source']} "
-            f"| {r.get('matched', '')} |\n"
+            f"| {r.get('matched', '')} | {r['name_score']} | {r.get('name_match', '')} | {r.get('matched_id', '')} |\n"
         )
 
 
@@ -173,20 +200,20 @@ def _write_candidate_predictions(
     writer: csv.DictWriter,
     drug: str,
     cutoff: str,
-    merged: list[tuple[str, str]],
+    merged: list[Disease],
 ) -> None:
     """Write the candidates eligible to enter the configured investigation fan-out."""
     settings = get_settings()
-    for position, (disease, source) in enumerate(
+    for position, candidate in enumerate(
         merged[: settings.supervisor_investigation_cap], start=1
     ):
         prediction = CandidatePrediction(
-            review_id=stable_review_id(drug, cutoff, disease),
+            review_id=stable_review_id(drug, cutoff, candidate.name),
             drug=drug,
             cutoff=date.fromisoformat(cutoff),
             position=position,
-            source=source,
-            disease=disease,
+            source=candidate.source,
+            disease=candidate.name,
             investigation_limit=settings.supervisor_investigation_cap,
             supervisor_candidate_cap=settings.supervisor_candidate_cap,
             mechanism_associations_per_target=settings.mechanism_associations_per_target,
@@ -274,7 +301,7 @@ async def main() -> None:
 
         async def export_one(
             drug: str, cutoff: str
-        ) -> tuple[str, str, list[tuple[str, str]] | None, Exception | None]:
+        ) -> tuple[str, str, list[Disease] | None, Exception | None]:
             async with semaphore:
                 try:
                     merged = await _merged_for_drug(
@@ -310,7 +337,7 @@ async def main() -> None:
     _ensure_header(cap)
 
     # One seed-phase run per distinct (drug, cutoff).
-    cache: dict[tuple[str, str], list[tuple[str, str]]] = {}
+    cache: dict[tuple[str, str], list[Disease]] = {}
     try:
         for n, r in numbered:
             drug, indication, cutoff = (
@@ -338,39 +365,40 @@ async def main() -> None:
                         "indication": indication,
                         "cutoff": cutoff,
                         "present": "ERROR",
+                        "name_score": "ERROR",
                         "rank": "",
                         "source": "",
                     }
                 )
                 continue
             merged = cache[key]
-            names = [n for n, _ in merged]
-            accepted = [indication] + [
-                a for a in (r.get("accepted") or "").split(";") if a.strip()
-            ]
-            idx = _match_accepted(accepted, names)
-            if idx is None:
-                row = {
-                    "n": n,
-                    "drug": drug,
-                    "indication": indication,
-                    "cutoff": cutoff,
-                    "present": "out",
-                    "rank": "",
-                    "source": "",
-                }
-            else:
-                name, source = merged[idx]
-                row = {
-                    "n": n,
-                    "drug": drug,
-                    "indication": indication,
-                    "cutoff": cutoff,
-                    "present": "in",
-                    "rank": str(idx + 1),
-                    "source": source,
-                    "matched": name,
-                }
+            name_idx, idx, matched_id = _score_row(r, merged)
+            row = {
+                "n": n,
+                "drug": drug,
+                "indication": indication,
+                "cutoff": cutoff,
+                "present": "out",
+                "rank": "",
+                "source": "",
+                "name_score": int(name_idx is not None),
+            }
+            if name_idx is not None:
+                row["name_match"] = merged[name_idx].name
+            if idx is not None:
+                candidate = merged[idx]
+                row.update(
+                    present="in",
+                    rank=str(idx + 1),
+                    source=candidate.source,
+                    matched=candidate.name,
+                )
+            if matched_id is not None:
+                row["matched_id"] = matched_id
+            if name_idx is None and idx is not None:
+                row["note"] = "Name miss → ID hit"
+            elif name_idx is not None and idx is None:
+                row["note"] = "Name hit → ID miss"
             _append_row(row)  # write as we go
             logger.error(
                 "%s / %s -> %s", drug, indication, row.get("rank") or row["present"]

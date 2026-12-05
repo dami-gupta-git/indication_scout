@@ -153,9 +153,10 @@ async def main() -> int:
 
     async def seed_once(drug: str, cutoff: str) -> list[tuple[str, str]]:
         async with semaphore:
-            return await _merged_for_drug(
+            candidates = await _merged_for_drug(
                 llm, svc, session_factory, drug, date.fromisoformat(cutoff)
             )
+            return [(candidate.name, candidate.source) for candidate in candidates]
 
     logger.info(
         "seeding %d drug/cutoff pairs for %d rows (concurrency %d)",
