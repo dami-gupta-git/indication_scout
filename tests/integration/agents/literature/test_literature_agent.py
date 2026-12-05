@@ -37,16 +37,16 @@ _EXCLUDED_PMIDS = {
     "40000000",  # placeholder — any future PMID well above the cutoff window
 }
 
-# Top-5 semantic search results verified by live run on 2026-05-12
+# Top semantic search results verified by live run on 2026-05-12
 # (post pubtype-aware rerank — primary RCT readouts now surface above reviews
-# and preclinical papers; PMID 38847460 is a survodutide comparator trial that
-# ranks in for NASH/RCT but is correctly not in _EXPECTED_CITED_PMIDS).
+# and preclinical papers). PMID 38847460, a survodutide trial, was removed: its title and
+# abstract never name semaglutide, so the drug-name filter excludes it. PMID 37646192, a type 2 diabetes trial with a
+# liver-fat secondary result, was removed: only a liver-fat PubMed query returns it, so whether it enters the pool
+# depends on the queries the agent writes in that run.
 _EXPECTED_TOP5 = [
     ("36934740", "Semaglutide 2"),
     ("37328931", "Improved health-related quality of life with semaglutide"),
     ("33185364", "A Placebo-Controlled Trial of Subcutaneous Semaglutide"),
-    ("38847460", "A Phase 2 Randomized Trial of Survodutide"),
-    ("37646192", "Comparison of clinical efficacy and safety of weekly glucagon"),
 ]
 
 # Core NASH RCTs that must be CITED in the synthesis (in supporting OR contradicting — which

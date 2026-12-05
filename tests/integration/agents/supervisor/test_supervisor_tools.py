@@ -607,9 +607,8 @@ async def test_finalize_blurb_fields_have_no_subphase3_understatement_live(
     findings_local, allowed_diseases = _finalize_closure(tools)
 
     disease = "cocaine dependence"
-    allowed_diseases[disease] = Disease(
-        internal_id="C0001", name=disease, source="competitor"
-    )
+    card = Disease(internal_id="C0001", name=disease, source="competitor")
+    allowed_diseases[disease] = card
     # Real-shaped trial data: a completed Phase 2/Phase 3 → dev_stage completed_phase3.
     completed = [
         Trial(
@@ -625,7 +624,7 @@ async def test_finalize_blurb_fields_have_no_subphase3_understatement_live(
             overall_status="COMPLETED",
         ),
     ]
-    findings_local[allowed_diseases[disease].internal_id] = {
+    findings_local[card.internal_id] = {
         "literature": LiteratureOutput(
             pmids=["1", "2", "3", "4"],
             evidence_summary=EvidenceSummary(
@@ -654,7 +653,7 @@ async def test_finalize_blurb_fields_have_no_subphase3_understatement_live(
     await tools["critique_ranking"].ainvoke(_tc("critique_ranking", blurbs=[]))
 
     seeded_blurb = {
-        "internal_id": "C0001",
+        "internal_id": card.internal_id,
         "stage": "Phase 4 exploratory only; no dedicated development program",
         "literature": "Strong, mixed RCTs",
         "blocker": "Stalled post-Phase 2",
@@ -669,7 +668,7 @@ async def test_finalize_blurb_fields_have_no_subphase3_understatement_live(
     msg = await tools["finalize_supervisor"].ainvoke(
         _tc(
             "finalize_supervisor",
-            summary=f"Ranked repurposing signals:\n1. C0001 {disease} — strong but mixed",
+            summary=f"Ranked repurposing signals:\n1. {card.internal_id} {disease} — strong but mixed",
             blurbs=[seeded_blurb],
         )
     )

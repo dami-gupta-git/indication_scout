@@ -81,7 +81,8 @@ async def test_get_landscape(clinical_trials_client):
     assert tradipitant_comp.drug_type == "Drug"
     assert tradipitant_comp.max_phase == "Phase 3"
     assert tradipitant_comp.trial_count == 2
-    assert tradipitant_comp.statuses == {"COMPLETED", "RECRUITING"}
+    # NCT06836557 completed on 2026-03-30, so both trials are now COMPLETED.
+    assert tradipitant_comp.statuses == {"COMPLETED"}
     assert tradipitant_comp.total_enrollment == 1092
     assert tradipitant_comp.most_recent_start == "2024-01-09"
 

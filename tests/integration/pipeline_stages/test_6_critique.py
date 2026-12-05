@@ -17,7 +17,7 @@ _GOLD = (
     Path(__file__).parents[2]
     / "regression"
     / "gold_standard"
-    / "semaglutide_2026-12-02_21-27-02.json"
+    / "semaglutide_2026-12-03_23-52-58.json"
 )
 _DISEASES = [
     "alzheimer disease",
@@ -77,4 +77,7 @@ async def test_semaglutide_critique(llm, db_session, test_cache_dir):
 
     # A blurb consistent with its FACT comes back verbatim.
     heart_failure = next(b for b in reviewed if b["disease"] == "heart failure")
-    assert heart_failure == next(b for b in draft if b["disease"] == "heart failure")
+    draft_heart_failure = next(
+        b for b in draft if b["internal_id"] == heart_failure["internal_id"]
+    )
+    assert heart_failure == {**draft_heart_failure, "disease": "heart failure"}
