@@ -28,7 +28,10 @@ from pathlib import Path
 from langchain_anthropic import ChatAnthropic
 from sqlalchemy.orm import sessionmaker
 
-from indication_scout.agents.supervisor.supervisor_tools import build_supervisor_tools
+from indication_scout.agents.supervisor.supervisor_tools import (
+    build_supervisor_tools,
+    select_for_investigation,
+)
 from indication_scout.config import get_settings
 from indication_scout.constants import DEFAULT_CACHE_DIR
 from indication_scout.db.session import _make_engine
@@ -157,6 +160,7 @@ def _ensure_header(cap: int) -> None:
     env_line = (
         f"### env constants : SUPERVISOR_CANDIDATE_CAP={s.supervisor_candidate_cap} "
         f"SUPERVISOR_INVESTIGATION_CAP={s.supervisor_investigation_cap}, "
+        f"SUPERVISOR_MECHANISM_RESERVED_SLOTS={s.supervisor_mechanism_reserved_slots}, "
         f"MECHANISM_ASSOCIATIONS_PER_TARGET={per_target}, "
         f"MECHANISM_TOP_CANDIDATES={s.mechanism_top_candidates}"
     )
@@ -175,10 +179,12 @@ def _ensure_header(cap: int) -> None:
         "`Notes` marks rows whose hit changes under ID scoring. "
         "Holdout measures presence only (no ranking), so position does not affect the score. "
         "`List position`/`Source` = the target's 1-based spot in the merged list and its origin "
-        "(competitor/mechanism/both), for context only.",
+        "(competitor/mechanism/both), for context only. "
+        "`Investigated` = yes when the matched candidate is one the fan-out would investigate: inside the "
+        "investigation cap, or a mechanism-only candidate taking a reserved slot.",
         "",
-        "| # | Drug | Indication | Cutoff | Score | List position | Notes | Source | Matched | Name score | Name match | Matched ID |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| # | Drug | Indication | Cutoff | Score | List position | Investigated | Notes | Source | Matched | Name score | Name match | Matched ID |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     OUT_MD.write_text("\n".join(lines) + "\n")
 
@@ -191,9 +197,19 @@ def _append_row(r: dict) -> None:
     with OUT_MD.open("a") as f:
         f.write(
             f"| {r['n']} | {r['drug']} | {r['indication']} | {r['cutoff']} | {score} "
-            f"| {r['rank']} | {r.get('note', '')} | {r['source']} "
+            f"| {r['rank']} | {r.get('investigated', '')} | {r.get('note', '')} | {r['source']} "
             f"| {r.get('matched', '')} | {r['name_score']} | {r.get('name_match', '')} | {r.get('matched_id', '')} |\n"
         )
+
+
+def _investigated(merged: list[Disease]) -> list[Disease]:
+    """The candidates the fan-out would investigate. Holdout runs have no approval labels, so none are skipped."""
+    settings = get_settings()
+    return select_for_investigation(
+        merged,
+        settings.supervisor_investigation_cap,
+        settings.supervisor_mechanism_reserved_slots,
+    )
 
 
 def _write_candidate_predictions(
@@ -204,9 +220,12 @@ def _write_candidate_predictions(
 ) -> None:
     """Write the candidates eligible to enter the configured investigation fan-out."""
     settings = get_settings()
-    for position, candidate in enumerate(
-        merged[: settings.supervisor_investigation_cap], start=1
-    ):
+    # Position is the candidate's spot in the merged list, so a reserved mechanism entry keeps its own.
+    positions = {
+        candidate.internal_id: i for i, candidate in enumerate(merged, start=1)
+    }
+    for candidate in _investigated(merged):
+        position = positions[candidate.internal_id]
         prediction = CandidatePrediction(
             review_id=stable_review_id(drug, cutoff, candidate.name),
             drug=drug,
@@ -328,7 +347,7 @@ async def main() -> None:
                     "%s / %s -> exported %d candidates",
                     drug,
                     cutoff,
-                    min(len(merged), settings.supervisor_investigation_cap),
+                    len(_investigated(merged)),
                 )
         finally:
             candidate_handle.close()
@@ -392,6 +411,14 @@ async def main() -> None:
                     rank=str(idx + 1),
                     source=candidate.source,
                     matched=candidate.name,
+                    investigated=(
+                        "yes"
+                        if any(
+                            d.internal_id == candidate.internal_id
+                            for d in _investigated(merged)
+                        )
+                        else ""
+                    ),
                 )
             if matched_id is not None:
                 row["matched_id"] = matched_id

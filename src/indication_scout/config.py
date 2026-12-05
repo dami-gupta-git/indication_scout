@@ -128,6 +128,9 @@ class Settings(BaseSettings):
     # evidence for (the deep-dive fan-out). Independent of supervisor_candidate_cap, which only
     # trims the final ranked list. Raise to investigate more diseases per run (more cost/time).
     supervisor_investigation_cap: int
+    # Extra investigations, on top of supervisor_investigation_cap, given to the first mechanism-only candidates
+    # that fall outside the cap. Mechanism-only entries sit after every competitor in the merged list.
+    supervisor_mechanism_reserved_slots: int = Field(ge=0)
     # Maximum candidate investigations active at once. Coverage remains controlled by
     # supervisor_investigation_cap.
     supervisor_investigation_concurrency: int = Field(gt=0)

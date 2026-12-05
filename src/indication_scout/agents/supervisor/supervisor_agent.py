@@ -47,7 +47,11 @@ run this turn), then finalize_supervisor (step 5).
 
 def _load_system_prompt(fanout: bool = False) -> str:
     """Return the supervisor system prompt, with the fan-out directive appended when `fanout` is set."""
-    summary_count = get_settings().supervisor_investigation_cap
+    settings = get_settings()
+    summary_count = (
+        settings.supervisor_investigation_cap
+        + settings.supervisor_mechanism_reserved_slots
+    )
     prompt = (
         (_PROMPTS_DIR / "supervisor.txt")
         .read_text()

@@ -361,6 +361,19 @@ def _trial_evidence_text(coverage: TrialRelevanceCoverage | None) -> str:
     )
 
 
+def select_for_investigation(
+    eligible: list[Disease], investigation_cap: int, mechanism_reserved_slots: int
+) -> list[Disease]:
+    """Return the first `investigation_cap` candidates plus up to `mechanism_reserved_slots` mechanism-only candidates
+    from beyond the cap, in list order."""
+    reserved = [
+        disease
+        for disease in eligible[investigation_cap:]
+        if disease.source == "mechanism"
+    ][:mechanism_reserved_slots]
+    return eligible[:investigation_cap] + reserved
+
+
 def build_supervisor_tools(
     llm: BaseChatModel,
     svc: RetrievalService,
@@ -1364,6 +1377,7 @@ def build_supervisor_tools(
     # semaglutide regardless of prompt instructions (scripts/probe_supervisor_t2dm.py), so the skip is removed in code.
     settings = get_settings()
     investigation_cap = settings.supervisor_investigation_cap
+    mechanism_reserved_slots = settings.supervisor_mechanism_reserved_slots
     investigation_concurrency = settings.supervisor_investigation_concurrency
 
     @tool(response_format="content_and_artifact")
@@ -1406,9 +1420,12 @@ def build_supervisor_tools(
                 skipped,
             )
 
-        # Top-N from the merged allowlist in insertion order (competitor ranking, then mechanism-promoted entries).
-        # supervisor_candidate_cap is not used here; it only trims the final ranked list.
-        top_n = eligible[:investigation_cap]
+        # Top-N from the merged allowlist in insertion order (competitor ranking, then mechanism-promoted entries),
+        # plus the reserved mechanism-only entries. supervisor_candidate_cap is not used here; it only trims the final
+        # ranked list.
+        top_n = select_for_investigation(
+            eligible, investigation_cap, mechanism_reserved_slots
+        )
         if not top_n:
             return "No candidates in allowlist; nothing to investigate.", []
 

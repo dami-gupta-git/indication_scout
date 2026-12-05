@@ -24,6 +24,7 @@ from indication_scout.agents.supervisor.supervisor_tools import (
     _closure_text,
     _get_shared_drug_intake,
     build_supervisor_tools,
+    select_for_investigation,
 )
 from indication_scout.config import get_settings
 from indication_scout.helpers.drug_helpers import DrugIntake
@@ -2773,3 +2774,33 @@ async def test_find_candidates_holdout_records_table_combination_only():
     }
     assert closure["approval_labels"].cell_contents == {"C0002": "combination_only"}
     assert set(closure["allowed_diseases"].cell_contents) == {"obesity", "anxiety"}
+
+
+@pytest.mark.parametrize(
+    "sources, cap, reserved, expected",
+    [
+        # Mechanism-only entries beyond the cap take the reserved slots, in list order.
+        (
+            ["competitor", "both", "competitor", "mechanism", "mechanism", "mechanism"],
+            2,
+            2,
+            [0, 1, 3, 4],
+        ),
+        # A mechanism-only entry inside the cap does not use a reserved slot.
+        (["mechanism", "competitor", "competitor", "mechanism"], 2, 1, [0, 1, 3]),
+        # No mechanism-only entry beyond the cap: nothing is added.
+        (["competitor", "both", "competitor", "both"], 2, 2, [0, 1]),
+        # Zero reserved slots leaves the plain top-N.
+        (["competitor", "competitor", "mechanism"], 2, 0, [0, 1]),
+    ],
+)
+def test_select_for_investigation(
+    sources: list[str], cap: int, reserved: int, expected: list[int]
+):
+    eligible = [
+        _disease(f"Disease {i}", source=source) for i, source in enumerate(sources)
+    ]
+
+    selected = select_for_investigation(eligible, cap, reserved)
+
+    assert [d.name for d in selected] == [f"Disease {i}" for i in expected]

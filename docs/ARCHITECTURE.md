@@ -509,6 +509,7 @@ Settings:
     clinical_trials_landscape_max_trials: int
     supervisor_candidate_cap: int          # trims the final ranked candidate list
     supervisor_investigation_cap: int      # how many top candidates the deep-dive fan-out investigates
+    supervisor_mechanism_reserved_slots: int  # extra investigations for mechanism-only candidates outside the cap
     supervisor_fanout: bool                # expose investigate_top_candidates in non-holdout runs
     mechanism_signal_threshold: float
     mechanism_associations_cap: int
