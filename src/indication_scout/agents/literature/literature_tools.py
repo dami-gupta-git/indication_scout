@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from indication_scout.config import get_settings
 from indication_scout.data_sources.chembl import resolve_drug_name
+from indication_scout.models.model_disease import MeshLookup, MeshLookupInput
 from indication_scout.models.model_drug_profile import DrugProfile
 from indication_scout.models.model_evidence_summary import EvidenceSummary, PaperCheck
 from indication_scout.services.drug_safety import DrugSafetyService
@@ -31,6 +32,8 @@ def build_literature_tools(
     date_before: date | None = None,
     approved_indications: list[str] | None = None,
     drug_profile: DrugProfile | None = None,
+    assigned_indication: str | None = None,
+    mesh_result: MeshLookupInput = MeshLookup.NOT_REQUESTED,
 ) -> list:
     """Build tools that share data via a closure-scoped store dict.
 
@@ -44,6 +47,15 @@ def build_literature_tools(
         store["drug_profile"] = drug_profile
         if drug_profile.chembl_id:
             store["chembl_id"] = drug_profile.chembl_id
+
+    assigned = (
+        assigned_indication.strip().lower() if assigned_indication is not None else None
+    )
+
+    def _mesh_for(disease_name: str) -> MeshLookupInput:
+        if disease_name.strip().lower() == assigned:
+            return mesh_result
+        return MeshLookup.NOT_REQUESTED
 
     async def _get_chembl(drug_name: str) -> str:
         chembl_id = store.get("chembl_id")
@@ -88,7 +100,9 @@ def build_literature_tools(
         if profile is None:
             profile = await svc.build_drug_profile(chembl_id)
             store["drug_profile"] = profile
-        queries = await svc.expand_search_terms(chembl_id, disease_name, profile)
+        queries = await svc.expand_search_terms(
+            chembl_id, disease_name, profile, mesh_result=_mesh_for(disease_name)
+        )
         store["queries"] = queries
         store["direct_query"] = queries[0]
         # logger.warning(
@@ -136,6 +150,7 @@ def build_literature_tools(
             db,
             date_before=date_before,
             paper_check_failures=failures,
+            mesh_result=_mesh_for(disease_name),
         )
         store["abstracts"] = results
         store["paper_check_failures"] = failures

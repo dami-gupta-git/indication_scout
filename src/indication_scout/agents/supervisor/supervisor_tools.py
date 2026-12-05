@@ -61,7 +61,7 @@ from indication_scout.helpers.drug_helpers import (
     normalize_drug_name,
     seed_drug_intake,
 )
-from indication_scout.models.model_disease import Disease
+from indication_scout.models.model_disease import Disease, MeshResolution
 from indication_scout.models.model_evidence_summary import EvidenceSummary
 from indication_scout.services.approval_check import (
     ApprovalLabel,
@@ -71,6 +71,7 @@ from indication_scout.services.approval_check import (
 )
 from indication_scout.services.cost_tracking import candidate_cost_scope
 from indication_scout.services.dev_stage import DEV_STAGE_PHRASE, dev_stage_phrase
+from indication_scout.services.disease_helper import resolve_mesh_id
 from indication_scout.services.drug_safety import DrugSafetyService
 from indication_scout.services.judge_interpretive import judge_interpretive
 from indication_scout.services.llm import parse_last_json_object, query_llm
@@ -439,6 +440,21 @@ def build_supervisor_tools(
     # Per-disease sub-agent artifacts from analyze_literature / analyze_clinical_trials, used by finalize_supervisor's
     # top-N evidence gate. Keyed by internal disease ID.
     findings_local: dict[str, dict] = {}
+    mesh_tasks: dict[str, asyncio.Task[MeshResolution | None]] = {}
+
+    async def _resolve_candidate_mesh(card: Disease) -> MeshResolution | None:
+        """Share one completed or in-flight lookup per card, including a miss."""
+        task = mesh_tasks.get(card.internal_id)
+        if task is None or task.cancelled():
+            task = asyncio.create_task(resolve_mesh_id(card.name))
+            mesh_tasks[card.internal_id] = task
+        try:
+            card.mesh_result = await asyncio.shield(task)
+        except Exception:
+            if mesh_tasks.get(card.internal_id) is task:
+                del mesh_tasks[card.internal_id]
+            raise
+        return card.mesh_result
 
     def _candidate(internal_id: str) -> Disease | None:
         return next(
@@ -905,6 +921,7 @@ def build_supervisor_tools(
         if card is None:
             return _reject(internal_id, "analyze_literature", LiteratureOutput())
         disease_name = card.name
+        mesh_result = await _resolve_candidate_mesh(card)
 
         # logger.warning("[TOOL] analyze_literature(drug=%r, disease=%r)", drug_name, disease_name)
 
@@ -926,6 +943,8 @@ def build_supervisor_tools(
                 date_before=date_before,
                 approved_indications=approved_indications,
                 drug_profile=drug_profile,
+                assigned_indication=disease_name,
+                mesh_result=mesh_result,
             )
             with candidate_cost_scope(disease_name):
                 output = await run_literature_agent(lit_agent, drug_name, disease_name)
@@ -1006,6 +1025,7 @@ def build_supervisor_tools(
                 internal_id, "analyze_clinical_trials", ClinicalTrialsOutput()
             )
         disease_name = card.name
+        mesh_result = await _resolve_candidate_mesh(card)
 
         # logger.warning("[TOOL] analyze_clinical_trials(drug=%r, disease=%r)", drug_name, disease_name)
         _t0 = time.perf_counter()
@@ -1033,6 +1053,7 @@ def build_supervisor_tools(
             assigned_indication=disease_name,
             cache_dir=svc.cache_dir,
             approval_label=ct_approval_label,
+            mesh_result=mesh_result,
         )
         # Approved indications are seeded by find_candidates before fan-out; threaded into the task so the relevance
         # gate's TEST 1 treats an approved sub-indication's trial as contamination, not roll-up evidence.
@@ -1412,6 +1433,7 @@ def build_supervisor_tools(
             disease = card.name
             disease_slug = disease.lower().replace(" ", "_")
             _t0 = time.perf_counter()
+            await _resolve_candidate_mesh(card)
 
             async def _timed_lit() -> Any:
                 _lt0 = time.perf_counter()

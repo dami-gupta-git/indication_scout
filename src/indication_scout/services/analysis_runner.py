@@ -137,6 +137,7 @@ async def run_pair_analysis(
         get_fda_approved_disease_mapping,
     )
     from indication_scout.services.dev_stage import dev_stage_phrase
+    from indication_scout.services.disease_helper import resolve_mesh_id
     from indication_scout.services.embeddings import embed_async
     from indication_scout.services.judge_interpretive import judge_interpretive
 
@@ -180,6 +181,8 @@ async def run_pair_analysis(
                 safety_svc=safety_svc,
                 date_before=date_before,
                 approved_indications=list(intake.approved_indications),
+                assigned_indication=disease_name,
+                mesh_result=mesh_result,
             )
             return await run_literature_agent(lit_agent, drug, disease_name)
 
@@ -193,6 +196,7 @@ async def run_pair_analysis(
             assigned_indication=disease_name,
             cache_dir=svc.cache_dir,
             approval_label=approval_label,
+            mesh_result=mesh_result,
         )
         with candidate_cost_scope(disease_name):
             return await run_clinical_trials_agent(
@@ -264,6 +268,7 @@ async def run_pair_analysis(
             )
             ct_approval_label = fda_label
 
+        mesh_result = await resolve_mesh_id(disease_name)
         mechanism, literature, clinical_trials = await asyncio.gather(
             _run_mechanism(), _run_literature(), _run_clinical_trials(ct_approval_label)
         )

@@ -37,6 +37,7 @@ from indication_scout.models.model_clinical_trials import (
     TerminatedTrialsResult,
     TrialExclusionReason,
 )
+from indication_scout.models.model_disease import MeshLookup, MeshLookupInput
 from indication_scout.services.approval_check import ApprovalLabel
 from indication_scout.services.clinical_trials_summary import judge_ct_summary
 from indication_scout.services.dev_stage import dev_stage_phrase, judge_dev_stage
@@ -66,6 +67,8 @@ def build_clinical_trials_agent(
     assigned_indication: str | None = None,
     cache_dir: Path = DEFAULT_CACHE_DIR,
     approval_label: ApprovalLabel | None = None,
+    *,
+    mesh_result: MeshLookupInput = MeshLookup.NOT_REQUESTED,
 ) -> CompiledStateGraph:
     """Return a compiled ReAct agent.
 
@@ -77,6 +80,7 @@ def build_clinical_trials_agent(
         assigned_indication=assigned_indication,
         cache_dir=cache_dir,
         approval_label=approval_label,
+        mesh_result=mesh_result,
     )
     return build_gated_react_loop(llm, tools, SYSTEM_PROMPT, _finalize_done)
 

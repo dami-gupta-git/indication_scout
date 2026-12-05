@@ -20,6 +20,7 @@ from indication_scout.agents._react_loop import (
 )
 from indication_scout.agents.literature.literature_output import LiteratureOutput
 from indication_scout.agents.literature.literature_tools import build_literature_tools
+from indication_scout.models.model_disease import MeshLookup, MeshLookupInput
 from indication_scout.models.model_drug_profile import DrugProfile
 from indication_scout.services.drug_safety import DrugSafetyService
 from indication_scout.services.retrieval import RetrievalService
@@ -40,6 +41,8 @@ def build_literature_agent(
     date_before: date | None = None,
     approved_indications: list[str] | None = None,
     drug_profile: DrugProfile | None = None,
+    assigned_indication: str | None = None,
+    mesh_result: MeshLookupInput = MeshLookup.NOT_REQUESTED,
 ) -> CompiledStateGraph:
     """Return a compiled ReAct agent.
 
@@ -53,6 +56,8 @@ def build_literature_agent(
         date_before=date_before,
         approved_indications=approved_indications,
         drug_profile=drug_profile,
+        assigned_indication=assigned_indication,
+        mesh_result=mesh_result,
     )
     return create_react_agent(
         model=llm,

@@ -89,6 +89,12 @@ async def test_pair_analysis_resolves_the_approval_verdict_before_the_sub_agents
         events.append("mapping")
         return {"disease x": "approved"}
 
+    mesh_result = ("D001943", "Breast Neoplasms", "label")
+
+    async def resolve_mesh(indication: str) -> tuple[str, str, str]:
+        events.append(f"mesh:{indication}")
+        return mesh_result
+
     def agent_runner(name: str):
         async def run(*args, **kwargs):
             events.append(name)
@@ -124,7 +130,7 @@ async def test_pair_analysis_resolves_the_approval_verdict_before_the_sub_agents
         patch(
             "indication_scout.agents.literature.literature_agent.build_literature_agent",
             return_value=MagicMock(),
-        ),
+        ) as build_lit,
         patch(
             "indication_scout.agents.literature.literature_agent.run_literature_agent",
             new=agent_runner("literature"),
@@ -141,6 +147,10 @@ async def test_pair_analysis_resolves_the_approval_verdict_before_the_sub_agents
             "indication_scout.services.approval_check.get_fda_approved_disease_mapping",
             new=mapping,
         ),
+        patch(
+            "indication_scout.services.disease_helper.resolve_mesh_id",
+            new=resolve_mesh,
+        ),
         patch.object(
             analysis_runner, "attach_mechanism_graph", new=AsyncMock(return_value=None)
         ),
@@ -148,11 +158,13 @@ async def test_pair_analysis_resolves_the_approval_verdict_before_the_sub_agents
     ):
         output, report = await analysis_runner.run_pair_analysis("drugx", "disease x")
 
-    assert events[0] == "mapping"
-    assert set(events[1:]) == {"mechanism", "literature", "trials"}
+    assert events[:2] == ["mapping", "mesh:disease x"]
+    assert set(events[2:]) == {"mechanism", "literature", "trials"}
     assert output.disease_findings[0].approval_relationship == "none"
     assert report == "report"
     # The trials tool receives the pair's verdict from the same mapping call.
     assert build_ct.call_count == 1
     assert build_ct.call_args.kwargs["approval_label"] == "approved"
     assert build_ct.call_args.kwargs["date_before"] is None
+    assert build_ct.call_args.kwargs["mesh_result"] == mesh_result
+    assert build_lit.call_args.kwargs["mesh_result"] == mesh_result

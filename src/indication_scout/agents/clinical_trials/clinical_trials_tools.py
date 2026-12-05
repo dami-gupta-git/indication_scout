@@ -25,6 +25,11 @@ from indication_scout.models.model_clinical_trials import (
     TerminatedTrialsResult,
     Trial,
 )
+from indication_scout.models.model_disease import (
+    MeshLookup,
+    MeshLookupInput,
+    MeshResolution,
+)
 from indication_scout.services.approval_check import (
     ApprovalLabel,
     get_approved_indications,
@@ -79,6 +84,8 @@ def build_clinical_trials_tools(
     assigned_indication: str | None = None,
     cache_dir: Path = DEFAULT_CACHE_DIR,
     approval_label: ApprovalLabel | None = None,
+    *,
+    mesh_result: MeshLookupInput = MeshLookup.NOT_REQUESTED,
 ) -> list:
     """Build the trials tools for one drug × indication pair.
 
@@ -90,6 +97,13 @@ def build_clinical_trials_tools(
     # drifting LLM (e.g. "smoking cessation" vs assigned "nicotine dependence") is nudged back instead of crashing
     # at finalize. None disables the check.
     _assigned = (assigned_indication or "").lower().strip()
+    if mesh_result is not MeshLookup.NOT_REQUESTED and not _assigned:
+        raise ValueError("A supplied MeSH result requires an assigned indication")
+
+    async def _mesh_for(indication: str) -> MeshResolution | None:
+        if mesh_result is MeshLookup.NOT_REQUESTED:
+            return await resolve_mesh_id(indication)
+        return mesh_result
 
     def _drop_non_therapeutic(
         trials: list, scope: str, drug: str, indication: str
@@ -143,7 +157,7 @@ def build_clinical_trials_tools(
         mismatch = _indication_mismatch(indication)
         if mismatch is not None:
             return mismatch, None
-        resolved = await resolve_mesh_id(indication)
+        resolved = await _mesh_for(indication)
         if resolved is None:
             logger.debug(
                 "search_trials: could not resolve MeSH id for indication '%s'; "
@@ -244,7 +258,7 @@ def build_clinical_trials_tools(
         mismatch = _indication_mismatch(indication)
         if mismatch is not None:
             return mismatch, None
-        resolved = await resolve_mesh_id(indication)
+        resolved = await _mesh_for(indication)
         if resolved is None:
             logger.debug(
                 "get_completed: could not resolve MeSH id for indication '%s'; "
@@ -334,7 +348,7 @@ def build_clinical_trials_tools(
         mismatch = _indication_mismatch(indication)
         if mismatch is not None:
             return mismatch, None
-        resolved = await resolve_mesh_id(indication)
+        resolved = await _mesh_for(indication)
         if resolved is None:
             logger.debug(
                 "get_terminated: could not resolve MeSH id for indication '%s'; "
@@ -436,7 +450,7 @@ def build_clinical_trials_tools(
                 IndicationLandscape(),
             )
 
-        resolved = await resolve_mesh_id(indication)
+        resolved = await _mesh_for(indication)
         if resolved is None:
             logger.debug(
                 "get_landscape: could not resolve MeSH id for indication '%s'; "

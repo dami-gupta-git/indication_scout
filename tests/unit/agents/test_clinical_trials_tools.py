@@ -142,7 +142,7 @@ async def test_search_trials_returns_search_trials_result_artifact(tmp_path):
     assert "1 registry query matches" in msg.content
 
 
-async def test_search_trials_records_ot_synonym_route(tmp_path):
+async def test_search_trials_uses_supplied_mesh(tmp_path):
     """A descriptor found through an Open Targets synonym is searched as usual, and the route is recorded on the
     result so the report can say the indication was searched under a broader term."""
     mock_result = SearchTrialsResult(
@@ -152,15 +152,18 @@ async def test_search_trials_records_ot_synonym_route(tmp_path):
         resolution_status="resolved",
     )
     mock_client = _mock_client(search_trials=mock_result)
-    tools = build_clinical_trials_tools(date_before=None, cache_dir=tmp_path)
+    tools = build_clinical_trials_tools(
+        date_before=None,
+        cache_dir=tmp_path,
+        assigned_indication="methamphetamine dependence",
+        mesh_result=("D019969", "Amphetamine-Related Disorders", "ot_synonym"),
+    )
 
     with (
         patch(
             "indication_scout.agents.clinical_trials.clinical_trials_tools.resolve_mesh_id",
-            new=AsyncMock(
-                return_value=("D019969", "Amphetamine-Related Disorders", "ot_synonym")
-            ),
-        ),
+            new=AsyncMock(),
+        ) as resolve,
         patch(
             "indication_scout.agents.clinical_trials.clinical_trials_tools.ClinicalTrialsClient",
             return_value=mock_client,
@@ -175,6 +178,7 @@ async def test_search_trials_records_ot_synonym_route(tmp_path):
             )
         )
 
+    resolve.assert_not_awaited()
     mock_client.search_trials.assert_awaited_once_with(
         "bupropion",
         "Amphetamine-Related Disorders",
@@ -222,16 +226,18 @@ async def test_search_trials_passes_date_before():
     )
 
 
-async def test_search_trials_returns_empty_when_resolver_returns_none():
+async def test_search_trials_skips_when_mesh_is_none():
     """search_trials marks an unresolved query and skips the client."""
     client_factory = MagicMock()
-    tools = build_clinical_trials_tools(date_before=None)
+    tools = build_clinical_trials_tools(
+        date_before=None, assigned_indication="xyzzy_bogus", mesh_result=None
+    )
 
     with (
         patch(
             "indication_scout.agents.clinical_trials.clinical_trials_tools.resolve_mesh_id",
             new=AsyncMock(return_value=None),
-        ),
+        ) as resolve,
         patch(
             "indication_scout.agents.clinical_trials.clinical_trials_tools.ClinicalTrialsClient",
             new=client_factory,
@@ -252,6 +258,7 @@ async def test_search_trials_returns_empty_when_resolver_returns_none():
     assert msg.artifact.trials == []
     assert msg.artifact.resolution_status == "unresolved"
     assert "MeSH unresolved" in msg.content
+    resolve.assert_not_awaited()
     client_factory.assert_not_called()
 
 

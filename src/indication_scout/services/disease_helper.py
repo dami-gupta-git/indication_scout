@@ -10,7 +10,7 @@ import logging
 import random
 import sys
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import aiohttp
 
@@ -33,6 +33,7 @@ from indication_scout.data_sources.base_client import (
 )
 from indication_scout.data_sources.open_targets import OpenTargetsClient
 from indication_scout.data_sources.pubmed import PubMedClient
+from indication_scout.models.model_disease import MeshResolution
 from indication_scout.services.llm import (
     parse_last_json_array,
     parse_last_json_object,
@@ -447,11 +448,7 @@ def _mesh_semaphore() -> asyncio.Semaphore:
     return _MESH_RESOLVER_SEMAPHORE
 
 
-# Which step of resolve_mesh_id produced the descriptor.
-MeshRoute = Literal["label", "canonical", "ot_synonym"]
-
-
-async def resolve_mesh_id(indication: str) -> tuple[str, str, MeshRoute] | None:
+async def resolve_mesh_id(indication: str) -> MeshResolution | None:
     """Resolve an indication to (descriptor_id, preferred_term, route), trying three routes in order.
 
     - label: the indication itself against MeSH.
@@ -493,7 +490,7 @@ async def resolve_mesh_id(indication: str) -> tuple[str, str, MeshRoute] | None:
 
 async def _resolve_mesh_id_via_ot_synonyms(
     indication: str,
-) -> tuple[str, str, MeshRoute] | None:
+) -> MeshResolution | None:
     """Try each exact Open Targets synonym of the indication against MeSH; the first descriptor hit wins."""
     try:
         async with OpenTargetsClient(cache_dir=DEFAULT_CACHE_DIR) as ot_client:

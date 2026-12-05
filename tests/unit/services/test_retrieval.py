@@ -383,7 +383,7 @@ async def test_expand_search_terms_returns_list(tmp_path, metformin_profile):
             new=AsyncMock(return_value="colon"),
         ),
         patch(
-            "indication_scout.services.disease_helper.resolve_mesh_id",
+            "indication_scout.services.retrieval.resolve_mesh_id",
             new=AsyncMock(return_value=None),
         ),
         patch(
@@ -414,9 +414,10 @@ async def test_expand_search_terms_returns_list(tmp_path, metformin_profile):
             ("D019969", "Amphetamine-Related Disorders", "ot_synonym"),
             'metformin AND "methamphetamine dependence"',
         ),
+        (None, 'metformin AND "methamphetamine dependence"'),
     ],
 )
-async def test_expand_search_terms_disease_term_by_route(
+async def test_expand_search_terms_uses_supplied_mesh(
     tmp_path, metformin_profile, resolved, expected_query
 ):
     """PubMed queries use the MeSH heading on the label route and the raw disease name on the ot_synonym route."""
@@ -430,18 +431,22 @@ async def test_expand_search_terms_disease_term_by_route(
             new=AsyncMock(return_value="brain"),
         ),
         patch(
-            "indication_scout.services.disease_helper.resolve_mesh_id",
-            new=AsyncMock(return_value=resolved),
-        ),
+            "indication_scout.services.retrieval.resolve_mesh_id",
+            new=AsyncMock(),
+        ) as resolve,
         patch(
             "indication_scout.services.retrieval.query_small_llm",
             new=AsyncMock(return_value='["metformin AND <DISEASE>"]'),
         ),
     ):
         result = await RetrievalService(tmp_path).expand_search_terms(
-            "CHEMBL1431", "methamphetamine dependence", metformin_profile
+            "CHEMBL1431",
+            "methamphetamine dependence",
+            metformin_profile,
+            mesh_result=resolved,
         )
 
+    resolve.assert_not_awaited()
     assert result == [expected_query]
 
 
@@ -464,7 +469,7 @@ async def test_expand_search_terms_prompt_contains_drug_name(
             new=AsyncMock(return_value="colon"),
         ),
         patch(
-            "indication_scout.services.disease_helper.resolve_mesh_id",
+            "indication_scout.services.retrieval.resolve_mesh_id",
             new=AsyncMock(return_value=None),
         ),
         patch("indication_scout.services.retrieval.query_small_llm", new=capture_llm),
@@ -499,7 +504,7 @@ async def test_expand_search_terms_prompt_sources_names_from_chembl(
             new=AsyncMock(return_value="colon"),
         ),
         patch(
-            "indication_scout.services.disease_helper.resolve_mesh_id",
+            "indication_scout.services.retrieval.resolve_mesh_id",
             new=AsyncMock(return_value=None),
         ),
         patch("indication_scout.services.retrieval.query_small_llm", new=capture_llm),
@@ -530,7 +535,7 @@ async def test_expand_search_terms_prompt_contains_targets(tmp_path, metformin_p
             new=AsyncMock(return_value="colon"),
         ),
         patch(
-            "indication_scout.services.disease_helper.resolve_mesh_id",
+            "indication_scout.services.retrieval.resolve_mesh_id",
             new=AsyncMock(return_value=None),
         ),
         patch("indication_scout.services.retrieval.query_small_llm", new=capture_llm),
@@ -563,7 +568,7 @@ async def test_expand_search_terms_prompt_contains_atc_descriptions(
             new=AsyncMock(return_value="colon"),
         ),
         patch(
-            "indication_scout.services.disease_helper.resolve_mesh_id",
+            "indication_scout.services.retrieval.resolve_mesh_id",
             new=AsyncMock(return_value=None),
         ),
         patch("indication_scout.services.retrieval.query_small_llm", new=capture_llm),
@@ -595,7 +600,7 @@ async def test_expand_search_terms_prompt_contains_organ_term(
             new=AsyncMock(return_value="colon"),
         ),
         patch(
-            "indication_scout.services.disease_helper.resolve_mesh_id",
+            "indication_scout.services.retrieval.resolve_mesh_id",
             new=AsyncMock(return_value=None),
         ),
         patch("indication_scout.services.retrieval.query_small_llm", new=capture_llm),
@@ -622,7 +627,7 @@ async def test_expand_search_terms_deduplicates_output(tmp_path, metformin_profi
             new=AsyncMock(return_value="colon"),
         ),
         patch(
-            "indication_scout.services.disease_helper.resolve_mesh_id",
+            "indication_scout.services.retrieval.resolve_mesh_id",
             new=AsyncMock(return_value=None),
         ),
         patch(
@@ -655,7 +660,7 @@ async def test_expand_search_terms_reuses_cached_model_queries(
             new=AsyncMock(return_value="colon"),
         ),
         patch(
-            "indication_scout.services.disease_helper.resolve_mesh_id",
+            "indication_scout.services.retrieval.resolve_mesh_id",
             new=AsyncMock(return_value=None),
         ),
         patch("indication_scout.services.retrieval.query_small_llm", new=llm),
@@ -1195,8 +1200,8 @@ async def test_find_trial_linked_pmids_batches_nct_secondary_source_query(tmp_pa
     with (
         patch(
             "indication_scout.services.retrieval.resolve_mesh_id",
-            new=AsyncMock(return_value=("D000437", "Alcoholism", "label")),
-        ),
+            new=AsyncMock(),
+        ) as resolve,
         patch(
             "indication_scout.services.retrieval.ClinicalTrialsClient",
             return_value=trials_client,
@@ -1207,9 +1212,14 @@ async def test_find_trial_linked_pmids_batches_nct_secondary_source_query(tmp_pa
         ),
     ):
         result = await _FIND_TRIAL_LINKED_PMIDS(
-            RetrievalService(tmp_path), "bupropion", "alcohol dependence", cutoff
+            RetrievalService(tmp_path),
+            "bupropion",
+            "alcohol dependence",
+            cutoff,
+            mesh_result=("D000437", "Alcoholism", "label"),
         )
 
+    resolve.assert_not_awaited()
     assert result == ["40487775"]
     trials_client.search_trials.assert_awaited_once_with(
         "bupropion", "Alcoholism", "alcohol dependence", date_before=cutoff

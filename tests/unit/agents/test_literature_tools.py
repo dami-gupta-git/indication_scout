@@ -194,7 +194,14 @@ async def test_expand_search_terms_uses_profile_from_store():
     """expand_search_terms reads drug_profile from store and does not call build_drug_profile."""
     svc = _make_svc()
     safety_svc = _make_safety_svc()
-    tools = build_literature_tools(svc=svc, db=MagicMock(), safety_svc=safety_svc)
+    mesh_result = ("D015179", "Colorectal Neoplasms", "label")
+    tools = build_literature_tools(
+        svc=svc,
+        db=MagicMock(),
+        safety_svc=safety_svc,
+        assigned_indication="colorectal cancer",
+        mesh_result=mesh_result,
+    )
     tool_map = {t.name: t for t in tools}
     # Inject profile into the shared store via build_drug_profile side-effect
     # by calling build_drug_profile first so the store is populated
@@ -220,7 +227,7 @@ async def test_expand_search_terms_uses_profile_from_store():
 
     svc.build_drug_profile.assert_not_awaited()
     svc.expand_search_terms.assert_awaited_once_with(
-        CHEMBL_ID, "colorectal cancer", DRUG_PROFILE
+        CHEMBL_ID, "colorectal cancer", DRUG_PROFILE, mesh_result=mesh_result
     )
     assert msg.artifact == SEARCH_TERMS
     assert "Generated 3 queries" in msg.content
@@ -345,7 +352,13 @@ async def test_semantic_search_reads_pmids_from_store_and_returns_results():
     """semantic_search reads PMIDs written by fetch_and_cache and returns ranked AbstractResults."""
     svc = _make_svc()
     safety_svc = _make_safety_svc()
-    tools = build_literature_tools(svc=svc, db=MagicMock(), safety_svc=safety_svc)
+    tools = build_literature_tools(
+        svc=svc,
+        db=MagicMock(),
+        safety_svc=safety_svc,
+        assigned_indication="colorectal cancer",
+        mesh_result=None,
+    )
     tool_map = {t.name: t for t in tools}
     # Populate store
     with _patch_resolve():
@@ -379,6 +392,7 @@ async def test_semantic_search_reads_pmids_from_store_and_returns_results():
     call = svc.semantic_search.call_args
     assert call.args[1] == CHEMBL_ID
     assert call.args[2] == PMIDS
+    assert call.kwargs["mesh_result"] is None
 
     assert len(msg.artifact) == 2
     assert msg.artifact[0].pmid == "111"

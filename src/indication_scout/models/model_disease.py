@@ -1,10 +1,22 @@
 """A candidate disease for one run, and the Open Targets IDs merged into it."""
 
+from enum import Enum
 from typing import Literal
 
 from pydantic import BaseModel, model_validator
 
 DiseaseSource = Literal["competitor", "mechanism", "both"]
+MeshRoute = Literal["label", "canonical", "ot_synonym"]
+MeshResolution = tuple[str, str, MeshRoute]
+
+
+class MeshLookup(Enum):
+    """Distinguish a standalone caller that needs a lookup from a supplied miss."""
+
+    NOT_REQUESTED = "not_requested"
+
+
+MeshLookupInput = MeshResolution | None | Literal[MeshLookup.NOT_REQUESTED]
 
 
 class Disease(BaseModel):
@@ -18,6 +30,7 @@ class Disease(BaseModel):
     # Names of the diseases merged into this one.
     aliases: list[str] = []
     source: DiseaseSource
+    mesh_result: MeshResolution | None = None
 
     @model_validator(mode="before")
     @classmethod

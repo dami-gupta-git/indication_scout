@@ -48,7 +48,7 @@ from indication_scout.data_sources.open_targets import (
     OpenTargetsClient,
 )
 from indication_scout.data_sources.pubmed import PubMedClient
-from indication_scout.models.model_disease import Disease
+from indication_scout.models.model_disease import Disease, MeshLookup, MeshLookupInput
 from indication_scout.models.model_drug_profile import DrugProfile
 from indication_scout.models.model_evidence_summary import (
     EvidenceDirectionJudgment,
@@ -1153,9 +1153,15 @@ class RetrievalService:
         drug: str,
         disease: str,
         date_before: date | None,
+        *,
+        mesh_result: MeshLookupInput = MeshLookup.NOT_REQUESTED,
     ) -> list[str]:
         """Find publications tagged in PubMed with NCT IDs from the pair registry lookup."""
-        resolved = await resolve_mesh_id(disease)
+        resolved = (
+            await resolve_mesh_id(disease)
+            if mesh_result is MeshLookup.NOT_REQUESTED
+            else mesh_result
+        )
         if resolved is None:
             return []
         _, mesh_term, _route = resolved
@@ -1494,6 +1500,7 @@ class RetrievalService:
         recent_pass: bool | None = None,
         *,
         paper_check_failures: dict[str, PaperCheck] | None = None,
+        mesh_result: MeshLookupInput = MeshLookup.NOT_REQUESTED,
     ) -> list[AbstractResult]:
         """For a given drug, disease, and list of PMIDs, return the screening window of drug-named abstracts.
 
@@ -1538,7 +1545,7 @@ class RetrievalService:
         drug_names = await get_all_drug_names(chembl_id, self.cache_dir)
         pref_name = drug_names[0]
         linked_pmids = await self.find_trial_linked_pmids(
-            pref_name, disease, date_before
+            pref_name, disease, date_before, mesh_result=mesh_result
         )
         linked_pmids = await self.cache_trial_reference_abstracts(
             linked_pmids, db, date_before
@@ -2400,7 +2407,12 @@ class RetrievalService:
         return organ_term
 
     async def expand_search_terms(
-        self, chembl_id: str, disease_name: str, drug_profile: DrugProfile
+        self,
+        chembl_id: str,
+        disease_name: str,
+        drug_profile: DrugProfile,
+        *,
+        mesh_result: MeshLookupInput = MeshLookup.NOT_REQUESTED,
     ) -> list[str]:
         """Use LLM to generate diverse PubMed search queries from a drug-disease pair.
 
@@ -2436,9 +2448,8 @@ class RetrievalService:
         # disease name if the MeSH lookup misses. The raw name is also kept on the ot_synonym route: that descriptor comes
         # from an Open Targets synonym and can be broader than the disease, and a broader MeSH heading changes the papers
         # retrieved (cocaine use disorder moved from mixed to contradicts when searched as "Cocaine-Related Disorders").
-        from indication_scout.services.disease_helper import resolve_mesh_id
-
-        mesh_result = await resolve_mesh_id(disease_name)
+        if mesh_result is MeshLookup.NOT_REQUESTED:
+            mesh_result = await resolve_mesh_id(disease_name)
         if mesh_result is None:
             disease_term = disease_name
             logger.warning(

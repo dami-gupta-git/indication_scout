@@ -321,6 +321,10 @@ async def test_investigate_top_candidates_bounds_concurrency_and_preserves_order
     with (
         patch.object(type(literature_tool), "ainvoke", new=run_tool),
         patch(
+            "indication_scout.agents.supervisor.supervisor_tools.resolve_mesh_id",
+            new=AsyncMock(return_value=None),
+        ),
+        patch(
             "indication_scout.agents.supervisor.supervisor_tools.random.uniform",
             return_value=0.0,
         ),
@@ -391,6 +395,10 @@ async def test_concurrent_literature_calls_use_distinct_sessions():
         patch(
             "indication_scout.agents.supervisor.supervisor_tools.build_literature_agent",
             side_effect=build_literature,
+        ),
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.resolve_mesh_id",
+            new=AsyncMock(return_value=None),
         ),
         patch(
             "indication_scout.agents.supervisor.supervisor_tools.run_literature_agent",
@@ -2229,6 +2237,10 @@ async def test_investigate_top_candidates_names_every_candidate_to_rank():
     with (
         patch.object(type(literature_tool), "ainvoke", new=run_tool),
         patch(
+            "indication_scout.agents.supervisor.supervisor_tools.resolve_mesh_id",
+            new=AsyncMock(return_value=None),
+        ),
+        patch(
             "indication_scout.agents.supervisor.supervisor_tools.random.uniform",
             return_value=0.0,
         ),
@@ -2275,6 +2287,64 @@ def _tools_and_closure(
         )
     )
     return tool, closure
+
+
+@pytest.mark.parametrize(
+    "mesh_result", [("D001943", "Breast Neoplasms", "label"), None], ids=["hit", "miss"]
+)
+async def test_mesh_resolved_once_per_candidate(mesh_result):
+    tool, closure = _tools_and_closure(
+        "investigate_top_candidates", date_before=date(2020, 1, 1)
+    )
+    card = _disease("breast cancer")
+    closure["allowed_diseases"].cell_contents[card.name] = card
+    closure["find_candidates_done"].cell_contents.set()
+    closure["analyze_mechanism_done"].cell_contents.set()
+    entry = closure["_ensure_drug_entry"].cell_contents("trastuzumab")
+    entry["chembl_id"] = "CHEMBL1201585"
+    entry["drug_profile"] = DrugProfile(chembl_id=entry["chembl_id"])
+
+    resolve = AsyncMock(return_value=mesh_result)
+
+    def agent_after_lookup(**kwargs):
+        resolve.assert_awaited_once_with(card.name)
+        assert card.mesh_result == mesh_result
+        return MagicMock()
+
+    with (
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.resolve_mesh_id",
+            new=resolve,
+        ),
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.random.uniform",
+            return_value=0.0,
+        ),
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.build_literature_agent",
+            side_effect=agent_after_lookup,
+        ) as build_lit,
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.build_clinical_trials_agent",
+            side_effect=agent_after_lookup,
+        ) as build_ct,
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.run_literature_agent",
+            new=AsyncMock(return_value=LiteratureOutput()),
+        ),
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.run_clinical_trials_agent",
+            new=AsyncMock(return_value=ClinicalTrialsOutput()),
+        ),
+    ):
+        _, artifacts = await tool.coroutine("trastuzumab")
+
+    assert [artifact["internal_id"] for artifact in artifacts] == [card.internal_id]
+    resolve.assert_awaited_once_with(card.name)
+    for build in (build_lit, build_ct):
+        assert build.call_count == 1
+        assert build.call_args.kwargs["assigned_indication"] == card.name
+        assert build.call_args.kwargs["mesh_result"] == mesh_result
 
 
 @pytest.mark.parametrize(
@@ -2476,6 +2546,10 @@ async def test_analyze_clinical_trials_hands_the_pair_label_to_the_trials_agent(
     mapping = AsyncMock(return_value={"Disease A": "unresolved"})
     build_ct = MagicMock(return_value=MagicMock())
     with (
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.resolve_mesh_id",
+            new=AsyncMock(return_value=None),
+        ),
         patch(
             "indication_scout.agents.supervisor.supervisor_tools.get_fda_approved_disease_mapping",
             new=mapping,
