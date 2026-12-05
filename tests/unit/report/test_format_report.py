@@ -216,6 +216,24 @@ def test_fmt_clinical_trials_approval_label_found_not_approved():
     assert "**FDA approval:** Not found on FDA label for this indication" in rendered
 
 
+def test_fmt_clinical_trials_approval_combination_only():
+    """A combination-only candidate states the combination approval instead of "Not found on FDA label"."""
+    out = ClinicalTrialsOutput(
+        approval=ApprovalCheck(
+            is_approved=False,
+            label_found=True,
+            matched_indication=None,
+            drug_names_checked=["bupropion"],
+        )
+    )
+    rendered = _fmt_clinical_trials(out, "obesity disorder", "combination_only")
+    assert (
+        "**FDA approval:** Approved for this indication only as part of a combination product, "
+        "not as this drug alone"
+    ) in rendered
+    assert "Not found on FDA label" not in rendered
+
+
 def test_fmt_clinical_trials_approval_no_label():
     out = ClinicalTrialsOutput(
         approval=ApprovalCheck(

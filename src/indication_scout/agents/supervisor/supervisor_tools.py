@@ -128,7 +128,6 @@ _UNRESOLVED_TRIAL_STAGE = (
 )
 _UNRESOLVED_ACTIVE_PROGRAMS = "Unknown — registry search was not run"
 # Summary footer accounting: every disease that reached findings appears in the ranked block or exactly one footer line.
-_NOT_RANKED_REASON_COMBINATION = "demoted: approved only as a fixed-dose combination"
 _NOT_RANKED_REASON_ABSENT = "investigated but absent from the supervisor's ranking"
 # Summary when every investigated candidate failed the evidence gate.
 _NO_EVIDENCE_SUMMARY = "No candidate had literature evidence or a relevant clinical trial for this drug, so none was ranked."
@@ -2278,10 +2277,7 @@ def build_supervisor_tools(
                 )
                 gate_excluded.append((dkey, unranked_gate_reason))
                 continue
-            if approval_labels.get(dkey) == "combination_only":
-                reason = _NOT_RANKED_REASON_COMBINATION
-            else:
-                reason = _NOT_RANKED_REASON_ABSENT
+            reason = _NOT_RANKED_REASON_ABSENT
             logger.warning(
                 "[TOOL] finalize_supervisor footer 'Not ranked' disease=%r (%s)",
                 canonical,

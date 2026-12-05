@@ -56,7 +56,8 @@ _DRUG_APPROVAL_NS = "fda_drug_disease_approval"
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 # Per-candidate approval relationship, decided once from the FDA label. Only "approved" removes a candidate;
-# "combination_only" demotes; "contaminated" and "none" both rank (contaminated also flags trial-table suppression).
+# "combination_only", "contaminated" and "none" all rank on their evidence. Combination_only is stated on the card;
+# contaminated also flags trial-table suppression.
 # "unresolved" is not a judgment: the mapping returns it for a candidate it could not judge (no label text found, the FDA
 # lookup failed, or the model's answer was unparseable or did not cover the candidate). It is never cached, never emitted by
 # the model, and never accepted from the per-drug cache, so APPROVAL_LABELS below lists only the four judged labels.
@@ -629,7 +630,7 @@ async def get_fda_approved_disease_mapping(
 
     Returns:
         Dict mapping each input candidate (verbatim) to an ApprovalLabel: "approved" (already covered → drop),
-        "combination_only" (demote), "contaminated" (keep, suspect trial counts), "none" (keep, clean) or "unresolved"
+        "combination_only" (keep, stated on the card), "contaminated" (keep, suspect trial counts), "none" (keep, clean) or "unresolved"
         (keep; the candidate could not be judged). Every input candidate is a key. A failure (no label text, FDA fetch,
         LLM parse, an answer that omits the candidate) yields "unresolved", never "none": a failure must NOT drop a
         candidate and must not read as a judged "not approved". Unresolved labels are not cached.

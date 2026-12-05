@@ -19,6 +19,7 @@ from indication_scout.agents.supervisor.supervisor_output import (
     CandidateFindings,
     SupervisorOutput,
 )
+from indication_scout.config import get_settings
 from indication_scout.services.analysis_runner import build_agent
 
 logger = logging.getLogger(__name__)
@@ -287,18 +288,21 @@ async def test_semaglutide_steatotic_liver_parent_contaminated(supervisor_agent)
 
 
 @pytest.mark.approval_aware
-async def test_sildenafil_hypertension_contaminated_and_pah_trials_tagged(
+async def test_sildenafil_hypertension_kept_and_pah_trials_tagged(
     supervisor_agent,
 ):
-    """Sildenafil: systemic hypertension kept ('contaminated'); PAH search trials tagged contaminated.
+    """Sildenafil: systemic hypertension kept and investigated; PAH search trials tagged contaminated.
 
     Two regressions in one pair:
-      1. Approval labeling: hypertension (approved = PAH) is KEPT with label 'contaminated', not
-         demoted.
+      1. Approval labeling: hypertension (approved = PAH) is KEPT and investigated with no approval relationship. A
+         'contaminated' label would skip its investigation.
       2. Search-pool relevance gate: PAH trials a hypertension query pulls into the SEARCH scope
          (where active/recruiting trials live) are now classified and tagged contaminated, so they
          cannot inflate the "Phase 3 active" dev-stage signal. NCT07462260 / NCT06317805 are PAH
          active trials that previously leaked through as relevant. Verified 2026-06-20.
+
+    Also covers the reserved mechanism slots: fetal growth restriction is mechanism-only and sits past the
+    investigation cap in the merged list, and is still investigated. Candidate list verified 2026-12-05.
     """
     agent, get_merged_allowlist, get_auto_findings, get_approval_labels = (
         supervisor_agent
@@ -319,7 +323,7 @@ async def test_sildenafil_hypertension_contaminated_and_pah_trials_tagged(
     ), "systemic hypertension must be kept as a candidate, not dropped"
     # Distinguish systemic hypertension from the approved 'pulmonary (arterial) hypertension'.
     assert "pulmonary" not in hyp.disease.lower()
-    assert hyp.approval_relationship == "contaminated"
+    assert hyp.approval_relationship == "none"
 
     # The approved indication (pulmonary/PAH) must NOT be a kept ranked finding.
     assert "pulmonary" not in " ".join(output.top_diseases).lower()
@@ -331,3 +335,17 @@ async def test_sildenafil_hypertension_contaminated_and_pah_trials_tagged(
         "PAH search-pool trials must be tagged contaminated (search relevance gate). "
         f"Got contaminated_nct_ids={sorted(contaminated)}"
     )
+
+    # A mechanism-only candidate beyond the investigation cap takes a reserved slot.
+    merged_names = [d.name.lower() for d in get_merged_allowlist().values()]
+    assert (
+        merged_names.index("fetal growth restriction")
+        >= get_settings().supervisor_investigation_cap
+    )
+    fgr = _find_finding(output, "fetal growth restriction")
+    assert (
+        fgr is not None
+    ), "the reserved slot must investigate fetal growth restriction"
+    assert fgr.source == "mechanism"
+    assert fgr.literature is not None
+    assert fgr.clinical_trials is not None

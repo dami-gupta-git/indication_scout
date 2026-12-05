@@ -230,12 +230,16 @@ def _fmt_clinical_trials(
             if a.is_approved:
                 target = a.matched_indication or "this indication"
                 lines.append(f"**FDA approval:** Approved ({target})")
+            elif approval_relationship == "combination_only":
+                lines.append(
+                    "**FDA approval:** Approved for this indication only as part of a combination "
+                    "product, not as this drug alone"
+                )
             elif approval_relationship == "contaminated":
                 # The verbatim candidate term isn't itself on the label, but the candidate
                 # OVERLAPS the drug's approved indications. An approved sub-indication may sit
                 # inside this broader candidate (e.g. NAFLD contains approved MASH), or an exact
-                # curated entry may record a verified query collision (e.g. systemic hypertension
-                # vs approved PAH). A bare "Not found"
+                # curated entry may record a verified query collision. A bare "Not found"
                 # reads as a self-contradiction against the literature block's "already-
                 # approved" verdict, so we surface the overlap without asserting a specific
                 # parent/child relationship (the label alone does not tell us which it is).

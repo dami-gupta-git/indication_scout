@@ -649,7 +649,7 @@ CURATED_FDA_APPROVED_CANDIDATES: dict[str, list[str]] = {
     ],
     # Atorvastatin — CHD/CAD appear on the label as risk-reduction qualifier
     # populations; the prompt's risk-reduction rule rejects them.
-    "atorvastatin": ["coronary heart disease", "coronary artery disease"],
+    "atorvastatin": ["coronary artery disorder"],
     # Fluoxetine — PMDD is on a Sarafem-era label that doesn't surface in
     # the top-N generic fluoxetine labels openFDA returns. Bipolar I
     # depression is on the Symbyax combination label.
@@ -661,7 +661,7 @@ CURATED_FDA_APPROVED_CANDIDATES: dict[str, list[str]] = {
     "levothyroxine": ["goiter"],
     # Rivaroxaban — COMPASS CAD/PAD risk-reduction; the label phrases CAD/PAD
     # as "in patients with CAD/PAD", which the LLM reads as qualifier-only.
-    "rivaroxaban": ["coronary artery disease", "peripheral artery disease"],
+    "rivaroxaban": ["coronary artery disorder", "peripheral arterial disease"],
     # Doxycycline — Lyme disease is on Vibramycin/Acticlate labels but not
     # the top-N generic doxycycline labels openFDA returns.
     "doxycycline": ["lyme disease"],
@@ -681,7 +681,7 @@ CURATED_FDA_APPROVED_CANDIDATES: dict[str, list[str]] = {
     # returns generic OTC pain-relief labels that lack these.
     "aspirin": [
         "myocardial infarction",
-        "stroke",
+        "stroke disorder",
         "rheumatoid arthritis",
         "osteoarthritis",
         "kawasaki disease",
@@ -701,7 +701,7 @@ CURATED_FDA_APPROVED_CANDIDATES: dict[str, list[str]] = {
     # Risperidone — label approves "irritability associated with autistic
     # disorder"; bare "autistic disorder" reads as approved by clinical
     # convention. The LLM is overly strict on the population qualifier.
-    "risperidone": ["autistic disorder"],
+    "risperidone": ["autism"],
     # Baricitinib — JIA approval (Sept 2024) is a recent label expansion;
     # openFDA's top-N often returns older Olumiant labels that pre-date it.
     "baricitinib": ["juvenile idiopathic arthritis"],
@@ -712,7 +712,7 @@ CURATED_FDA_APPROVED_CANDIDATES: dict[str, list[str]] = {
     "bupropion": ["smoking cessation", "nicotine dependence"],
     # Mebendazole — pinworm (enterobiasis) is on Vermox/Emverm; openFDA's
     # top-N may return formulations that don't carry the indication text.
-    "mebendazole": ["pinworm infection"],
+    "mebendazole": ["enterobiasis"],
     # Colchicine — pericarditis is standard-of-care globally (CORE/COPE/
     # ICAP/CORP trials) but no current US colchicine label carries the
     # indication; treated here as clinical-truth-over-openFDA-truth.
@@ -760,11 +760,6 @@ CURATED_FDA_CONTAMINATED_CANDIDATES: dict[str, list[str]] = {
     # "colorectal cancer" is a real, much-broader target whose registry counts
     # inherit the approved-subset trials → contaminated, not dropped.
     "sotorasib": ["colorectal cancer"],
-    # CT.gov's Hypertension MeSH filter also matches trials indexed under its
-    # Pulmonary Hypertension descendant. Sildenafil's approved PAH trials are
-    # therefore included in the bare hypertension query even though systemic
-    # hypertension and PAH are clinically distinct.
-    "sildenafil": ["hypertension"],
 }
 
 
@@ -779,7 +774,7 @@ CURATED_FDA_COMBINATION_ONLY_CANDIDATES: dict[str, list[str]] = {
     # combination naltrexone/bupropion (Contrave). The bare bupropion label does not
     # list obesity, so the standalone-label check returns "none". Curate it as
     # combination_only so it is correctly demoted, not surfaced as a monotherapy lead.
-    "bupropion": ["obesity"],
+    "bupropion": ["obesity disorder"],
 }
 
 # -- Supervisor: mechanism-sourced candidate threshold -----------------------

@@ -233,7 +233,8 @@ def _write_candidate_predictions(
             position=position,
             source=candidate.source,
             disease=candidate.name,
-            investigation_limit=settings.supervisor_investigation_cap,
+            investigation_limit=settings.supervisor_investigation_cap
+            + settings.supervisor_mechanism_reserved_slots,
             supervisor_candidate_cap=settings.supervisor_candidate_cap,
             mechanism_associations_per_target=settings.mechanism_associations_per_target,
             mechanism_top_candidates=settings.mechanism_top_candidates,

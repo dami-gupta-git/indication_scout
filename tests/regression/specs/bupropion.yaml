@@ -8,7 +8,10 @@
 # primary), then to gold_standard/bupropion_2026-12-02_21-21-07.json (registry lookup also matches the disease name in
 # the title; no stage changed), then to gold_standard/bupropion_2026-12-03_23-53-27.json (Open Targets 26.12, approved-use trial check on Opus 5.5: the
 # "multiple sclerosis symptom measurement" candidate is gone, fatigue and methamphetamine dependence are investigated,
-# and parkinson disease falls from 9th to 41st in the competitor order, past the 16-slot investigation cap). Each
+# and parkinson disease falls from 9th to 41st in the competitor order, past the 16-slot investigation cap), then
+# 2026-12-05 to gold_standard/bupropion_2026-12-05_13-57-43.json (two investigation slots reserved for mechanism-only
+# candidates: obesity disorder is investigated and ranks 2nd on three placebo-controlled trials of bupropion alone; a
+# combination-only approval no longer demotes, and the card states the naltrexone combination approval). Each
 # assertion encodes a
 # domain-meaningful invariant — a fact about bupropion's evidence base that a regression must NOT
 # silently flip.
@@ -72,14 +75,14 @@ required_in_ranked:
     indication: neuropathic pain
   - bucket: ranking
     indication: post-traumatic stress disorder
+  # Approved for weight management only as naltrexone/bupropion (Contrave). Ranked on the monotherapy trials since
+  # 2026-12-05; the combination approval is stated on the card, not used to demote.
+  - bucket: ranking
+    indication: obesity disorder
   # parkinson disease is investigated every run but the supervisor omitted it from its ranked list
   # on 2026-09-11 17:36 (ranked 8 of 16; footer records it). Guarded in candidate_set_contains below.
 
 forbidden_in_ranked:
-  # Obesity is FDA-approved only as Contrave (bupropion + naltrexone), not bupropion monotherapy —
-  # the combination-product rule must keep it out of the ranked signals.
-  - bucket: demotion_logic
-    indication: obesity disorder
   # Bupropion is approved for major depressive disorder and seasonal affective disorder, so the
   # umbrella "mood disorder" and "depressive disorder" are on-label and must never reach the ranking.
   # "mood disorder" stays a surfaced candidate (see candidate_set_contains). "depressive disorder" is
@@ -183,3 +186,9 @@ trial_exclusions:
   - indication: bipolar disorder
     nct: NCT02893371
     reason: not an interventional trial
+
+# The combination-only approval must be stated, never reported as no approval.
+forbidden_phrases:
+  - bucket: factual_accuracy
+    phrase: "Not found on FDA label for Obesity Disorder"
+    scope: anywhere

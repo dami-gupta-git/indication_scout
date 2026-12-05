@@ -918,7 +918,7 @@ async def test_check_fda_approval_live_run_does_not_consult_the_hardcoded_table(
                 matched_indication=None,
                 drug_names_checked=["semaglutide"],
             ),
-            "not on FDA label",
+            "approved only as part of a combination product, not as this drug alone",
         ),
         (
             "unresolved",

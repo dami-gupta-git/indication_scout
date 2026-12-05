@@ -83,20 +83,20 @@ def test_parse_approval_decisions_rejects_unverified_anchor_and_invalid_shape():
     assert result == {}
 
 
-async def test_sildenafil_hypertension_uses_curated_contamination(tmp_path):
+async def test_sotorasib_colorectal_cancer_uses_curated_contamination(tmp_path):
     mock_llm = AsyncMock()
     with patch(
         "indication_scout.services.approval_check.query_llm",
         new=mock_llm,
     ):
         result = await get_fda_approved_disease_mapping(
-            drug_name="sildenafil",
-            candidate_diseases=["hypertension"],
-            approved_indications=["pulmonary arterial hypertension"],
+            drug_name="sotorasib",
+            candidate_diseases=["colorectal cancer"],
+            approved_indications=["non-small cell lung cancer"],
             cache_dir=tmp_path,
         )
 
-    assert result == {"hypertension": "contaminated"}
+    assert result == {"colorectal cancer": "contaminated"}
     mock_llm.assert_not_awaited()
 
 

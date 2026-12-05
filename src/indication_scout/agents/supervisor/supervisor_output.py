@@ -114,7 +114,7 @@ class CandidateFindings(BaseModel):
         description=(
             "Label-grounded relationship to the drug's FDA approvals, set UPSTREAM by "
             "get_fda_approved_disease_mapping — NOT by the LLM. 'contaminated' (kept, trial "
-            "counts suspect), 'combination_only' (demoted), or 'none' (kept, no relationship). "
+            "counts suspect), 'combination_only' (kept, approved only within a combination product), or 'none' (kept, no relationship). "
             "'approved' candidates are dropped upstream and never reach findings."
         ),
     )

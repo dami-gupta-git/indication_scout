@@ -103,7 +103,20 @@ The literature tools run a fixed call sequence with no retry logic. Possible add
 - Fix `runners/pubmed_runner.py` to use `logging` instead of `print()`.
 - Remove superseded tests in `tests/integration/services/test_pubmed_query.py` (marked `# TODO delete`).
 
-## 7. Duplicated code in `src/indication_scout/` (2026-08-04, `/finddupes` scan)
+## 7. Match curated approval lists on Open Targets IDs, not names (2026-12-05)
+
+The hand-curated approval lists (approved, rejected, contaminated, combination-only) match a candidate by its exact
+name. Open Targets renames diseases between releases, so an entry silently stops matching: bupropion's "obesity"
+missed the candidate "obesity disorder", and obesity was labelled as having no approval relationship. The names were
+brought up to date on 2026-12-05; the fix is to store Open Targets IDs and match them against each candidate's IDs.
+
+- The approval check needs each candidate's IDs as an input; four callers and about 30 test calls change.
+- The single-pair command has no disease ID; it would look up the typed name in Open Targets and use the top result.
+- Four entries have no exact Open Targets record and need a decision: premenstrual dysphoric disorder (fluoxetine,
+  sarafem) and scabies (ivermectin) have none; heart failure with reduced and with preserved ejection fraction
+  (empagliflozin) are closest to systolic and diastolic heart failure.
+
+## 8. Duplicated code in `src/indication_scout/` (2026-08-04, `/finddupes` scan)
 
 | Location A | Location B | Overlap | Suggested fix |
 |---|---|---|---|

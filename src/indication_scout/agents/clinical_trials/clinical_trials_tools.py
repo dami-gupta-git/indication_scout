@@ -538,9 +538,14 @@ def build_clinical_trials_tools(
                 ),
             )
         is_approved = approval_label == "approved"
+        if is_approved:
+            verdict = "APPROVED"
+        elif approval_label == "combination_only":
+            verdict = "approved only as part of a combination product, not as this drug alone"
+        else:
+            verdict = "not on FDA label"
         return (
-            f"FDA approval check for {drug} × {indication}: "
-            f"{'APPROVED' if is_approved else 'not on FDA label'}",
+            f"FDA approval check for {drug} × {indication}: {verdict}",
             ApprovalCheck(
                 is_approved=is_approved,
                 label_found=True,

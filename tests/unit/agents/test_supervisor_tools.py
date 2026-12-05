@@ -2008,7 +2008,7 @@ async def test_finalize_rebuilds_closed_signals_footer_from_closure_verdicts():
 
 async def test_finalize_discloses_every_investigated_disease_not_ranked():
     """Every disease that reached the findings stage is either ranked, gate-excluded, or named in a
-    'Not ranked:' line with its reason (absent from ranking / combination-only demotion). A candidate
+    'Not ranked:' line with its reason; a combination-only candidate gets the same reason as any other. A candidate
     whose trial query was unresolved is ranked last even when the model left it out. A gate-excluded
     disease appears in the gate line only, whether the model submitted it as a blurb or silently left
     it out.
@@ -2067,7 +2067,7 @@ async def test_finalize_discloses_every_investigated_disease_not_ranked():
         "1. ranked one\n"
         "2. unresolved one\n"
         "Not ranked: endothelial dysfunction — investigated but absent from the supervisor's "
-        "ranking; obesity — demoted: approved only as a fixed-dose combination\n"
+        "ranking; obesity — investigated but absent from the supervisor's ranking\n"
         "Evidence gate exclusions: gate drop — 0 relevant trials and no usable literature signal "
         "(direction=none, study_count=0); silent gate drop — 0 relevant trials and no usable "
         "literature signal (direction=none, study_count=0)"
