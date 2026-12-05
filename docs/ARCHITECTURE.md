@@ -54,8 +54,6 @@ indication_scout/
 │   │   ├── pubmed_query.py        # Query building
 │   │   ├── retrieval.py           # RAG: drug profile, semantic search, synthesis
 │   │   ├── drug_safety.py         # AE search, drug-wide safety assessment, indication harm
-│   │   ├── condition_extraction.py # Europe PMC abstract → stated treated-conditions (not yet wired in)
-│   │   ├── condition_grouping.py  # Extracted conditions → candidate indications (not yet wired in)
 │   │   ├── approval_check.py      # openFDA label + LLM approval extraction
 │   │   ├── dev_stage.py           # LLM-judged development-stage tier from trial facts
 │   │   ├── judge_interpretive.py  # LLM interpretation of resolved facts (keeps blurbs consistent with dev_stage)
@@ -86,7 +84,7 @@ indication_scout/
 | Agents | **Complete** | Supervisor + literature, clinical_trials, mechanism sub-agents — all built on the custom gated ReAct loop (`agents/_react_loop.py`). `BaseAgent` ABC still exists in `agents/base.py` but is unused. |
 | API | **Complete** | FastAPI app: `/health` plus async `analyses` (POST/GET/report.md/DELETE), `drilldown`, and `examples` routers (in `api/routes/`); CORS + visitor/bot logging; serves the built React frontend in prod |
 | CLI | **Complete** | `scout find` (run pipeline), `scout investigate` (run pipeline on a fixed drug+disease pair, no candidate discovery), `scout render` (re-render saved JSON), `scout diff-report` (diff two JSON snapshots) — in `cli/cli.py` |
-| Literature candidate sourcing | **Built, not wired** | Europe PMC retrieval, condition extraction and grouping are implemented and tested; nothing calls them. Invocation point undecided — see `design_europe_pmc.md` and `PLAN_europe_pmc.md` |
+| Literature candidate sourcing | **On a branch** | Condition extraction and grouping from Europe PMC abstracts live on the `europe-pmc-condition-candidates` branch, not in main |
 
 ---
 
@@ -317,7 +315,7 @@ Configuration values come from `Settings` (`default_timeout`, `default_max_retri
 │  ├── atc_description, resolve_drug_name         (ChEMBL)            │
 │  ├── fda_label, fda_label_indications,          (FDA / approval)    │
 │  │   fda_approval_check                                              │
-│  ├── disease_norm, disease_merge,               (disease_helper)    │
+│  ├── disease_norm,                              (disease_helper)    │
 │  │   pubmed_count, mesh_resolver                                     │
 │  ├── competitors_merged, synthesize, organ_term  (retrieval)         │
 │  └── europe_pmc_search,                          (Europe PMC        │
@@ -433,8 +431,6 @@ ChEMBL IDs and drug-name lists are persisted in dedicated per-drug JSON files un
 | `pubmed_query.py` | `get_pubmed_query(drug_name, disease_name)` |
 | `retrieval.py` | `RetrievalService` — `build_drug_profile`, `get_drug_competitors`, `fetch_new_abstracts`, `embed_abstracts`, `fetch_and_cache`, `semantic_search` (adaptive window plus the recent pass), `synthesize` (takes `approved_indications`; per-paper direction and design via `_judge_pmid_grades`), `extract_organ_term`, `expand_search_terms` |
 | `drug_safety.py` | `DrugSafetyService` — `safety_search` (drug-level + disease-scoped AE pools), `summarize_safety` (regulatory / pharmacovigilance / literature, source-separated), `classify_indication_harm` (per-paper adjudication). Built once per run and passed to the literature agent, because the in-flight openFDA label dedup must span the concurrent candidate fan-out. |
-| `condition_extraction.py` | `build_prompt`, `parse_response`, `extract_conditions` — one small-LLM call per Europe PMC abstract, cached per article, failures counted in `ExtractionResult.skipped` rather than recorded as NONE |
-| `condition_grouping.py` | `group_conditions` — one `merge_duplicate_diseases` call over all extracted names, returning `GroupedCondition` (canonical name, aliases, article keys) sorted by paper count, with already-approved conditions removed |
 | `approval_check.py` | `get_approved_indications`, `list_approved_indications_at`, `list_approved_indications_from_labels`, `extract_approved_from_labels`, `get_all_fda_approved_diseases`, `get_fda_approved_disease_mapping` |
 | `dev_stage.py` | `judge_dev_stage`, `dev_stage_phrase` (`DEV_STAGE_PHRASE` / `DEV_STAGE_TIERS`) — LLM-judged development-stage tier with a deterministic phase-band floor |
 | `judge_interpretive.py` | `judge_interpretive` — isolated LLM call interpreting already-resolved facts so blurb fields don't contradict the authoritative dev_stage |

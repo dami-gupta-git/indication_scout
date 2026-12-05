@@ -10,7 +10,7 @@ import logging
 import random
 import sys
 from pathlib import Path
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal
 
 import aiohttp
 
@@ -24,6 +24,7 @@ from indication_scout.constants import (
     MESH_RESOLVER_TTL_SECONDS,
     NCBI_ESEARCH_URL,
     NCBI_ESUMMARY_URL,
+    SAME_DISEASE_NS,
 )
 from indication_scout.data_sources.base_client import (
     DataSourceError,
@@ -33,6 +34,7 @@ from indication_scout.data_sources.base_client import (
 from indication_scout.data_sources.open_targets import OpenTargetsClient
 from indication_scout.data_sources.pubmed import PubMedClient
 from indication_scout.services.llm import (
+    parse_last_json_array,
     parse_last_json_object,
     prompt_fingerprint,
     query_big_llm,
@@ -47,56 +49,6 @@ _settings = get_settings()
 MIN_RESULTS = _settings.disease_pubmed_min_results
 
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
-
-
-class MergeResult(TypedDict):
-    merge: dict[str, list[str]]
-    remove: list[str]
-
-
-def _validated_merge_result(raw: Any, disease_count: int, source: str) -> MergeResult:
-    """Return `raw` as a MergeResult, raising DataSourceError if it is not one.
-
-    A response that parses as JSON but omits `merge`/`remove`, or types them wrongly, would otherwise reach callers as
-    an empty result and let an already-approved indication survive as a novel candidate. `MergeResult` is a TypedDict,
-    so nothing enforces the shape at runtime without this.
-    """
-    if not isinstance(raw, dict):
-        raise DataSourceError(
-            "llm",
-            f"merge_duplicate_diseases: {source} for {disease_count} diseases is "
-            f"{type(raw).__name__}, expected an object",
-        )
-
-    merge, remove = raw.get("merge"), raw.get("remove")
-    if not isinstance(merge, dict) or not isinstance(remove, list):
-        raise DataSourceError(
-            "llm",
-            f"merge_duplicate_diseases: {source} for {disease_count} diseases has "
-            f"merge={type(merge).__name__}, remove={type(remove).__name__}; "
-            "expected an object and a list",
-        )
-
-    for canonical, aliases in merge.items():
-        if not isinstance(canonical, str) or not isinstance(aliases, list):
-            raise DataSourceError(
-                "llm",
-                f"merge_duplicate_diseases: {source} has a malformed merge entry "
-                f"({type(canonical).__name__} -> {type(aliases).__name__})",
-            )
-        if not all(isinstance(a, str) for a in aliases):
-            raise DataSourceError(
-                "llm",
-                f"merge_duplicate_diseases: {source} has a non-string alias under {canonical!r}",
-            )
-
-    if not all(isinstance(r, str) for r in remove):
-        raise DataSourceError(
-            "llm",
-            f"merge_duplicate_diseases: {source} has a non-string entry in remove",
-        )
-
-    return {"merge": merge, "remove": remove}
 
 
 # ── LLM Normalize ───────────────────────────────────────────────────────────
@@ -208,51 +160,95 @@ async def llm_normalize_disease_batch(raw_terms: list[str]) -> dict[str, str]:
 
 async def merge_duplicate_diseases(
     diseases: list[str],
-    drug_indications: list[str],
     model: str | None = None,
-) -> MergeResult:
-    """Ask the big LLM to collapse synonymous/duplicate disease terms.
+) -> list[list[str]]:
+    """Ask the big LLM which disease names are the same condition.
 
-    `model` overrides the configured big model for this call (and its cache key).
-
-    Returns a MergeResult with a `merge` map (canonical → list of aliases) and a `remove` list (terms to drop, e.g.
-    already-approved indications). Cached by the fingerprint of the rendered prompt.
-
-    Raises DataSourceError on an unparseable LLM response: an empty result is indistinguishable from "nothing to merge",
-    and every caller uses `remove` to drop approved indications, so a silent empty result lets one survive as a novel
-    candidate. The LLM layer already retries transient failures, so reaching this point means the output was unusable.
+    Returns one list per group of duplicates, the name to keep first; not cached. Raises DataSourceError on an unparseable
+    reply, so a failure never passes as "nothing to merge".
     """
     prompt = (
-        (_PROMPTS_DIR / "merge_diseases.txt")
-        .read_text()
-        .format(disease_names=diseases, drug_indications=drug_indications)
+        (_PROMPTS_DIR / "merge_diseases.txt").read_text().format(disease_names=diseases)
     )
-    model = model or _settings.big_llm_model
-    cache_params = {"prompt_fingerprint": prompt_fingerprint(model, "", prompt)}
-    cached = cache_get("disease_merge", cache_params, DEFAULT_CACHE_DIR)
-    if cached is not None:
-        # Validated too: a cache entry written before this check, or hand-edited, can hold any shape.
-        return _validated_merge_result(cached, len(diseases), source="cache")
-
-    response = await query_big_llm(prompt, model=model)
-    # The model often prefaces the JSON with reasoning, so take the last complete JSON object; a reply with none is an error.
-    parsed = parse_last_json_object(response)
+    response = await query_big_llm(prompt, model=model or _settings.big_llm_model)
+    # The model may write reasoning before the JSON; take the last JSON array.
+    parsed = parse_last_json_array(response)
     if parsed is None:
         logger.error(
-            "merge_duplicate_diseases: no JSON object in LLM response\nResponse was: %s",
+            "merge_duplicate_diseases: no JSON array in LLM response\nResponse was: %s",
             response,
         )
         raise DataSourceError(
             "llm",
             f"merge_duplicate_diseases: unparseable response for {len(diseases)} diseases: "
-            "no JSON object found",
+            "no JSON array found",
         )
+    if not all(
+        isinstance(group, list) and all(isinstance(n, str) for n in group)
+        for group in parsed
+    ):
+        raise DataSourceError(
+            "llm",
+            f"merge_duplicate_diseases: reply for {len(diseases)} diseases is not a list of lists of names",
+        )
+    return parsed
 
-    result = _validated_merge_result(parsed, len(diseases), source="LLM response")
 
-    # Only cache validated results; malformed ones are not persisted.
-    cache_set("disease_merge", cache_params, result, DEFAULT_CACHE_DIR)
-    return result
+def save_same_diseases(ot_ids: list[str], cache_dir: Path) -> None:
+    """Record that every pair of these Open Targets disease IDs is the same disease."""
+    for ot_id in ot_ids:
+        known = set(cache_get(SAME_DISEASE_NS, {"ot_id": ot_id}, cache_dir) or [])
+        updated = known | {other for other in ot_ids if other != ot_id}
+        if updated != known:
+            cache_set(SAME_DISEASE_NS, {"ot_id": ot_id}, sorted(updated), cache_dir)
+
+
+def load_same_diseases(ot_id: str, cache_dir: Path) -> set[str]:
+    """The Open Targets disease IDs recorded as the same disease as this one."""
+    return set(cache_get(SAME_DISEASE_NS, {"ot_id": ot_id}, cache_dir) or [])
+
+
+async def match_approved_indications(
+    candidates: list[str],
+    approved_indications: list[str],
+    model: str | None = None,
+) -> set[str]:
+    """Ask the big LLM which candidates are the same condition as one of the approved indications.
+
+    Returns those candidates, spelled as given; cached by prompt and model.
+    """
+    if not candidates or not approved_indications:
+        return set()
+    prompt = (
+        (_PROMPTS_DIR / "match_approved_indications.txt")
+        .read_text()
+        .format(disease_names=candidates, approved_indications=approved_indications)
+    )
+    model = model or _settings.big_llm_model
+    cache_params = {"prompt_fingerprint": prompt_fingerprint(model, "", prompt)}
+    raw = cache_get("approved_match", cache_params, DEFAULT_CACHE_DIR)
+    if raw is None:
+        response = await query_big_llm(prompt, model=model)
+        # The model may write reasoning before the JSON; take the last JSON object.
+        raw = parse_last_json_object(response)
+        if raw is None:
+            logger.error(
+                "match_approved_indications: no JSON object in LLM response\nResponse was: %s",
+                response,
+            )
+            raise DataSourceError(
+                "llm",
+                f"match_approved_indications: unparseable response for {len(candidates)} candidates",
+            )
+    approved = raw.get("approved") if isinstance(raw, dict) else None
+    if not isinstance(approved, list) or not all(isinstance(a, str) for a in approved):
+        raise DataSourceError(
+            "llm",
+            f"match_approved_indications: reply for {len(candidates)} candidates has no list of names under 'approved'",
+        )
+    cache_set("approved_match", cache_params, raw, DEFAULT_CACHE_DIR)
+    approved_lower = {a.lower().strip() for a in approved}
+    return {c for c in candidates if c.lower().strip() in approved_lower}
 
 
 # ── PubMed Count ─────────────────────────────────────────────────────────────

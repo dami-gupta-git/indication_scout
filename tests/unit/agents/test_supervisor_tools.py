@@ -32,6 +32,7 @@ from indication_scout.models.model_clinical_trials import (
     SearchTrialsResult,
     TerminatedTrialsResult,
 )
+from indication_scout.models.model_disease import Disease
 from indication_scout.models.model_drug_profile import DrugProfile
 from indication_scout.models.model_evidence_summary import EvidenceSummary
 
@@ -2214,7 +2215,14 @@ async def test_find_candidates_stores_every_label():
         "disease d": "EFO_4",
         "disease e": "EFO_5",
     }
-    svc.get_drug_competitors = AsyncMock(return_value=competitors)
+    svc.get_drug_competitors = AsyncMock(
+        return_value=[
+            Disease(
+                internal_id=f"C{n:04d}", name=name, ot_ids=[ot_id], source="competitor"
+            )
+            for n, (name, ot_id) in enumerate(competitors.items(), start=1)
+        ]
+    )
     tool, outer = _tools_and_closure("find_candidates", svc)
     impl = outer["_find_candidates_impl"].cell_contents
     closure = dict(zip(impl.__code__.co_freevars, impl.__closure__, strict=False))
@@ -2456,11 +2464,26 @@ async def test_find_candidates_holdout_records_table_combination_only():
     svc = MagicMock()
     svc.cache_dir = Path("unused")
     svc.get_drug_competitors = AsyncMock(
-        return_value={
-            "major depressive disorder": "EFO_1",
-            "obesity": "EFO_2",
-            "anxiety": "EFO_3",
-        }
+        return_value=[
+            Disease(
+                internal_id="C0001",
+                name="major depressive disorder",
+                ot_ids=["EFO_1"],
+                source="competitor",
+            ),
+            Disease(
+                internal_id="C0002",
+                name="obesity",
+                ot_ids=["EFO_2"],
+                source="competitor",
+            ),
+            Disease(
+                internal_id="C0003",
+                name="anxiety",
+                ot_ids=["EFO_3"],
+                source="competitor",
+            ),
+        ]
     )
     tool, outer = _tools_and_closure(
         "find_candidates", svc, date_before=date(2020, 1, 1)

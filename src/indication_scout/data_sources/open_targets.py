@@ -155,20 +155,17 @@ def _save_target_evidences(
 class CompetitorRawData(TypedDict):
     diseases: dict[str, set[str]]
     disease_efo_ids: dict[str, str]
-    drug_indications: list[str]
 
 
 class CompetitorRanking(TypedDict):
     """Full sibling-disease ranking, before the prefetch truncation.
 
-    `siblings` is ordered by competitor count, descending. `disease_efo_ids` maps each surviving
-    disease name to its EFO id. `approved_indications` is the drug's own approved-indication names
-    (empty under a holdout cutoff), already removed from `siblings`.
+    `siblings` is ordered by competitor count, descending, with the drug's own approved indications (none under a
+    holdout cutoff) already removed. `disease_efo_ids` maps each surviving disease name to its EFO id.
     """
 
     siblings: dict[str, set[str]]
     disease_efo_ids: dict[str, str]
-    approved_indications: set[str]
 
 
 class OpenTargetsClient(BaseClient):
@@ -344,7 +341,6 @@ class OpenTargetsClient(BaseClient):
             disease_efo_ids={
                 canonical: efo_id for efo_id, canonical in id_to_canonical.items()
             },
-            approved_indications=approved_indications,
         )
 
     async def get_drug_competitors(
@@ -373,7 +369,6 @@ class OpenTargetsClient(BaseClient):
                     disease: set(drugs) for disease, drugs in cached["diseases"].items()
                 },
                 disease_efo_ids=dict(cached.get("disease_efo_ids") or {}),
-                drug_indications=cached["drug_indications"],
             )
             return x
 
@@ -381,9 +376,6 @@ class OpenTargetsClient(BaseClient):
             chembl_id, min_stage=min_stage, date_before=date_before
         )
         sorted_siblings = ranking["siblings"]
-        approved_indications = ranking["approved_indications"]
-
-        drug_indications = sorted(approved_indications)
         top_40 = dict(
             list(sorted_siblings.items())[
                 : _settings.open_targets_competitor_prefetch_max
@@ -400,7 +392,6 @@ class OpenTargetsClient(BaseClient):
         result = CompetitorRawData(
             diseases=top_40,
             disease_efo_ids=disease_efo_ids,
-            drug_indications=drug_indications,
         )
 
         cache_set(
@@ -409,7 +400,6 @@ class OpenTargetsClient(BaseClient):
             {
                 "diseases": {d: list(drugs) for d, drugs in top_40.items()},
                 "disease_efo_ids": disease_efo_ids,
-                "drug_indications": drug_indications,
             },
             self.cache_dir,
             ttl=CACHE_TTL,

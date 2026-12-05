@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from indication_scout.models.model_disease import Disease
 from indication_scout.models.model_drug_profile import DrugProfile
 from indication_scout.models.model_evidence_summary import EvidenceSummary
 from indication_scout.runners.rag_runner import run_rag
@@ -61,7 +62,12 @@ def _make_mock_svc(
 ) -> MagicMock:
     """Return a mock RetrievalService with all pipeline methods pre-configured."""
     mock_svc = MagicMock()
-    mock_svc.get_drug_competitors = AsyncMock(return_value=top_indications)
+    mock_svc.get_drug_competitors = AsyncMock(
+        return_value=[
+            Disease(internal_id=f"C{n:04d}", name=name, source="competitor")
+            for n, name in enumerate(top_indications, start=1)
+        ]
+    )
     mock_svc.build_drug_profile = AsyncMock(return_value=drug_profile)
     mock_svc.expand_search_terms = AsyncMock(return_value=expand_return)
     mock_svc.fetch_and_cache = AsyncMock(return_value=fetch_return)

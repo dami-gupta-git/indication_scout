@@ -1,0 +1,20 @@
+You are a biomedical disease matcher. Given a list of candidate disease names and a drug's approved indications, identify the candidates that are the SAME condition as one of the approved indications.
+
+Rules:
+- Use clinical judgment — "weight loss" matches the indication "obesity", "hyperglycemia" matches "type 2 diabetes mellitus"
+- Only match diseases that are the SAME condition as an approved indication, not diseases that merely share a word or occur in the same patient population
+- "diabetic nephropathy" is NOT "type 2 diabetes mellitus" — one is a kidney disease, the other is a metabolic disease
+- "cardiovascular disease" is NOT "obesity" — do not match it
+- "obesity" is NOT "type 2 diabetes mellitus" — they are distinct diseases that are comorbid and share a patient population, but neither is the same condition as the other. Do not match "obesity" (or "overweight body mass index status") to the indication type 2 diabetes, and do not match diabetes to the indication obesity.
+- A broader or sibling disease is NOT the same condition as a more specific approved indication: "leukemia" does not match "chronic myeloid leukemia".
+
+Approved indications: {approved_indications}
+
+Candidate disease names: {disease_names}
+
+Return JSON only, no explanation. Format:
+{{
+  "approved": ["candidate name that is the same condition as an approved indication"]
+}}
+
+Copy each candidate name exactly as it appears in the candidate list. If no candidate matches, return an empty list.

@@ -299,6 +299,10 @@ CLINICAL_STAGE_RANK: dict[str, int] = {
 # competitor selection logic changes, e.g. CLINICAL_STAGE_RANK, so cached lists built under the old rule are not reused.
 OPEN_TARGETS_COMPETITOR_LOGIC_VERSION: str = "withdrawal_as_approval_v2"
 
+# Cache of "same disease" decisions: per Open Targets disease ID, the IDs the merge model has put in one group with it.
+# Only "same" is stored; two diseases never grouped are undecided, not different.
+SAME_DISEASE_NS: str = "same_disease"
+
 # -- Interaction type mapping (Open Targets) --------------------------------
 INTERACTION_TYPE_MAP: dict[str, str] = {
     "intact": "physical",
@@ -586,29 +590,11 @@ EUROPE_PMC_PAGE_SIZE: int = 1000
 # response carries the next cursor.
 EUROPE_PMC_CURSOR_PARAM: str = "cursorMark"
 EUROPE_PMC_CURSOR_START: str = "*"
-# Cache namespaces: retrieval keyed on the query (drug + any date bound), extraction keyed on the
-# individual paper id so an expanded pool only pays for papers not yet seen.
+# Cache namespace for retrieval, keyed on the query (drug + any date bound).
 EUROPE_PMC_SEARCH_NS: str = "europepmc_drug_search"
-EUROPE_PMC_EXTRACTION_NS: str = "europepmc_extraction"
 # Citation counts are keyed on the individual PMID, not on the batch: the batch composition varies
 # per run, so a batch-keyed entry would miss whenever the ranked PMID set shifted by one.
 EUROPE_PMC_CITATION_NS: str = "europepmc_citation_count"
-# System prompt for condition extraction. Paired with the instruction in
-# prompts/extract_treated_conditions.txt confining the model to the supplied abstract: the model
-# knows every holdout answer from pretraining, so an unconstrained read leaks the post-cutoff
-# indication instead of recovering it from the literature.
-EUROPE_PMC_EXTRACTION_SYSTEM: str = (
-    "You extract stated facts from biomedical abstracts. You never infer, complete, "
-    "or add information from your own knowledge."
-)
-# Extraction returns a short list of condition names, so the reply is small. Capping it also bounds
-# the cost of a reply that ignores the format and starts explaining itself.
-EUROPE_PMC_EXTRACTION_MAX_TOKENS: int = 150
-# Longest a returned line may be before it is discarded as prose rather than a condition name. The
-# model occasionally explains why it answered NONE instead of answering; observed cases ran to full
-# sentences, while real condition names ("chronic obstructive pulmonary disease exacerbation",
-# "stress urinary incontinence in women") stay well inside this.
-EUROPE_PMC_MAX_CONDITION_WORDS: int = 12
 
 # A confirmed-harm verdict is only trusted when its evidence quote appears verbatim in the source
 # title or abstract, so the quote must be able to hold a whole sentence. Results sections state the

@@ -48,6 +48,7 @@ from indication_scout.data_sources.open_targets import (
     OpenTargetsClient,
 )
 from indication_scout.data_sources.pubmed import PubMedClient
+from indication_scout.models.model_disease import Disease
 from indication_scout.models.model_drug_profile import DrugProfile
 from indication_scout.models.model_evidence_summary import (
     EvidenceDirectionJudgment,
@@ -63,8 +64,10 @@ from indication_scout.services.citation_guard import (
     unknown_pmids,
 )
 from indication_scout.services.disease_helper import (
+    load_same_diseases,
     merge_duplicate_diseases,
     resolve_mesh_id,
+    save_same_diseases,
 )
 from indication_scout.services.embeddings import embed_async
 from indication_scout.services.llm import (
@@ -87,15 +90,21 @@ _settings = get_settings()
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 
 
-def _filter_overly_broad_candidates(
-    candidates: dict[str, set[str]],
-) -> dict[str, set[str]]:
-    """Remove candidates whose words are all generic blocklisted terms."""
-    return {
-        disease: drugs
-        for disease, drugs in candidates.items()
-        if not {word.lower() for word in disease.split()} <= BROADENING_BLOCKLIST
+def rival_drugs(disease: Disease, raw: CompetitorRawData) -> set[str]:
+    """
+    A rival drug is another drug that acts on at least one of the same targets as our drug and has reached Phase 3 or approval for some disease.
+
+    The rival drugs Open Targets lists for any of the disease's IDs, so a merged disease pools them.
+    """
+    drugs_by_id = {
+        ot_id: raw["diseases"][name] for name, ot_id in raw["disease_efo_ids"].items()
     }
+    return set().union(*(drugs_by_id.get(i, set()) for i in disease.ot_ids))
+
+
+def _is_overly_broad(disease_name: str) -> bool:
+    """True when every word of the name is a generic blocklisted term."""
+    return {word.lower() for word in disease_name.split()} <= BROADENING_BLOCKLIST
 
 
 # Pubtype multiplicative boosts on semantic similarity, surfacing primary clinical evidence (RCTs, phase trials) over
@@ -950,96 +959,109 @@ class RetrievalService:
 
     async def get_drug_competitors(
         self, chembl_id: str, date_before: date | None = None
-    ) -> dict[str, set[str]]:
-        """Fetch top disease indications and their competitor drugs from Open Targets.
+    ) -> list[Disease]:
+        """Return the drug's competitor diseases as Disease objects, merged, ranked by rival-drug count and capped.
 
-        Fetches raw competitor data, then uses an LLM to merge duplicate disease names and remove overly broad terms.
-
-        Args:
-            chembl_id: ChEMBL ID of the drug (e.g. "CHEMBL1431").
-            date_before: Optional temporal holdout cutoff, forwarded to the OT client to suppress its current-state
-                approved-indications strip.
-
-        Returns:
-            Dict mapping disease name to set of competitor drug names.
+        Internal IDs are "C0001", … in creation order. `date_before` is forwarded to the Open Targets client.
         """
-        # The result is not cached: it is rebuilt on every call from the cached Open Targets competitor list and the
-        # cached merge answer, so a change to the code below takes effect without a version bump.
-        # logger.warning("[COMP] cache HIT for %r, %d diseases: %s",
-        #                chembl_id, len(cached), list(cached.keys()))
         async with OpenTargetsClient(cache_dir=self.cache_dir) as client:
             raw: CompetitorRawData = await client.get_drug_competitors(
                 chembl_id, date_before=date_before
             )
-            # logger.warning("[COMP] raw from OT: %d diseases: %s",
-            #                len(raw["diseases"]), list(raw["diseases"].keys()))
 
-        top_40 = raw["diseases"]
+        created = 0
 
-        drug_indications = raw["drug_indications"]
-        disease_names = list(top_40.keys())
-        merge_result = await merge_duplicate_diseases(disease_names, drug_indications)
-        # logger.warning(
-        #     "[COMP] merge_result: merge=%s remove=%s",
-        #     merge_result["merge"],
-        #     merge_result["remove"],
-        # )
+        def new_disease(name: str, ot_ids: list[str]) -> Disease:
+            nonlocal created
+            created += 1
+            return Disease(
+                internal_id=f"C{created:04d}",
+                name=name,
+                ot_ids=ot_ids,
+                source="competitor",
+            )
 
-        for disease in merge_result["remove"]:
-            if disease.lower() in top_40:
-                del top_40[disease.lower()]
+        # One Disease per Open Targets disease, made as the list arrives; one without an ID is dropped.
+        without_id = [n for n in raw["diseases"] if not raw["disease_efo_ids"].get(n)]
+        if without_id:
+            logger.warning(
+                "get_drug_competitors: dropping competitor diseases with no Open Targets ID for %s: %s",
+                chembl_id,
+                without_id,
+            )
+        # Keyed by lowercase name, in Open Targets' ranking order.
+        diseases: dict[str, Disease] = {
+            name: new_disease(name, [raw["disease_efo_ids"][name]])
+            for name in raw["diseases"]
+            if raw["disease_efo_ids"].get(name)
+        }
 
-        removed = {n.lower() for n in merge_result["remove"]}
-        aliases_by_disease: dict[str, list[str]] = {}
-        for canonical, aliases in merge_result["merge"].items():
-            canonical_lower = canonical.lower()
-            aliases_lower = [a.lower() for a in aliases]
-            all_names = [canonical_lower] + aliases_lower
+        # Duplicates only; approved uses are removed by the candidate stage's approval check.
+        groups = await merge_duplicate_diseases(list(diseases))
 
-            if canonical_lower in removed:
-                surviving = [n for n in aliases_lower if n not in removed]
-                if not surviving:
-                    continue
-                canonical_lower = surviving[0]
+        for group in groups:
+            # The kept name comes first; it may be a new name, not on the list yet.
+            names = [n.lower() for n in group]
+            if not names:
+                continue
+            keep = names[0]
+            present = list(dict.fromkeys(n for n in names if n in diseases))
+            if not present:
+                continue
+            # Record the group as "same" pairs, by the IDs of the names in it, before any absorbing.
+            save_same_diseases(
+                [raw["disease_efo_ids"][n] for n in present], self.cache_dir
+            )
+            # A kept name already on the list keeps its place (ties keep their order in the sort); a new name goes last.
+            if keep not in diseases:
+                diseases[keep] = new_disease(keep, [])
+            survivor = diseases[keep]
+            for name in present:
+                if name != keep:
+                    survivor.absorb(diseases.pop(name))
 
-            source_names = [
-                disease
-                for disease in all_names
-                if disease not in removed and disease in top_40
-            ]
-            combined: set[str] = set()
-            source_present = False
-            for disease in all_names:
-                if disease in removed:
-                    continue
-                if disease in top_40:
-                    source_present = True
-                    combined |= top_40[disease]
-                    if disease != canonical_lower:
-                        del top_40[disease]
-            if source_present:
-                top_40[canonical_lower] = combined
-                aliases_by_disease[canonical_lower] = [
-                    disease for disease in source_names if disease != canonical_lower
-                ]
+        # A disease also joins an earlier one when every pair of their IDs was recorded as the same disease on an earlier
+        # run. Never on one shared link alone: that would chain diseases nobody compared.
+        same: dict[str, set[str]] = {}
+        merged: list[Disease] = []
+        for disease in diseases.values():
+            for ot_id in disease.ot_ids:
+                same.setdefault(ot_id, load_same_diseases(ot_id, self.cache_dir))
+            target = next(
+                (
+                    m
+                    for m in merged
+                    if m.ot_ids
+                    and disease.ot_ids
+                    and all(b in same[a] for a in m.ot_ids for b in disease.ot_ids)
+                ),
+                None,
+            )
+            if target is None:
+                merged.append(disease)
+            else:
+                logger.info(
+                    "get_drug_competitors: %r joins %r on recorded same-disease pairs",
+                    disease.name,
+                    target.name,
+                )
+                target.absorb(disease)
 
-        top_40 = _filter_overly_broad_candidates(top_40)
-        sorted_data = dict(
-            sorted(top_40.items(), key=lambda item: len(item[1]), reverse=True)
-        )
-        top_15 = dict(list(sorted_data.items())[: _settings.competitor_candidate_cap])
-        for disease in top_15:
-            # Read back by DrugSafetyService.safety_search (services/drug_safety.py); keep the namespace and key shape identical.
+        ranked = sorted(
+            (d for d in merged if not _is_overly_broad(d.name)),
+            key=lambda d: len(rival_drugs(d, raw)),
+            reverse=True,
+        )[: _settings.competitor_candidate_cap]
+        for disease in ranked:
+            # Read by DrugSafetyService.safety_search; keep the namespace and key shape identical.
             cache_set(
                 "disease_aliases",
-                {"chembl_id": chembl_id, "disease": disease},
-                aliases_by_disease.get(disease, []),
+                {"chembl_id": chembl_id, "disease": disease.name},
+                disease.aliases,
                 self.cache_dir,
                 ttl=CACHE_TTL,
             )
-        # logger.warning("[COMP] final top_15: %s", list(top_15.keys()))
-
-        return top_15
+        return ranked
 
     async def build_drug_profile(self, chembl_id: str) -> DrugProfile:
         """Fetch drug + target data from Open Targets, enrich with ATC descriptions from ChEMBL, and return a DrugProfile.

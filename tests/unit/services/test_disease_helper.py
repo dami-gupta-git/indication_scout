@@ -12,6 +12,7 @@ from indication_scout.models.model_open_targets import DiseaseSynonyms
 from indication_scout.services.disease_helper import (
     llm_normalize_disease,
     llm_normalize_disease_batch,
+    match_approved_indications,
     merge_duplicate_diseases,
     normalize_for_pubmed,
     resolve_mesh_id,
@@ -230,13 +231,12 @@ async def test_llm_normalize_disease_strips_llm_response(
 @pytest.mark.parametrize(
     "llm_response",
     [
-        '{"merge": {"narcolepsy": ["narcolepsy-cataplexy syndrome"]}, "remove": []}',
-        '```json\n{"merge": {"narcolepsy": ["narcolepsy-cataplexy syndrome"]}, "remove": []}\n```',
-        '```\n{"merge": {"narcolepsy": ["narcolepsy-cataplexy syndrome"]}, "remove": []}\n```',
+        '[["narcolepsy", "narcolepsy-cataplexy syndrome"]]',
+        '```json\n[["narcolepsy", "narcolepsy-cataplexy syndrome"]]\n```',
+        '```\n[["narcolepsy", "narcolepsy-cataplexy syndrome"]]\n```',
         # The model routinely explains itself before answering; the JSON block is still the answer.
         "I will apply the prohibition rules first.\n\n**MERGE:**\n- narcolepsy variants are one"
-        ' condition\n\n```json\n{"merge": {"narcolepsy": ["narcolepsy-cataplexy syndrome"]},'
-        ' "remove": []}\n```',
+        ' condition\n\n```json\n[["narcolepsy", "narcolepsy-cataplexy syndrome"]]\n```',
     ],
 )
 async def test_merge_duplicate_diseases_parses_response_formats(
@@ -251,28 +251,20 @@ async def test_merge_duplicate_diseases_parses_response_formats(
         new=AsyncMock(return_value=llm_response),
     ) as mock_llm:
         result = await merge_duplicate_diseases(
-            ["narcolepsy", "narcolepsy-cataplexy syndrome"], []
+            ["narcolepsy", "narcolepsy-cataplexy syndrome"]
         )
         mock_llm.assert_awaited_once()
-        assert result == {
-            "merge": {"narcolepsy": ["narcolepsy-cataplexy syndrome"]},
-            "remove": [],
-        }
+        assert result == [["narcolepsy", "narcolepsy-cataplexy syndrome"]]
 
 
 async def test_merge_duplicate_diseases_raises_on_invalid_json():
-    """An unparseable response raises rather than returning an empty result.
-
-    Every caller uses `remove` to drop already-approved indications, so an empty result is
-    indistinguishable from "nothing to remove" and would let an approved indication survive as a
-    novel candidate.
-    """
+    """An unparseable response raises rather than passing as "nothing to merge"."""
     with patch(
         "indication_scout.services.disease_helper.query_big_llm",
         new=AsyncMock(return_value="not valid json at all"),
     ):
         with pytest.raises(DataSourceError, match="unparseable response"):
-            await merge_duplicate_diseases(["narcolepsy"], [])
+            await merge_duplicate_diseases(["narcolepsy"])
 
 
 # ── llm_normalize_disease_batch unit tests ───────────────────────────────────
@@ -787,11 +779,9 @@ async def test_resolve_mesh_id_does_not_cache_failures(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "bad_response",
     [
-        '{"merge": {}}',  # remove missing
-        '{"remove": []}',  # merge missing
-        '["narcolepsy"]',  # not an object
-        '{"merge": [], "remove": []}',  # merge wrong type
-        '{"merge": {}, "remove": {}}',  # remove wrong type
+        '["narcolepsy"]',  # groups are not lists
+        '[["narcolepsy", 3]]',  # a name is not a string
+        '{"merge": {}}',  # an object, not an array
     ],
 )
 async def test_merge_duplicate_diseases_raises_on_wrong_shape(
@@ -799,9 +789,8 @@ async def test_merge_duplicate_diseases_raises_on_wrong_shape(
 ):
     """Valid JSON of the wrong shape raises rather than degrading to an empty result.
 
-    Callers guard with .get(), so an unvalidated bad shape would silently become "nothing to
-    merge, nothing to remove" — the same hazard as an unparseable response, reached by a
-    different route.
+    An unvalidated bad shape would silently become "nothing to merge" — the same hazard as an
+    unparseable response, reached by a different route.
     """
     monkeypatch.setattr(
         "indication_scout.services.disease_helper.DEFAULT_CACHE_DIR", tmp_path
@@ -811,40 +800,86 @@ async def test_merge_duplicate_diseases_raises_on_wrong_shape(
         new=AsyncMock(return_value=bad_response),
     ):
         with pytest.raises(DataSourceError):
-            await merge_duplicate_diseases(["narcolepsy"], [])
+            await merge_duplicate_diseases(["narcolepsy"])
 
 
-async def test_merge_duplicate_diseases_raises_on_malformed_cache_entry(
-    tmp_path, monkeypatch
+async def test_merge_duplicate_diseases_asks_the_model_every_time(monkeypatch):
+    """The merge answer is not cached: an identical list asks the model again."""
+    from indication_scout.services import disease_helper
+
+    llm = AsyncMock(return_value="[]")
+    monkeypatch.setattr(disease_helper, "query_big_llm", llm)
+
+    await merge_duplicate_diseases(["narcolepsy", "insomnia"])
+    await merge_duplicate_diseases(["narcolepsy", "insomnia"])
+    assert llm.await_count == 2
+
+
+@pytest.mark.parametrize(
+    "llm_response, expected",
+    [
+        ('{"approved": ["Weight Loss"]}', {"weight loss"}),
+        ('{"approved": []}', set()),
+        (
+            'Reasoning first.\n```json\n{"approved": ["weight loss", "not a candidate"]}\n```',
+            {"weight loss"},
+        ),
+    ],
+)
+async def test_match_approved_indications_returns_matched_candidates(
+    llm_response, expected, tmp_path, monkeypatch
 ):
-    """A cache entry of the wrong shape raises too — it reaches callers by the same route."""
+    """Matches come back spelled as the candidate list has them; names not in the list are ignored."""
     monkeypatch.setattr(
         "indication_scout.services.disease_helper.DEFAULT_CACHE_DIR", tmp_path
     )
     with patch(
-        "indication_scout.services.disease_helper.cache_get",
-        return_value={"merge": {}},
+        "indication_scout.services.disease_helper.query_big_llm",
+        new=AsyncMock(return_value=llm_response),
     ):
-        with pytest.raises(DataSourceError, match="cache"):
-            await merge_duplicate_diseases(["narcolepsy"], [])
+        result = await match_approved_indications(
+            ["weight loss", "diabetic nephropathy"], ["obesity"]
+        )
+    assert result == expected
 
 
-async def test_merge_duplicate_diseases_cache_keys_on_prompt(tmp_path, monkeypatch):
-    """The merge answer is reused for an identical prompt and asked again after a template edit."""
-    from indication_scout.services import disease_helper
+@pytest.mark.parametrize(
+    "bad_response", ["not json", '{"approved": "weight loss"}', '{"merge": {}}']
+)
+async def test_match_approved_indications_raises_on_bad_reply(
+    bad_response, tmp_path, monkeypatch
+):
+    """An unusable reply raises rather than passing as "nothing approved"."""
+    monkeypatch.setattr(
+        "indication_scout.services.disease_helper.DEFAULT_CACHE_DIR", tmp_path
+    )
+    with patch(
+        "indication_scout.services.disease_helper.query_big_llm",
+        new=AsyncMock(return_value=bad_response),
+    ):
+        with pytest.raises(DataSourceError):
+            await match_approved_indications(["weight loss"], ["obesity"])
 
-    monkeypatch.setattr(disease_helper, "DEFAULT_CACHE_DIR", tmp_path / "cache")
-    llm = AsyncMock(return_value='{"merge": {}, "remove": []}')
-    monkeypatch.setattr(disease_helper, "query_big_llm", llm)
 
-    await merge_duplicate_diseases(["narcolepsy", "insomnia"], [])
-    await merge_duplicate_diseases(["narcolepsy", "insomnia"], [])
-    assert llm.await_count == 1
+async def test_match_approved_indications_skips_the_model_without_approvals():
+    """No approved indications means nothing can match; the model is not asked."""
+    llm = AsyncMock()
+    with patch("indication_scout.services.disease_helper.query_big_llm", new=llm):
+        assert await match_approved_indications(["weight loss"], []) == set()
+    llm.assert_not_awaited()
 
-    edited = tmp_path / "prompts"
-    edited.mkdir()
-    original = (disease_helper._PROMPTS_DIR / "merge_diseases.txt").read_text()
-    (edited / "merge_diseases.txt").write_text(original + " ")
-    monkeypatch.setattr(disease_helper, "_PROMPTS_DIR", edited)
-    await merge_duplicate_diseases(["narcolepsy", "insomnia"], [])
-    assert llm.await_count == 2
+
+def test_same_disease_pairs_are_recorded_both_ways(tmp_path):
+    """Saving a group records every pair in both directions and adds to what was there."""
+    from indication_scout.services.disease_helper import (
+        load_same_diseases,
+        save_same_diseases,
+    )
+
+    save_same_diseases(["MONDO_A", "MONDO_B"], tmp_path)
+    save_same_diseases(["MONDO_A", "MONDO_C"], tmp_path)
+
+    assert load_same_diseases("MONDO_A", tmp_path) == {"MONDO_B", "MONDO_C"}
+    assert load_same_diseases("MONDO_B", tmp_path) == {"MONDO_A"}
+    assert load_same_diseases("MONDO_C", tmp_path) == {"MONDO_A"}
+    assert load_same_diseases("MONDO_D", tmp_path) == set()

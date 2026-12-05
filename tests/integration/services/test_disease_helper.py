@@ -114,101 +114,64 @@ async def test_multiple_drug_disease_normalizer(disease, drug, required_keyword)
     ), f"Expected '{required_keyword}' in result terms {result_terms} for {drug} + {disease}"
 
 
+# None of these diseases appears in merge_diseases.txt, so the cases test the model's judgment, not recall of the
+# prompt's examples. Expected outcomes were observed on the merge model with short lists (2026-12-04).
 @pytest.mark.parametrize(
-    "d1, d2, d3, d4",
+    "d1, d3, d4",
     [
-        # The obesity/overweight merge is NOT asserted here. Passing "type 2 diabetes mellitus"
-        # as a drug indication suppresses it: merge_diseases.txt's REMOVE rules carry strong
-        # "obesity is NOT type 2 diabetes mellitus, do not remove obesity" language, and the model
-        # over-applies that caution to the MERGE decision, declining to merge obesity with its own
-        # synonym. Reproduced 3/3 uncached; the same input with no drug indications (the next case)
-        # merges correctly. Pre-existing prompt behaviour, not fixed here because merge_diseases.txt
-        # is shared with retrieval.py and approval_check.py and both are pinned by regression golds.
-        # See for_me/findings.md.
+        # Same condition under two names: merged.
         (
             {
-                "narcolepsy",
-                "narcolepsy-cataplexy syndrome",
-                "obesity",
-                "overweight body mass index status",
+                "multiple myeloma",
+                "plasma cell myeloma",
+                "cervical cancer",
+                "cervical carcinoma",
+                "vitiligo",
             },
-            {"type 2 diabetes mellitus"},
-            {frozenset({"narcolepsy", "narcolepsy-cataplexy syndrome"})},
-            set(),
-        ),
-        (
-            {"obesity", "overweight body mass index status"},
-            set(),
-            {frozenset({"obesity", "overweight body mass index status"})},
-            set(),
-        ),
-        (
-            {"mood disorder", "bipolar disorder"},
-            set(),
-            set(),
-            {"mood disorder", "bipolar disorder"},
-        ),
-        # Distinct substance-dependence disorders must NOT be collapsed into each
-        # other or the "drug dependence" / "substance abuse" umbrella. Only the two
-        # umbrella synonyms may merge together.
-        (
             {
-                "cocaine dependence",
-                "methamphetamine dependence",
-                "nicotine dependence",
-                "alcohol dependence",
-                "cannabis dependence",
-                "substance abuse",
+                frozenset({"multiple myeloma", "plasma cell myeloma"}),
+                frozenset({"cervical cancer", "cervical carcinoma"}),
             },
             set(),
+        ),
+        # A parent and its subtype stay apart.
+        (
+            {"myelofibrosis", "primary myelofibrosis"},
             set(),
-            {
-                "cocaine dependence",
-                "methamphetamine dependence",
-                "nicotine dependence",
-                "alcohol dependence",
-                "cannabis dependence",
-            },
+            {"myelofibrosis", "primary myelofibrosis"},
+        ),
+        (
+            {"hodgkins lymphoma", "classic hodgkin lymphoma"},
+            set(),
+            {"hodgkins lymphoma", "classic hodgkin lymphoma"},
+        ),
+        # Sibling subtypes and their parent all stay apart.
+        (
+            {"glioma", "malignant glioma", "low grade glioma"},
+            set(),
+            {"glioma", "malignant glioma", "low grade glioma"},
         ),
     ],
 )
-async def test_merge_duplicate_diseases(d1, d2, d3, d4):
-    # d1: input diseases, d2: drug indications, d3: expected merge groups (each a
-    # frozenset, so canonical-name choice and alias ordering don't matter),
+async def test_merge_duplicate_diseases(d1, d3, d4):
+    # d1: input diseases, d3: expected merge groups (each a frozenset, so the kept name and order don't matter),
     # d4: diseases that must each stay in their own group (never merged together).
-    result = await merge_duplicate_diseases(
-        list(d1),
-        list(d2),
-    )
+    groups = await merge_duplicate_diseases(list(d1))
 
-    assert "merge" in result
-    assert "remove" in result
-
-    actual_groups = {
-        frozenset({canonical} | set(aliases))
-        for canonical, aliases in result["merge"].items()
-    }
+    actual_groups = {frozenset(group) for group in groups}
 
     for group in d3:
         assert any(
             group <= merged for merged in actual_groups
-        ), f"Expected {set(group)} to be merged, got: {result['merge']}"
+        ), f"Expected {set(group)} to be merged, got: {groups}"
 
     # No two diseases in d4 may share a merge group (they are clinically distinct).
     for merged in actual_groups:
         shared = d4 & merged
         assert len(shared) <= 1, (
             f"Expected {sorted(d4)} to stay separate, but {sorted(shared)} were "
-            f"merged together, got: {result['merge']}"
+            f"merged together, got: {groups}"
         )
-
-    # `remove` is for diseases equivalent to the drug's EXISTING indications
-    # (here type 2 diabetes mellitus) — not for merge aliases. None of the input
-    # diseases matches that indication, so nothing should be removed.
-    assert result["remove"] == [], (
-        f"Expected no removals (no input matches an existing indication), "
-        f"got: {result['remove']}"
-    )
 
 
 async def test_llm_normalize_disease_batch_returns_correct_forms(tmp_path):

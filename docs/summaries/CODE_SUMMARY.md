@@ -182,8 +182,6 @@ SupervisorOutput ──► report/format_report.format_report ──► Markdown
 | `services/llm.py` | `async query_llm(prompt, system="")`, `async query_small_llm(prompt, system="", max_tokens=None)`, `async query_big_llm(prompt, system="")` | Anthropic Messages API wrappers for the three configured model tiers |
 | `services/llm.py` | `parse_llm_response(response)`, `parse_last_json_array(response)`, `parse_last_json_object(response)`, `strip_markdown_fences(text)` | Tolerant parsing of model output into lists and objects |
 | `services/embeddings.py` | `embed(texts) -> list[list[float]]`, `async embed_async(texts) -> list[list[float]]` | BioLORD-2023 SentenceTransformer encoding with a lazy, lock-guarded model load |
-| `services/condition_extraction.py` | `async extract_conditions(drug, articles) -> ExtractionResult` | One small-LLM call per Europe PMC abstract extracting stated treated conditions |
-| `services/condition_grouping.py` | `async group_conditions(conditions, approved_indications) -> list[GroupedCondition]` | Groups extracted condition strings into canonical candidates, dropping approved ones |
 | `services/run_repository.py` | `AnalysisRunRepository.create_run(...)`, `.start_attempt(...)`, `.append_event(...)`, `.complete_validated_attempt(...)`, `.fail_attempt(...)`, `.request_cancellation(run_id)`, `.record_attempt_cost(...)` | Transactional lifecycle for runs, attempts, progress events, and per-candidate costs |
 | `services/job_store.py` | `JobStore.create(drug_name, *, job_id=None) -> Job`, `JobStore.get(job_id)`, `Job.emit(phase, message)` | In-memory async-job model backing the polling analyses API |
 | `services/progress.py` | `set_emitter(emit)`, `emit_progress(phase, message)` | Context-var progress channel used by tools to report pipeline phases |
@@ -277,10 +275,8 @@ and `ml_models/safety_signal_probe.py` are standalone offline probes with their 
 - `docs/ARCHITECTURE.md` states that `investigate_top_candidates` is added to the supervisor tool set "in holdout mode
   (`date_before` set) or when `supervisor_fanout` is on". In `agents/supervisor/supervisor_tools.py` the tool set depends only on
   `get_settings().supervisor_fanout`; a comment there records that holdout runs are no longer special-cased.
-- `docs/ARCHITECTURE.md` and `CLAUDE.md` describe `condition_extraction.py` and `condition_grouping.py` as built but not wired.
-  That still holds: no module under `src/` or `scripts/` imports either. Correspondingly, `EuropePMCClient.search_by_drug` and
-  `search_filtered_by_drug` have no callers in `src/`; the only production use of the client is
-  `fetch_citation_counts` from `agents/literature/pubmed_ae.py`.
+- `EuropePMCClient.search_by_drug` and `search_filtered_by_drug` have no callers in `src/`; their candidate-indication
+  use lives on the `europe-pmc-condition-candidates` branch.
 - `CLAUDE.md` says the supervisor coordinates sub-agents via LangGraph's prebuilt `create_react_agent`. The supervisor and
   clinical-trials agents use the custom gated loop in `agents/_react_loop.py`; only the literature and mechanism agents use
   `create_react_agent`. `docs/ARCHITECTURE.md` describes this correctly.

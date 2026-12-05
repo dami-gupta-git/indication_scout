@@ -349,16 +349,13 @@ async def test_mechanism_merge_folds_alias_into_established_candidate():
         "MONDO_0004804": "narcolepsy",
         "MONDO_0016158": "narcolepsy-cataplexy syndrome",
     }
-    merge_result = {
-        "merge": {"narcolepsy-cataplexy syndrome": ["narcolepsy"]},
-        "remove": [],
-    }
+    merge_result = [["narcolepsy-cataplexy syndrome", "narcolepsy"]]
 
     with patch(
         "indication_scout.agents.supervisor.candidate_dedup.merge_duplicate_diseases",
         new=AsyncMock(return_value=merge_result),
     ):
-        collapsed = await merge_mechanism_entries("modafinil", allowed, efo_ids, [])
+        collapsed = await merge_mechanism_entries("modafinil", allowed, efo_ids)
 
     assert collapsed == [("narcolepsy-cataplexy syndrome", "narcolepsy")]
     assert allowed == {"narcolepsy": ("narcolepsy", "both")}
@@ -368,24 +365,21 @@ async def test_mechanism_merge_folds_alias_into_established_candidate():
     }
 
 
-async def test_mechanism_merge_ignores_competitor_only_groups_and_remove_list():
-    """Groups without a mechanism entry are left alone, and the merge's remove list is not acted on."""
+async def test_mechanism_merge_ignores_competitor_only_groups():
+    """Groups without a mechanism entry are left alone."""
     allowed = {
         "stroke": ("stroke", "competitor"),
         "stroke disorder": ("stroke disorder", "competitor"),
         "cough": ("cough", "mechanism"),
     }
     efo_ids = {"EFO_0000712": "stroke"}
-    merge_result = {
-        "merge": {"stroke": ["stroke disorder"]},
-        "remove": ["cough"],
-    }
+    merge_result = [["stroke", "stroke disorder"]]
 
     with patch(
         "indication_scout.agents.supervisor.candidate_dedup.merge_duplicate_diseases",
         new=AsyncMock(return_value=merge_result),
     ):
-        collapsed = await merge_mechanism_entries("bupropion", allowed, efo_ids, [])
+        collapsed = await merge_mechanism_entries("bupropion", allowed, efo_ids)
 
     assert collapsed == []
     assert allowed == {
@@ -408,7 +402,7 @@ async def test_mechanism_merge_keeps_all_candidates_when_merge_fails():
         "indication_scout.agents.supervisor.candidate_dedup.merge_duplicate_diseases",
         new=AsyncMock(side_effect=DataSourceError("llm", "unparseable response")),
     ):
-        collapsed = await merge_mechanism_entries("modafinil", allowed, efo_ids, [])
+        collapsed = await merge_mechanism_entries("modafinil", allowed, efo_ids)
 
     assert collapsed == []
     assert allowed == {

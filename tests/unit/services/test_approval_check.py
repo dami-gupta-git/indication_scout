@@ -784,9 +784,10 @@ async def test_bupropion_table_splits_single_drug_and_combination_entries(
     """Contrave (with naltrexone) and Auvelity (with dextromethorphan) are combination products: the single-drug lookup
     never sees them, and the combination lookup sees only them."""
     candidates = ["major depressive disorder", "obesity", "alzheimer disease"]
-    matcher = AsyncMock(return_value={"merge": {}, "remove": sorted(matched)})
+    matcher = AsyncMock(return_value=set(matched))
     with patch(
-        "indication_scout.services.disease_helper.merge_duplicate_diseases", new=matcher
+        "indication_scout.services.disease_helper.match_approved_indications",
+        new=matcher,
     ):
         result = await lookup(
             drug_name="bupropion",

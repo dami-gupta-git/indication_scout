@@ -21,6 +21,7 @@ from indication_scout.constants import (
 from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.models.model_chembl import ATCDescription
 from indication_scout.models.model_clinical_trials import SearchTrialsResult, Trial
+from indication_scout.models.model_disease import Disease
 from indication_scout.models.model_drug_profile import DrugProfile
 from indication_scout.models.model_evidence_summary import (
     EvidenceSummary,
@@ -3395,38 +3396,6 @@ def _make_open_targets_mock(raw: dict) -> AsyncMock:
     return mock_client
 
 
-async def test_get_drug_competitors_alias_in_removed_not_merged(tmp_path):
-    """When an alias appears in both merge values and remove, its data must not be merged in."""
-    raw = {
-        "diseases": {
-            "narcolepsy": {"competitor_a"},
-            "narcolepsy-cataplexy syndrome": {"competitor_b"},
-        },
-        "drug_indications": [],
-    }
-    merge_result = {
-        "merge": {"narcolepsy": ["narcolepsy-cataplexy syndrome"]},
-        "remove": ["narcolepsy-cataplexy syndrome"],
-    }
-    mock_client = _make_open_targets_mock(raw)
-
-    with (
-        patch(
-            "indication_scout.services.retrieval.OpenTargetsClient",
-            return_value=mock_client,
-        ),
-        patch(
-            "indication_scout.services.retrieval.merge_duplicate_diseases",
-            new=AsyncMock(return_value=merge_result),
-        ),
-    ):
-        result = await RetrievalService(tmp_path).get_drug_competitors("CHEMBL1")
-
-    assert "narcolepsy-cataplexy syndrome" not in result
-    assert "narcolepsy" in result
-    assert result["narcolepsy"] == {"competitor_a"}
-
-
 async def test_get_drug_competitors_filters_broad_canonical_after_merge(tmp_path):
     """A merge cannot recreate a generic candidate removed by the raw-data guard."""
     raw = {
@@ -3435,12 +3404,13 @@ async def test_get_drug_competitors_filters_broad_canonical_after_merge(tmp_path
             "arthralgia": {"competitor_b"},
             "psoriasis": {"competitor_c"},
         },
-        "drug_indications": [],
+        "disease_efo_ids": {
+            "myalgia": "HP_0003326",
+            "arthralgia": "HP_0002829",
+            "psoriasis": "MONDO_0005083",
+        },
     }
-    merge_result = {
-        "merge": {"pain": ["myalgia", "arthralgia"]},
-        "remove": [],
-    }
+    merge_result = [["pain", "myalgia", "arthralgia"]]
     mock_client = _make_open_targets_mock(raw)
 
     with (
@@ -3455,7 +3425,15 @@ async def test_get_drug_competitors_filters_broad_canonical_after_merge(tmp_path
     ):
         result = await RetrievalService(tmp_path).get_drug_competitors("CHEMBL1")
 
-    assert result == {"psoriasis": {"competitor_c"}}
+    assert result == [
+        Disease(
+            internal_id="C0003",
+            name="psoriasis",
+            ot_ids=["MONDO_0005083"],
+            aliases=[],
+            source="competitor",
+        )
+    ]
 
 
 async def test_get_drug_competitors_merge_retains_empty_competitor_set(tmp_path):
@@ -3466,17 +3444,14 @@ async def test_get_drug_competitors_merge_retains_empty_competitor_set(tmp_path)
             "sleep disorder alpha": set(),
             "sleep disorder beta": set(),
         },
-        "drug_indications": [],
-    }
-    merge_result = {
-        "merge": {
-            "canonical sleep disorder": [
-                "sleep disorder alpha",
-                "sleep disorder beta",
-            ]
+        "disease_efo_ids": {
+            "sleep disorder alpha": "MONDO_0000001",
+            "sleep disorder beta": "MONDO_0000002",
         },
-        "remove": [],
     }
+    merge_result = [
+        ["canonical sleep disorder", "sleep disorder alpha", "sleep disorder beta"]
+    ]
     mock_client = _make_open_targets_mock(raw)
 
     with (
@@ -3491,7 +3466,15 @@ async def test_get_drug_competitors_merge_retains_empty_competitor_set(tmp_path)
     ):
         result = await RetrievalService(tmp_path).get_drug_competitors("CHEMBL1")
 
-    assert result == {"canonical sleep disorder": set()}
+    assert result == [
+        Disease(
+            internal_id="C0003",
+            name="canonical sleep disorder",
+            ot_ids=["MONDO_0000001", "MONDO_0000002"],
+            aliases=["sleep disorder alpha", "sleep disorder beta"],
+            source="competitor",
+        )
+    ]
     assert cache_get(
         "disease_aliases",
         {"chembl_id": "CHEMBL1", "disease": "canonical sleep disorder"},
@@ -3925,3 +3908,150 @@ async def test_synthesize_caps_strength_by_independent_trials(
 
     assert result.strength == expected
     assert write_text.await_args.args[2] == expected
+
+
+async def test_get_drug_competitors_carries_ids_through_merge(tmp_path):
+    """A merged disease holds the IDs of every disease folded into it; a renamed one keeps the ID it came from."""
+    raw = {
+        "diseases": {
+            "acquired polycythemia vera": {"ruxolitinib"},
+            "multiple myeloma": {"daratumumab", "lenalidomide"},
+            "plasma cell myeloma": {"bortezomib"},
+            "vitiligo": {"ritlecitinib"},
+        },
+        "disease_efo_ids": {
+            "acquired polycythemia vera": "MONDO_0009891",
+            "multiple myeloma": "HP_0006775",
+            "plasma cell myeloma": "MONDO_0009693",
+            "vitiligo": "MONDO_0008661",
+        },
+    }
+    merge_result = [
+        ["polycythemia vera", "acquired polycythemia vera"],
+        ["multiple myeloma", "plasma cell myeloma"],
+    ]
+    mock_client = _make_open_targets_mock(raw)
+
+    with (
+        patch(
+            "indication_scout.services.retrieval.OpenTargetsClient",
+            return_value=mock_client,
+        ),
+        patch(
+            "indication_scout.services.retrieval.merge_duplicate_diseases",
+            new=AsyncMock(return_value=merge_result),
+        ),
+    ):
+        result = await RetrievalService(tmp_path).get_drug_competitors("CHEMBL1")
+
+    # Ranked by pooled rival-drug count: multiple myeloma 3, then the two with 1 in list order.
+    assert result == [
+        Disease(
+            internal_id="C0002",
+            name="multiple myeloma",
+            ot_ids=["HP_0006775", "MONDO_0009693"],
+            aliases=["plasma cell myeloma"],
+            source="competitor",
+        ),
+        Disease(
+            internal_id="C0004",
+            name="vitiligo",
+            ot_ids=["MONDO_0008661"],
+            aliases=[],
+            source="competitor",
+        ),
+        Disease(
+            internal_id="C0005",
+            name="polycythemia vera",
+            ot_ids=["MONDO_0009891"],
+            aliases=["acquired polycythemia vera"],
+            source="competitor",
+        ),
+    ]
+
+
+async def test_get_drug_competitors_merges_on_recorded_pairs_only_when_every_pair_is_recorded(
+    tmp_path,
+):
+    """A recorded pair merges two diseases the model did not group this run. A third disease recorded as the same as
+    only one of them stays separate: a single shared link never chains it in."""
+    from indication_scout.services.disease_helper import save_same_diseases
+
+    raw = {
+        "diseases": {
+            "multiple myeloma": {"daratumumab", "lenalidomide"},
+            "plasma cell myeloma": {"bortezomib"},
+            "plasmacytoma": {"isatuximab"},
+        },
+        "disease_efo_ids": {
+            "multiple myeloma": "HP_0006775",
+            "plasma cell myeloma": "MONDO_0009693",
+            "plasmacytoma": "MONDO_0002271",
+        },
+    }
+    save_same_diseases(["HP_0006775", "MONDO_0009693"], tmp_path)
+    save_same_diseases(["MONDO_0009693", "MONDO_0002271"], tmp_path)
+    mock_client = _make_open_targets_mock(raw)
+
+    with (
+        patch(
+            "indication_scout.services.retrieval.OpenTargetsClient",
+            return_value=mock_client,
+        ),
+        patch(
+            "indication_scout.services.retrieval.merge_duplicate_diseases",
+            new=AsyncMock(return_value=[]),
+        ),
+    ):
+        result = await RetrievalService(tmp_path).get_drug_competitors("CHEMBL1")
+
+    assert result == [
+        Disease(
+            internal_id="C0001",
+            name="multiple myeloma",
+            ot_ids=["HP_0006775", "MONDO_0009693"],
+            aliases=["plasma cell myeloma"],
+            source="competitor",
+        ),
+        Disease(
+            internal_id="C0003",
+            name="plasmacytoma",
+            ot_ids=["MONDO_0002271"],
+            aliases=[],
+            source="competitor",
+        ),
+    ]
+
+
+async def test_get_drug_competitors_records_model_groups_as_pairs(tmp_path):
+    """Each group the model returns is recorded as same-disease pairs by Open Targets ID."""
+    from indication_scout.services.disease_helper import load_same_diseases
+
+    raw = {
+        "diseases": {
+            "narcolepsy": {"modafinil"},
+            "narcolepsy-cataplexy syndrome": {"sodium oxybate"},
+        },
+        "disease_efo_ids": {
+            "narcolepsy": "MONDO_0021107",
+            "narcolepsy-cataplexy syndrome": "MONDO_0016158",
+        },
+    }
+    mock_client = _make_open_targets_mock(raw)
+
+    with (
+        patch(
+            "indication_scout.services.retrieval.OpenTargetsClient",
+            return_value=mock_client,
+        ),
+        patch(
+            "indication_scout.services.retrieval.merge_duplicate_diseases",
+            new=AsyncMock(
+                return_value=[["narcolepsy", "narcolepsy-cataplexy syndrome"]]
+            ),
+        ),
+    ):
+        await RetrievalService(tmp_path).get_drug_competitors("CHEMBL1")
+
+    assert load_same_diseases("MONDO_0021107", tmp_path) == {"MONDO_0016158"}
+    assert load_same_diseases("MONDO_0016158", tmp_path) == {"MONDO_0021107"}

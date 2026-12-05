@@ -1018,3 +1018,39 @@ async def test_synthesize_merges_same_trial_reports_only(svc):
     assert summary.contaminated_pmids == []
     assert summary.screened_not_selected_pmids == []
     assert "39848268" not in summary.supporting_pmids + summary.contradicting_pmids
+
+
+async def test_get_drug_competitors_returns_merged_diseases_with_their_ids(svc):
+    """Bupropion's competitor list: "narcolepsy-cataplexy syndrome" is folded into "narcolepsy", which keeps both Open
+    Targets IDs; every disease has an ID, and the list is ranked by pooled rival-drug count."""
+    from indication_scout.data_sources.open_targets import OpenTargetsClient
+    from indication_scout.models.model_disease import Disease
+    from indication_scout.services.retrieval import rival_drugs
+
+    diseases = await svc.get_drug_competitors("CHEMBL894")
+
+    [narcolepsy] = [d for d in diseases if d.name == "narcolepsy"]
+    assert narcolepsy == Disease(
+        internal_id="C0018",
+        name="narcolepsy",
+        ot_ids=["MONDO_0021107", "MONDO_0016158"],
+        aliases=["narcolepsy-cataplexy syndrome"],
+        source="competitor",
+    )
+    assert "narcolepsy-cataplexy syndrome" not in [d.name for d in diseases]
+    assert all(d.ot_ids for d in diseases)
+    assert len(diseases) == get_settings().competitor_candidate_cap
+
+    async with OpenTargetsClient(cache_dir=svc.cache_dir) as client:
+        raw = await client.get_drug_competitors("CHEMBL894")
+    assert sorted(rival_drugs(narcolepsy, raw)) == [
+        "amphetamine",
+        "armodafinil",
+        "dextroamphetamine",
+        "mazindol",
+        "methylphenidate",
+        "modafinil",
+        "reboxetine",
+    ]
+    counts = [len(rival_drugs(d, raw)) for d in diseases]
+    assert counts == sorted(counts, reverse=True)

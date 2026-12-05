@@ -587,7 +587,7 @@ def build_supervisor_tools(
         intake = await _get_drug_intake(drug_name)
         chembl_id = intake.chembl_id
         competitors = await svc.get_drug_competitors(chembl_id, date_before=date_before)
-        diseases = list(competitors.keys())
+        diseases = [d.name for d in competitors]
 
         entry = _ensure_drug_entry(drug_name)
 
@@ -815,7 +815,6 @@ def build_supervisor_tools(
             drug_name,
             allowed_diseases,
             allowed_efo_ids,
-            list(_ensure_drug_entry(drug_name)["approved_indications"]),
         )
         if merged_by_llm:
             _log_disease_banner(

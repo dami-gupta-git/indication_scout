@@ -209,7 +209,6 @@ async def test_get_drug_competitors_returns_raw_diseases(tmp_path):
 
     assert "narcolepsy" in result["diseases"]
     assert "narcolepsy-cataplexy syndrome" in result["diseases"]
-    assert result["drug_indications"] == []
 
 
 async def test_get_drug_competitors_groups_by_disease_id(tmp_path):

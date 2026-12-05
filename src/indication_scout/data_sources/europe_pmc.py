@@ -1,8 +1,8 @@
 """Europe PMC API client.
 
 Two uses: citation counts for ranking adverse-event literature (PubMed's relevance sort buries landmark safety papers;
-see AE_TOP_CITED / pubmed_ae.py), and drug-scoped literature retrieval for candidate-indication sourcing (see
-design_europe_pmc.md).
+see AE_TOP_CITED / pubmed_ae.py), and drug-scoped literature retrieval (its candidate-indication use is on the
+europe-pmc-condition-candidates branch).
 """
 
 from __future__ import annotations

@@ -303,8 +303,8 @@ async def get_approved_indications(
 
     Combination-product entries (`combination_with`) are excluded; get_combination_only_indications reports those.
 
-    Matching uses the same LLM disease matcher as the competitor merge (`merge_duplicate_diseases` REMOVE): a candidate
-    is dropped only when it is the SAME clinical condition as a pre-cutoff approved indication. This avoids the
+    Matching uses the LLM disease matcher (`match_approved_indications`): a candidate is dropped only when it is the
+    SAME clinical condition as a pre-cutoff approved indication. This avoids the
     substring trap where a broader or sibling candidate ("leukemia") was stripped because it shares a substring with a
     more specific approved indication ("chronic myeloid leukemia"). Subtype/parent and same-category pairs stay separate.
 
@@ -377,14 +377,10 @@ async def _match_table_entries(
     if not pre_cutoff_diseases:
         return set()
 
-    # LLM equivalence: REMOVE returns candidates that are the SAME condition as a pre-cutoff approved indication.
-    from indication_scout.services.disease_helper import merge_duplicate_diseases
+    # LLM equivalence: the candidates that are the SAME condition as a pre-cutoff approved indication.
+    from indication_scout.services.disease_helper import match_approved_indications
 
-    merge_result = await merge_duplicate_diseases(
-        candidate_diseases, pre_cutoff_diseases
-    )
-    removed_lower = {r.lower().strip() for r in merge_result.get("remove", [])}
-    return {c for c in candidate_diseases if c.lower().strip() in removed_lower}
+    return await match_approved_indications(candidate_diseases, pre_cutoff_diseases)
 
 
 def list_approved_indications_at(

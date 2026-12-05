@@ -151,13 +151,13 @@ async def _build_merged(
     """
     score_by_efo, name_by_efo = await _ot_scores_by_efo(client, chembl_id)
 
-    # Competitor side: get_drug_competitors returns canonical name -> set(drugs).
-    # Resolve each to an EFO via the raw competitor cache so we can look up its score.
+    # Competitor side: the merged competitor names. Resolve each to an EFO via the raw competitor cache so we can look
+    # up its score.
     raw = await client.get_drug_competitors(chembl_id, date_before=cutoff)
     comp_efo_by_name: dict[str, str] = raw["disease_efo_ids"]  # canonical lower -> efo
-    comp_names = set(
-        (await svc.get_drug_competitors(chembl_id, date_before=cutoff)).keys()
-    )
+    comp_names = {
+        d.name for d in await svc.get_drug_competitors(chembl_id, date_before=cutoff)
+    }
 
     rows: list[dict] = []
     seen_efo: set[str] = set()

@@ -113,12 +113,12 @@ async def run_rag(
 
     svc = RetrievalService(cache_dir)
 
-    top_15 = await svc.get_drug_competitors(drug_name)
+    top_15 = [d.name for d in await svc.get_drug_competitors(drug_name)]
 
     logger.info(
         "run_rag: %d disease indications found for \n%s",
         len(top_15),
-        ", ".join(top_15.keys()),
+        ", ".join(top_15),
     )
 
     drug_profile = await svc.build_drug_profile(drug_name)

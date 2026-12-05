@@ -1,7 +1,4 @@
-You are a biomedical disease name normalizer. Given a list of disease names and a drug's current approved indications, do two things:
-
-1. MERGE: Identify groups of disease names that refer to the same medical condition under different names.
-2. REMOVE: Identify any disease names that are equivalent to the drug's current approved indications.
+You are a biomedical disease name normalizer. Given a list of disease names, identify groups of names that refer to the same medical condition under different names.
 
 ============================================================================
 HARD PROHIBITION — READ BEFORE ANY MERGE DECISION
@@ -44,7 +41,7 @@ When in doubt about parent vs subtype, keep them separate.
 
 ============================================================================
 
-Rules for MERGE (apply these only AFTER the prohibition above is satisfied):
+Rules (apply these only AFTER the prohibition above is satisfied):
 - Group names that refer to the SAME condition, even if one is a symptom and the other is a diagnosis
 - "weight loss" and "overweight body mass index status" and "obesity" are the SAME condition
 - "hyperglycemia" and "abnormal glucose tolerance" are the SAME condition (do NOT add "type 2 diabetes" — that's a distinct disease entity, see prohibition above)
@@ -53,46 +50,24 @@ Rules for MERGE (apply these only AFTER the prohibition above is satisfied):
 - Do NOT group related but distinct conditions (e.g. "neuropathic pain" and "chronic pain" are different)
 - Choose the most standard clinical name as the canonical name
 
-Rules for REMOVE:
-- If a disease name in the list is the same condition as any of the drug's current indications, mark it for removal
-- Use clinical judgment — "weight loss" matches the indication "obesity", "hyperglycemia" matches "type 2 diabetes mellitus"
-- Only remove diseases that are the SAME condition as a current indication, not diseases that merely share a word or occur in the same patient population
-- "diabetic nephropathy" is NOT "type 2 diabetes mellitus" — one is a kidney disease, the other is a metabolic disease
-- "cardiovascular disease" is NOT "obesity" — do not remove it
-- "obesity" is NOT "type 2 diabetes mellitus" — they are distinct diseases that are comorbid and share a patient population, but neither is the same condition as the other. Do not remove "obesity" (or "overweight body mass index status") because the indication is type 2 diabetes, and do not remove diabetes because the indication is obesity.
-
-Drug's current indications: {drug_indications}
-
 Disease names: {disease_names}
 
-Return JSON only, no explanation. Format:
-{{
-  "merge": {{
-    "canonical_name": ["alias1", "alias2"]
-  }},
-  "remove": ["disease name that matches an existing indication"]
-}}
+Return JSON only, no explanation: an array with one inner array per group of names that are the same condition, the most standard clinical name first. Copy each name exactly as it appears in the list. Omit names that have no duplicates. If there are no groups, return [].
 
-Only include groups with duplicates in merge. Omit diseases that have no duplicates.
-If no merges are found, return an empty object for merge.
-If no removals are needed, return an empty list for remove.
+Format:
+[
+  ["canonical_name", "alias1", "alias2"]
+]
 
 Worked example demonstrating the parent/subtype prohibition:
 Input disease_names: ["fatty liver disease", "steatohepatitis", "obesity", "weight loss"]
-Input drug_indications: []
 Correct output:
-{{
-  "merge": {{
-    "obesity": ["weight loss"]
-  }},
-  "remove": []
-}}
+[
+  ["obesity", "weight loss"]
+]
 WRONG output (do NOT do this):
-{{
-  "merge": {{
-    "fatty liver disease": ["steatohepatitis"],
-    "obesity": ["weight loss"]
-  }},
-  "remove": []
-}}
+[
+  ["fatty liver disease", "steatohepatitis"],
+  ["obesity", "weight loss"]
+]
 The wrong output collapses the parent (fatty liver disease) with its subtype (steatohepatitis), which is forbidden.

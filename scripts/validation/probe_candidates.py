@@ -68,7 +68,7 @@ async def main() -> None:
 
     # Final merged competitor candidate list — what find_candidates seeds from.
     merged = await svc.get_drug_competitors(chembl_id, date_before=cutoff)
-    candidates = sorted(merged.keys())
+    candidates = sorted(d.name for d in merged)
     print(f"\nMerged competitor candidates ({len(candidates)}):")
     for c in candidates:
         print(f"  - {c}")

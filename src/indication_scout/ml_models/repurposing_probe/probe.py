@@ -45,8 +45,9 @@ from sklearn.model_selection import LeaveOneGroupOut
 from sklearn.preprocessing import StandardScaler
 
 from indication_scout.data_sources.base_client import DataSourceError
+from indication_scout.data_sources.open_targets import OpenTargetsClient
 from indication_scout.models.model_drug_profile import DrugProfile
-from indication_scout.services.retrieval import RetrievalService
+from indication_scout.services.retrieval import RetrievalService, rival_drugs
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("repurposing_probe")
@@ -129,12 +130,16 @@ async def _competitors_by_chembl(
     for chembl in chembl_ids:
         try:
             competitors = await service.get_drug_competitors(chembl)
+            async with OpenTargetsClient(cache_dir=CACHE) as client:
+                raw = await client.get_drug_competitors(chembl)
         except DataSourceError as exc:
             log.warning("competitors unavailable for %s: %s", chembl, exc)
             continue
         out[chembl] = {
-            _norm(disease): [_norm(drug) for drug in drugs]
-            for disease, drugs in competitors.items()
+            _norm(disease.name): [
+                _norm(drug) for drug in sorted(rival_drugs(disease, raw))
+            ]
+            for disease in competitors
         }
     return out
 

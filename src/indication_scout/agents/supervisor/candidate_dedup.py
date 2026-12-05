@@ -318,7 +318,6 @@ async def merge_mechanism_entries(
     drug_name: str,
     allowed_diseases: dict[str, tuple[str, DiseaseSource]],
     allowed_efo_ids: dict[str, str],
-    approved_indications: list[str],
 ) -> list[tuple[str, str]]:
     """Ask the merge LLM to fold mechanism-route names into an existing candidate under another name.
 
@@ -329,8 +328,7 @@ async def merge_mechanism_entries(
     Only groups with at least one mechanism-sourced entry are applied; competitor names were decided upstream. The
     survivor is the non-mechanism entry when the group has one.
 
-    The merge result's `remove` list is ignored (both routes already filter approved indications upstream). A merge
-    failure leaves every candidate in place, at the cost of a duplicate name.
+    A merge failure leaves every candidate in place, at the cost of a duplicate name.
     """
     mechanism_keys = {
         key for key, (_, source) in allowed_diseases.items() if source == "mechanism"
@@ -340,7 +338,7 @@ async def merge_mechanism_entries(
 
     names = [name for name, _ in allowed_diseases.values()]
     try:
-        result = await merge_duplicate_diseases(names, approved_indications)
+        result = await merge_duplicate_diseases(names)
     except DataSourceError as e:
         logger.warning(
             "merge_mechanism_entries: merge failed for drug=%r (%d candidates): %s — keeping all candidates",
@@ -351,12 +349,8 @@ async def merge_mechanism_entries(
         return []
 
     collapsed: list[tuple[str, str]] = []
-    for canonical, aliases in result["merge"].items():
-        keys = [
-            k
-            for k in [canonical.lower().strip(), *[a.lower().strip() for a in aliases]]
-            if k in allowed_diseases
-        ]
+    for group in result:
+        keys = [k for k in (n.lower().strip() for n in group) if k in allowed_diseases]
         keys = list(dict.fromkeys(keys))
         if len(keys) < 2 or not any(k in mechanism_keys for k in keys):
             continue
