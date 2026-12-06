@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     # The approved-use trial check runs on this model, not small_llm_model: Sonnet 4.6 flipped its verdict on STEP-HFpEF
     # between runs; Opus 5.5 answered the same on every repeat over the cached cases (2026-12-03).
     approved_subtype_llm_model: str = "claude-opus-5-5"
+    # The per-candidate FDA approval mapping runs on this model: Sonnet 4.6 labelled semaglutide's myocardial infarction
+    # and stroke "none" against the MACE risk-reduction indication; Opus 5.5 applied the prompt's risk-reduction rule
+    # (2026-12-06).
+    approval_llm_model: str = "claude-opus-5-5"
     embedding_model: str = "FremyCompany/BioLORD-2023"
 
     # App Settings

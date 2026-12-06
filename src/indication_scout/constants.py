@@ -708,8 +708,9 @@ CURATED_FDA_APPROVED_CANDIDATES: dict[str, list[str]] = {
     # Bupropion — smoking-cessation lives on Bupropion Hydrochloride SR
     # labels (the discontinued Zyban brand has been pulled from openFDA).
     # The SR labels share generic_name with XL/IR labels, so per-alias top-5
-    # queries return MDD-only XL labels and miss SR.
-    "bupropion": ["smoking cessation", "nicotine dependence"],
+    # queries return MDD-only XL labels and miss SR. "depressive disorder" is the umbrella of approved MDD in practice;
+    # Opus 5.5 reads it as a broader category (dysthymia) and keeps it.
+    "bupropion": ["smoking cessation", "nicotine dependence", "depressive disorder"],
     # Mebendazole — pinworm (enterobiasis) is on Vermox/Emverm; openFDA's
     # top-N may return formulations that don't carry the indication text.
     "mebendazole": ["enterobiasis"],

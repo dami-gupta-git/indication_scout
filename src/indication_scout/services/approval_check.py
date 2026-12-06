@@ -172,8 +172,10 @@ def _drug_approval_path(drug_name: str, cache_dir: Path) -> Path:
     (e.g. "5-FU" vs "5_FU") and to handle empty slugs.
     """
     slug = _SLUG_RE.sub("_", drug_name.lower()).strip("_")
-    # Fold the LLM model into the key: verdicts are LLM-generated, so a model change must not serve stale ones.
-    keyed = f"{drug_name}\x00{_settings.llm_model}"
+    # Fold the LLM model and the prompt template into the key: verdicts are LLM-generated, so a model or prompt change
+    # must not serve stale ones.
+    template = (_PROMPTS_DIR / "extract_fda_approval_single.txt").read_text()
+    keyed = f"{drug_name}\x00{prompt_fingerprint(_settings.approval_llm_model, '', template)}"
     suffix = hashlib.sha256(keyed.encode()).hexdigest()[:8]
     stem = f"{slug}_{suffix}" if slug else suffix
     return cache_dir / _DRUG_APPROVAL_NS / f"{stem}.json"
@@ -756,7 +758,7 @@ async def get_fda_approved_disease_mapping(
         candidate_diseases=json.dumps(still_missing),
     )
 
-    response = await query_llm(prompt)
+    response = await query_llm(prompt, model=_settings.approval_llm_model)
     parsed = parse_last_json_object(response)
 
     if parsed is None:

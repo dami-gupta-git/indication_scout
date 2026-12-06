@@ -282,12 +282,39 @@ async def test_mapping_judged_none_is_cached_and_not_unresolved(tmp_path):
     )
     first = await _run_mapping(tmp_path, patches, ["raynaud disease"])
     assert first == {"raynaud disease": "none"}
+    assert llm_mock.await_args.kwargs["model"] == "claude-opus-5-5"
     assert _cached_labels(tmp_path)["raynaud disease"]["label"] == "none"
 
     patches2, llm_mock2, _ = _mapping_patches(label_texts=[], llm_response="unused")
     second = await _run_mapping(tmp_path, patches2, ["raynaud disease"])
     assert second == {"raynaud disease": "none"}  # served from the per-drug cache
     llm_mock2.assert_not_awaited()
+
+
+async def test_mapping_rejudges_cached_verdicts_after_a_prompt_edit(
+    tmp_path, monkeypatch
+):
+    from indication_scout.services import approval_check
+
+    answer = json.dumps(
+        {"raynaud disease": {"reason": "not on the label", "label": "none"}}
+    )
+    labels = ["INDICATIONS AND USAGE REVATIO is indicated for PAH"]
+    patches, llm_mock, _ = _mapping_patches(label_texts=labels, llm_response=answer)
+    await _run_mapping(tmp_path, patches, ["raynaud disease"])
+    assert llm_mock.await_count == 1
+
+    edited = tmp_path / "prompts"
+    edited.mkdir()
+    original = (
+        approval_check._PROMPTS_DIR / "extract_fda_approval_single.txt"
+    ).read_text()
+    (edited / "extract_fda_approval_single.txt").write_text(original + " ")
+    monkeypatch.setattr(approval_check, "_PROMPTS_DIR", edited)
+    patches2, llm_mock2, _ = _mapping_patches(label_texts=labels, llm_response=answer)
+    result = await _run_mapping(tmp_path, patches2, ["raynaud disease"])
+    assert result == {"raynaud disease": "none"}
+    assert llm_mock2.await_count == 1
 
 
 async def test_mapping_alias_lookup_failure_keeps_cached_verdicts_and_leaves_the_rest_unresolved(
