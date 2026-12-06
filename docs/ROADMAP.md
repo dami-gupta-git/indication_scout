@@ -132,9 +132,30 @@ fresh model answer, so deleting the stored pair would not hold.
 
 - The merge runs on Opus 4.6, which merged subtypes in `for_me/findings.md` 169. Test a stronger model or a tighter
   prompt on known parent and subtype pairs, with this one among them.
-- Metformin's golden stays on 2026-12-03 until this is fixed; pinning now would treat the loss as correct.
+- Metformin's golden was re-pinned on 2026-12-05 with the loss in it (investigation cap raised to 25); the spec notes it as
+  known wrong. Re-pin after the fix.
 
-## 9. Duplicated code in `src/indication_scout/` (2026-08-04, `/finddupes` scan)
+## 9. Final cards misread the evidence direction (2026-12-06)
+
+The November 29 precision review ([results/precision/four_drug_2026-11-29_top5_precision.md](../results/precision/four_drug_2026-11-29_top5_precision.md))
+found 19 of 20 leading candidates legitimate but only 11 of 20 cards accurate. Five of the nine failures report
+supportive evidence where a controlled trial was negative or null. Tracing the key negative papers through those five
+reports shows three separate causes. Retrieval itself is not the main one: six of the eight papers were in the
+retrieved pool and most were tagged contradicting.
+
+| Cause | Cases |
+|---|---|
+| The paper was read and tagged contradicting, but the synthesis verdict still reads "supports". For metformin × miscarriage, three randomized trials or meta-analyses against were outweighed by small observational studies and the null trial was explained away. For semaglutide × stroke, stroke prevention in type 2 diabetes (already on label) was pooled with acute-stroke treatment, whose only trial missed its primary endpoint (PMID 41392086). | semaglutide × stroke, metformin × miscarriage, bupropion × alcohol dependence |
+| The paper was in the retrieved pool but not in the shortlist the model reads: RELAX (PMID 23478662) and STEP-BD (PMID 17392295). | sildenafil × heart failure, bupropion × bipolar disorder |
+| The negative trial was retrieved from the registry and marked relevant (SilHF NCT01616381, STEP-BD NCT00012558, NCT03169244), but the trial check sees only phase and status. Nothing links a registry trial to its published result, so a completed negative trial reads as neutral or unknown. | sildenafil × heart failure, bupropion × bipolar disorder, bupropion × alcohol dependence |
+
+- [ ] Check the pattern across all ranked cards in the latest four reports before designing a fix.
+- [ ] Weigh evidence by study design in the synthesis, so randomized trials and meta-analyses outrank observational
+  studies, and keep prevention and treatment questions apart.
+- [ ] Make sure large controlled trials reach the literature shortlist.
+- [ ] Link registry trials to their published outcomes so a completed negative trial counts against the candidate.
+
+## 10. Duplicated code in `src/indication_scout/` (2026-08-04, `/finddupes` scan)
 
 | Location A | Location B | Overlap | Suggested fix |
 |---|---|---|---|

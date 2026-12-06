@@ -8,7 +8,11 @@
 # so STEP-HFpEF stays heart-failure evidence and the knee osteoarthritis trial NCT05064735 is no longer read as approved
 # obesity use), then 2026-12-05_13-11-35 (two investigation slots reserved for mechanism-only candidates: hyperlipidemia
 # is investigated and ranks near the bottom on one observational study, not pinned; hypertensive disorder is investigated
-# and dropped by the evidence gate). The pipeline-replay cassette predates the reserved slots and must be re-recorded.
+# and dropped by the evidence gate), then 2026-12-05_22-47-46 (investigation cap 16 -> 25: all earlier ranked diseases
+# kept, eight added). Known questionable in this golden, not pinned: myocardial infarction and hyperglycemia rank as
+# repurposing candidates though they sit close to the approved cardiovascular-risk and type 2 diabetes uses;
+# hyperinsulinemic hypoglycemia is an implausible target for a GLP-1 agonist; sleep apnea syndrome duplicates obstructive
+# sleep apnea syndrome. The pipeline-replay cassette predates the reserved slots and must be re-recorded.
 # Each assertion encodes a domain-meaningful invariant a regression must NOT flip.
 #
 # Anchors are pinned only where they held across ALL THREE post-fix 2026-09-10 runs (20:15, 20:22,

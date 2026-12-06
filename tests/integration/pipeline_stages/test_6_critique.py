@@ -17,7 +17,7 @@ _GOLD = (
     Path(__file__).parents[2]
     / "regression"
     / "gold_standard"
-    / "semaglutide_2026-12-05_13-11-35.json"
+    / "semaglutide_2026-12-05_22-47-46.json"
 )
 _DISEASES = [
     "alzheimer disease",

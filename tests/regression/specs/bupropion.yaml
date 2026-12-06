@@ -11,7 +11,10 @@
 # and parkinson disease falls from 9th to 41st in the competitor order, past the 16-slot investigation cap), then
 # 2026-12-05 to gold_standard/bupropion_2026-12-05_13-57-43.json (two investigation slots reserved for mechanism-only
 # candidates: obesity disorder is investigated and ranks 2nd on three placebo-controlled trials of bupropion alone; a
-# combination-only approval no longer demotes, and the card states the naltrexone combination approval). Each
+# combination-only approval no longer demotes, and the card states the naltrexone combination approval), then
+# 2026-12-05 to gold_standard/bupropion_2026-12-05_23-04-50.json (investigation cap 16 -> 25: all earlier ranked diseases
+# kept, three added; binge eating disorder is investigated again. Known questionable, not pinned: hypertensive disorder
+# reads moderate though bupropion can raise blood pressure). Each
 # assertion encodes a
 # domain-meaningful invariant — a fact about bupropion's evidence base that a regression must NOT
 # silently flip.

@@ -9,7 +9,11 @@
 # failure reads Phase 2/Phase 3 completed after the stage-floor fix; known gaps in that golden, not pinned: the
 # 50-trial enrollment cap drops previously relevant trials from insulin resistance, polycystic ovary syndrome and breast
 # cancer; three withdrawn trials count as relevant (miscarriage, infertility)), then 2026-12-04 to
-# gold_standard/metformin_2026-12-03_23-59-01.json (Open Targets 26.12; the approved-use trial check runs on Opus 5.5).
+# gold_standard/metformin_2026-12-03_23-59-01.json (Open Targets 26.12; the approved-use trial check runs on Opus 5.5),
+# then 2026-12-05 to gold_standard/metformin_2026-12-05_22-57-24.json (investigation cap 16 -> 25: eleven diseases added;
+# infertility joins infertility disorder. Known wrong in this golden, not pinned: prediabetes syndrome is merged into
+# impaired glucose tolerance, so its Diabetes Prevention Program evidence is missing; ROADMAP item 8. Increased body
+# weight duplicates obesity disorder).
 # Each assertion encodes a domain-meaningful invariant a regression must NOT flip.
 #
 # Shift at the 2026-12-04 Open Targets 26.12 re-pin: heart failure falls from 4th to 51st in the competitor order and
