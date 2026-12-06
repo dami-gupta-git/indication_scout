@@ -5,7 +5,7 @@ Per runbook row, runs `analyze_mechanism` and `find_candidates` with `date_befor
 The `#` column is the 1-based data-row index used by `--lines`.
 
 Rows with `accepted_ids` score by Open Targets ID, including IDs absorbed in a merge. Archive runs also accept
-one-to-one EFO to MONDO migrations from a pinned EMBL-EBI mapping. Other rows score by `indication` or an
+retired disease IDs that a pinned table maps to their current ID. Other rows score by `indication` or an
 `accepted` name (semicolon-separated), after lowercasing and trimming. The report also shows the name score from
 the same candidate list for comparison. A failed run scores ERROR.
 
@@ -14,8 +14,10 @@ Without output.md, writes the next free results/holdout_validation/validation_re
 
 Use --archive-root DIR to evaluate against the latest supported Open Targets release published strictly before
 each cutoff. Install the archive extra. Preserve the original Parquet layout under DIR/<release>/output/etl/parquet
-for 24.03, 24.06, and 24.09, and under DIR/25.09/output for 25.09. The reader requires the drug molecule,
-mechanism of action, target, disease, known drug, three indirect association datasets, and all evidence partitions.
+for legacy releases and under DIR/25.09/output for 25.09. Competitor discovery requires the drug molecule,
+mechanism of action, target, disease, and known drug datasets. Mechanism-capable releases additionally require
+the three indirect association datasets and all evidence partitions. Supported releases before 24.03 run
+competitor discovery only because their evidence lacks the direction-of-effect fields used by this benchmark.
 
 Run:
     MECHANISM_ASSOCIATIONS_PER_TARGET=30 CONSTANTS_FILE=.env.constants \\
@@ -62,7 +64,7 @@ logger = logging.getLogger("gen_seed_candidate_recall")
 VALIDATION_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = VALIDATION_DIR.parent.parent
 RESULTS_DIR = PROJECT_ROOT / "results" / "holdout_validation"
-EFO_MONDO_MIGRATIONS = VALIDATION_DIR / "efo_mondo_migrations.tsv"
+DISEASE_ID_MIGRATIONS = VALIDATION_DIR / "disease_id_migrations.tsv"
 EFO_MONDO_REVISION = "837eea05c6a6520e468c4058a1bffd783afc2939"
 
 
@@ -109,13 +111,13 @@ async def _merged_for_drug(
             archive=archive,
         )
         by_name = {t.name: t for t in tools}
-        mech = by_name["analyze_mechanism"]
-        find = by_name["find_candidates"]
+        seed_tools = [by_name["find_candidates"]]
+        if archive is None or archive.release.has_direction_of_effect:
+            seed_tools.insert(0, by_name["analyze_mechanism"])
 
         # Concurrent, like the ReAct loop; the mechanism gate enforces ordering.
         outputs = await asyncio.gather(
-            mech.ainvoke(_tool_call(mech, drug)),
-            find.ainvoke(_tool_call(find, drug)),
+            *(tool.ainvoke(_tool_call(tool, drug)) for tool in seed_tools),
             return_exceptions=True,
         )
         for output in outputs:
@@ -136,29 +138,34 @@ def _match_accepted(accepted: list[str], names: list[str]) -> int | None:
     return None
 
 
-def _load_efo_mondo_migrations() -> dict[str, str]:
-    """Load the one-to-one migrations distributed with this benchmark."""
+def _load_disease_id_migrations() -> dict[str, str]:
+    """Load the retired-to-current disease ID table distributed with this benchmark."""
     mappings: dict[str, str] = {}
-    with EFO_MONDO_MIGRATIONS.open(newline="", encoding="utf-8") as stream:
+    with DISEASE_ID_MIGRATIONS.open(newline="", encoding="utf-8") as stream:
         rows = csv.DictReader(
             (line for line in stream if not line.startswith("#")), delimiter="\t"
         )
         for row in rows:
-            efo, mondo = row["efo_id"], row["mondo_id"]
-            if (
-                not efo.startswith("EFO_")
-                or not mondo.startswith("MONDO_")
-                or efo in mappings
-                or mondo in mappings
-            ):
+            retired, current = row["retired_id"], row["current_id"]
+            if not retired or not current or retired == current or retired in mappings:
                 raise ValueError(
-                    f"Invalid or ambiguous disease ID migration {efo} to {mondo}"
+                    f"Invalid or ambiguous disease ID migration {retired} to {current}"
                 )
-            mappings[efo] = mondo
-            mappings[mondo] = efo
+            mappings[retired] = current
     if not mappings:
-        raise ValueError(f"No disease ID migrations in {EFO_MONDO_MIGRATIONS}")
+        raise ValueError(f"No disease ID migrations in {DISEASE_ID_MIGRATIONS}")
     return mappings
+
+
+def _current_id(disease_id: str, migrations: dict[str, str]) -> str:
+    """Follow retired-ID migrations to the ID in use today."""
+    seen = {disease_id}
+    while disease_id in migrations:
+        disease_id = migrations[disease_id]
+        if disease_id in seen:
+            raise ValueError(f"Cyclic disease ID migration through {disease_id}")
+        seen.add(disease_id)
+    return disease_id
 
 
 def _score_row(
@@ -178,10 +185,15 @@ def _score_row(
         for ot_id in candidate.ot_ids:
             if ot_id in accepted_ids:
                 return name_index, index, ot_id, None
+    # Two IDs match when both migrate to the same current ID, e.g. two retired EFO terms merged into one MONDO term.
+    accepted_current = {
+        _current_id(accepted, migrations): accepted for accepted in sorted(accepted_ids)
+    }
+    for index, candidate in enumerate(candidates):
         for ot_id in candidate.ot_ids:
-            equivalent = migrations.get(ot_id)
-            if equivalent in accepted_ids:
-                return name_index, index, ot_id, equivalent
+            accepted = accepted_current.get(_current_id(ot_id, migrations))
+            if accepted is not None:
+                return name_index, index, ot_id, accepted
     return name_index, None, None, None
 
 
@@ -244,15 +256,18 @@ def _ensure_header(cap: int, *, archive_mode: bool) -> None:
         "`Investigated` = yes when the matched candidate is one the fan-out would investigate: inside the "
         "investigation cap, or a mechanism-only candidate taking a reserved slot.",
         "",
-        "`Unavailable` indicates missing archive coverage. Recall at the investigation cap uses scored cases only.",
+        "`Unavailable` indicates missing archive coverage.",
         "",
     ]
     if archive_mode:
         lines.extend(
             [
-                "Archive scoring also accepts one-to-one EFO to MONDO migrations from the "
-                "[pinned EMBL-EBI table](https://github.com/EBISPOT/efo/blob/"
-                f"{EFO_MONDO_REVISION}/src/ontology/components/mondo_efo_mappings.tsv).",
+                "Archive scoring also accepts a retired disease ID whose current ID is accepted, using the "
+                f"`{DISEASE_ID_MIGRATIONS.name}` table built from the "
+                "[pinned EMBL-EBI EFO to MONDO mappings](https://github.com/EBISPOT/efo/blob/"
+                f"{EFO_MONDO_REVISION}/src/ontology/components/mondo_efo_mappings.tsv) "
+                "and the obsolete terms in the Open Targets 25.09 disease data.",
+                "`Competitor-only` identifies scored rows from an archive without direction-of-effect data.",
                 "",
             ]
         )
@@ -349,7 +364,7 @@ async def main() -> None:
         parser.error("--candidates-only requires --candidate-out")
     archive_mode = args.archive_root is not None
     migrations = (
-        _load_efo_mondo_migrations()
+        _load_disease_id_migrations()
         if archive_mode and not args.candidates_only
         else {}
     )
@@ -465,7 +480,7 @@ async def main() -> None:
 
     # One seed-phase run per distinct (drug, cutoff).
     cache: dict[tuple[str, str], list[Disease]] = {}
-    covered = hits_at_cap = unavailable = errors = 0
+    covered = unavailable = errors = 0
     try:
         for n, r in numbered:
             drug, indication, cutoff = (
@@ -509,7 +524,6 @@ async def main() -> None:
             merged = cache[key]
             name_idx, idx, matched_id, mapped_id = _score_row(r, merged, migrations)
             covered += 1
-            hits_at_cap += int(idx is not None and idx < cap)
             row = {
                 "n": n,
                 "drug": drug,
@@ -541,6 +555,8 @@ async def main() -> None:
             if matched_id is not None:
                 row["matched_id"] = matched_id
             notes = []
+            if release is not None and not release.has_direction_of_effect:
+                notes.append("Competitor-only (archive lacks direction-of-effect data)")
             if name_idx is None and idx is not None:
                 notes.append("Name miss → ID hit")
             elif name_idx is not None and idx is None:
@@ -560,8 +576,6 @@ async def main() -> None:
         f.write(
             f"\nScored cases {covered}. Archive unavailable {unavailable}. Errors {errors}.\n"
         )
-        recall = f"{hits_at_cap}/{covered}" if covered else "unavailable"
-        f.write(f"\nRecall at the investigation cap ({cap}) is {recall}.\n")
     logger.error("Wrote %s", OUT_MD)
 
 
