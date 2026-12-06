@@ -71,7 +71,7 @@ export function MechanismTab({
 
       {targets.length > 0 && (
         <>
-          <h4>Target profile</h4>
+          <h4>Target safety snapshot</h4>
           <p className="caption" style={{ marginBottom: 16 }}>
             The target most strongly linked to each top disease. LOEUF measures how well people tolerate losing one
             working copy of the gene: low values mean losing it is rarely seen, which can flag on-target safety risk for
@@ -79,7 +79,7 @@ export function MechanismTab({
           </p>
           <TargetProfiles targets={targets} />
 
-          <h4>Where the targets are expressed (GTEx)</h4>
+          <h4>Where the targets are expressed (GTEx: Genotype-Tissue Expression)</h4>
           <p className="caption" style={{ marginBottom: 16 }}>
             RNA level in healthy tissue, in transcripts per million (TPM): the highest tissue within each organ. Shading is
             relative within each target's column, so the darkest cells show where that target is most active. Hover a cell

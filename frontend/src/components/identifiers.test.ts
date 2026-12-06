@@ -16,13 +16,11 @@ describe("splitIdentifiers", () => {
     ]);
   });
 
-  it("splits out PMIDs, keeping the PMID prefix as text", () => {
+  it("splits out PMIDs, consuming the PMID prefix", () => {
     expect(splitIdentifiers("see PMID: 12345678 and PMID 9876543.")).toEqual([
       { kind: "text", value: "see " },
-      { kind: "text", value: "PMID: " },
       { kind: "pmid", value: "12345678" },
       { kind: "text", value: " and " },
-      { kind: "text", value: "PMID " },
       { kind: "pmid", value: "9876543" },
       { kind: "text", value: "." },
     ]);

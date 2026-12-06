@@ -2,7 +2,7 @@
 // key findings, supporting PMID links.
 
 import type { SupervisorOutput } from "../types";
-import { PmidLink } from "../components/links";
+import { LinkifiedText, PmidLink } from "../components/links";
 import { Markdown } from "../components/Markdown";
 
 export function LiteratureTab({
@@ -61,7 +61,11 @@ export function LiteratureTab({
                   ))}
                 </ul>
               ) : (
-                lit.indication_harm_summary && <p>{lit.indication_harm_summary}</p>
+                lit.indication_harm_summary && (
+                  <p>
+                    <LinkifiedText text={lit.indication_harm_summary} />
+                  </p>
+                )
               )}
               {lit.indication_harm_findings.length === 0 && lit.indication_harm_pmids.length > 0 && (
                 <p className="pmid-list">
@@ -88,7 +92,9 @@ export function LiteratureTab({
               <h4>Key findings</h4>
               <ul>
                 {lit.key_findings.map((f, i) => (
-                  <li key={i}>{f}</li>
+                  <li key={i}>
+                    <LinkifiedText text={f} />
+                  </li>
                 ))}
               </ul>
             </>
