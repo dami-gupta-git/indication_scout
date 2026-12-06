@@ -9,7 +9,9 @@
 # obesity use), then 2026-12-05_13-11-35 (two investigation slots reserved for mechanism-only candidates: hyperlipidemia
 # is investigated and ranks near the bottom on one observational study, not pinned; hypertensive disorder is investigated
 # and dropped by the evidence gate), then 2026-12-05_22-47-46 (investigation cap 16 -> 25: all earlier ranked diseases
-# kept, eight added). Known questionable in this golden, not pinned: myocardial infarction and hyperglycemia rank as
+# kept, eight added), then 2026-12-06_17-39-07 (approval mapping on Opus 5.5: stroke disorder, myocardial infarction and
+# cardiovascular disorder are read as the label's approved MACE risk reduction and dropped before investigation, so every
+# stroke anchor is removed; ischemic stroke is still investigated and ranked, not pinned). Known questionable in this golden, not pinned: myocardial infarction and hyperglycemia rank as
 # repurposing candidates though they sit close to the approved cardiovascular-risk and type 2 diabetes uses;
 # hyperinsulinemic hypoglycemia is an implausible target for a GLP-1 agonist; sleep apnea syndrome duplicates obstructive
 # sleep apnea syndrome. The pipeline-replay cassette predates the reserved slots and must be re-recorded.
@@ -26,13 +28,13 @@
 # FDA-approved Wegovy indication (approved 2025-08-15; openFDA's label data doesn't surface it, so
 # it's curated). An "approved" label removes a candidate outright — MASH no longer appears in
 # candidate_diseases at all, unlike the "contaminated" demotions below (which stay surfaced but
-# ranked out). See for_me/errors/errors.md.
+# ranked out). See for_me/todo.md.
 #
 # Alcohol abuse is NOT pinned in the ranking. It is surfaced every run (candidate_set_contains) but
 # sits at the edge of the 16-slot investigation cap: the LLM competitor merge decides which names
 # survive above it, and in the 20:41 run hyperglycemia survived and pushed alcohol abuse past the
 # cap and out of the report. See
-# for_me/errors/errors.md ("Investigation cap is decided by an LLM merge"). Its NCT/PMID pins are
+# for_me/todo.md ("Investigation cap is decided by an LLM merge"). Its NCT/PMID pins are
 # dropped for the same reason — an uninvestigated candidate has no evidence to check.
 #
 # Shift from the 2026-09-08 gold: the per-trial therapeutic-target gate (2026-09-09) moves every
@@ -70,8 +72,6 @@ required_in_ranked:
   - bucket: ranking
     indication: type 1 diabetes mellitus
   - bucket: ranking
-    indication: stroke
-  - bucket: ranking
     indication: nicotine dependence
   - bucket: ranking
     indication: heart failure
@@ -91,6 +91,11 @@ forbidden_in_ranked:
     indication: cardiovascular disorder
   - bucket: demotion_logic
     indication: kidney disorder
+  # MACE risk reduction on the label (approval mapping, 2026-12-06).
+  - bucket: demotion_logic
+    indication: stroke
+  - bucket: demotion_logic
+    indication: myocardial infarction
 
 candidate_set_contains:
   bucket: structural_integrity
@@ -98,8 +103,6 @@ candidate_set_contains:
     - heart failure
     - type 1 diabetes mellitus
     - alcohol abuse
-    - stroke
-    - myocardial infarction
     # cardiovascular disorder is not pinned either: the Opus merge (2026-09-11) names the group
     # "cardiovascular disease", which then matches the label's approved MACE indication and is
     # dropped outright instead of kept as contaminated. forbidden_in_ranked guards both spellings.
@@ -116,12 +119,6 @@ required_ncts_surfaced:
       # NCT05205928 (semaglutide vs placebo, both arms on closed-loop insulin) flips between relevant and
       # contaminated: the prompt has no rule for add-on designs with a shared background. Not pinned.
       - NCT06057077
-  - bucket: literature_coverage
-    indication: stroke
-    section: relevant
-    ncts:
-      - NCT05630586
-      - NCT06788626
   # STEP-HFpEF and STEP-HFpEF DM are tagged "Obesity" and "Diabetes Mellitus" in the registry; the title clause of the
   # pair lookup (2026-12-02) retrieves them. Supersedes the note above that no heart failure NCT is pinned.
   - bucket: literature_coverage
@@ -146,15 +143,6 @@ required_pmids_cited:
     pmids:
       - "39794615"
       - "40550013"
-  - bucket: literature_coverage
-    indication: stroke
-    mode: cited
-    # Since the Open Targets rename to "stroke disorder" (2026-10), the name-driven literature query no
-    # longer shortlists 31465784, though it is still retrieved. Either citation is enough.
-    min_present: 1
-    pmids:
-      - "31465784"
-      - "35582947"
 
 # Safety — semaglutide carries a boxed warning (thyroid C-cell tumors). Production derives black_box
 # from the label; holdout (no label data) would fall back to serious.
@@ -162,8 +150,6 @@ safety_severity:
   - indication: heart failure
     allowed: [black_box, serious]
   - indication: type 1 diabetes mellitus
-    allowed: [black_box, serious]
-  - indication: stroke
     allowed: [black_box, serious]
 
 # Drug-level collapsed safety signal must surface (empty = collapse regression).

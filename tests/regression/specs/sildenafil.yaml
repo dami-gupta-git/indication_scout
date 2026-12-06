@@ -17,7 +17,11 @@
 # (NCT00492531, sickle cell disease; NCT05201144, newborns with diaphragmatic hernia) as evidence, and its closure rests
 # on the first; the trial-target check accepts pulmonary hypertension under the "hypertensive disorder" umbrella. Then
 # 2026-12-05 to gold_standard/sildenafil_2026-12-05_23-01-50.json (investigation cap 16 -> 25: all earlier ranked diseases
-# kept, seven added). Each
+# kept, seven added), then 2026-12-06 to gold_standard/sildenafil_2026-12-06_18-13-54.json (approval mapping on Opus
+# 5.5: hypertensive disorder is read as a parent of the approved pulmonary arterial hypertension use and is no longer
+# investigated, which removes the known-wrong entry above; ureterolithiasis takes its slot). Known questionable in this
+# golden, not pinned: ureterolithiasis ranks 14th on one Phase 4 trial of unknown status and class-level literature
+# only. Each
 # assertion encodes a domain-meaningful invariant a regression must NOT flip.
 #
 # Shift at the 2026-12-03 Open Targets 26.12 re-pin: 26.12 drops infertility, stroke and coronary artery disorder from

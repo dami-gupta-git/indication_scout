@@ -17,12 +17,12 @@ _GOLD = (
     Path(__file__).parents[2]
     / "regression"
     / "gold_standard"
-    / "semaglutide_2026-12-05_22-47-46.json"
+    / "semaglutide_2026-12-06_17-39-07.json"
 )
 _DISEASES = [
     "alzheimer disease",
     "type 1 diabetes mellitus",
-    "stroke disorder",
+    "ischemic stroke",
     "heart failure",
 ]
 # Contradicts the authoritative FACT for type 1 diabetes (active Phase 3: NCT06894784, NCT06387199).

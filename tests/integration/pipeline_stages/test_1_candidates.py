@@ -24,8 +24,6 @@ _tc_id = itertools.count()
 _REQUIRED = {
     "heart failure": {"MONDO_0005252"},
     "type 1 diabetes mellitus": {"MONDO_0005147"},
-    "myocardial infarction": {"MONDO_0005068"},
-    "stroke disorder": {"MONDO_0005098"},
     "alcohol abuse or dependence": {"MONDO_0002046", "MONDO_0007079"},
 }
 
@@ -37,6 +35,8 @@ _APPROVED = {
     "MONDO_0005139": "morbid obesity",
     "MONDO_0005300": "chronic kidney disease",
     "MONDO_0007027": "metabolic dysfunction-associated steatohepatitis",
+    "MONDO_0005068": "myocardial infarction",
+    "MONDO_0005098": "stroke disorder",
 }
 
 

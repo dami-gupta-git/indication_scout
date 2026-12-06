@@ -12,8 +12,12 @@
 # gold_standard/metformin_2026-12-03_23-59-01.json (Open Targets 26.12; the approved-use trial check runs on Opus 5.5),
 # then 2026-12-05 to gold_standard/metformin_2026-12-05_22-57-24.json (investigation cap 16 -> 25: eleven diseases added;
 # infertility joins infertility disorder. Known wrong in this golden, not pinned: prediabetes syndrome is merged into
-# impaired glucose tolerance, so its Diabetes Prevention Program evidence is missing; ROADMAP item 8. Increased body
-# weight duplicates obesity disorder).
+# impaired glucose tolerance, so its Diabetes Prevention Program evidence is missing; see for_me/todo.md. Increased body
+# weight duplicates obesity disorder), then 2026-12-06 to gold_standard/metformin_2026-12-06_18-20-18.json (approval
+# mapping on Opus 5.5: metabolic syndrome is investigated for the first time and ranks 10th on completed Phase 3 trials
+# and strong, mixed controlled evidence; it takes the last investigation slot, so oral cavity squamous cell carcinoma
+# is no longer investigated. The prediabetes merge and increased body weight duplicate above still hold). Worth watching
+# in this golden, not pinned: metabolic syndrome sits close to the approved type 2 diabetes use.
 # Each assertion encodes a domain-meaningful invariant a regression must NOT flip.
 #
 # Shift at the 2026-12-04 Open Targets 26.12 re-pin: heart failure falls from 4th to 51st in the competitor order and
@@ -74,7 +78,7 @@ aliases:
 # under the Opus merge + 80-name prefetch, the liver group survives as "fatty liver disease" at
 # position ~54 (past the 16-slot cap) and "coronary artery disorder" is renamed to a name not in the
 # input, which the merge-apply code appends at the end of the list, past the 60-name cut. Both are
-# deferred (see for_me/errors/errors.md). hepatic steatosis stays in candidate_set_contains via alias.
+# deferred (see for_me/todo.md). hepatic steatosis stays in candidate_set_contains via alias.
 required_in_ranked:
   - bucket: ranking
     indication: polycystic ovary syndrome
