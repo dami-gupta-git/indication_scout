@@ -62,6 +62,12 @@ A **Supervisor** agent orchestrates three specialist sub-agents:
   surfaced an opportunity before it was validated. PubMed and trial queries are restricted to
   pre-cutoff records; undateable signals are suppressed.
 
+- **Holdout recall.** On 61 FDA approvals of existing drugs for new diseases, each run with a cutoff six
+  months before approval (cutoffs 2019-07 to 2025-10) and with Open Targets data from the archived release
+  published before the cutoff, the approved disease was among the surfaced candidates in 55 cases (90%) and
+  among the 25 the system investigates in 45 (74%). This measures candidate surfacing only, not the
+  ranking in the final report. Measured 2026-12-06 on `scripts/validation/runbook_v6.txt`.
+
 - **Anti-hallucination by construction.** Exact identifiers (NCT IDs, PMIDs, OT scores) are pulled
   straight off typed tool artifacts, never re-typed by the LLM (`content_and_artifact` pattern).
   Floor/cap patterns let the model propose while deterministic code clamps to the underlying data.

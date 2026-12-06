@@ -81,11 +81,29 @@ def test_selects_packed_competitor_release(
 
 
 @pytest.mark.parametrize(
+    ("cutoff", "release_id", "published_on", "next_published_on"),
+    [
+        ("2021-09-30", "21.06", "2021-06-30", "2021-09-30"),
+        ("2022-04-29", "22.04", "2022-04-28", "2022-06-24"),
+        ("2022-10-01", "22.09", "2022-09-29", "2022-11-24"),
+        ("2023-07-01", "23.06", "2023-06-26", "2023-09-21"),
+        ("2024-03-20", "23.12", "2023-11-30", "2024-03-20"),
+    ],
+)
+def test_selects_release_filling_a_former_gap(
+    cutoff: str, release_id: str, published_on: str, next_published_on: str
+) -> None:
+    release = select_archive_release(date.fromisoformat(cutoff))
+    assert release.release_id == release_id
+    assert release.published_on == date.fromisoformat(published_on)
+    assert release.next_published_on == date.fromisoformat(next_published_on)
+    assert release.has_direction_of_effect is False
+
+
+@pytest.mark.parametrize(
     "cutoff",
     [
-        "2021-09-30",
-        "2022-04-29",
-        "2024-03-20",
+        "2019-11-29",
         "2025-03-20",
         "2025-12-11",
     ],
