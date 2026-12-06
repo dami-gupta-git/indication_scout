@@ -44,6 +44,7 @@ class ArchiveRelease:
     output_directory: str
     dataset_directories: dict[str, str]
     part_counts: dict[str, int]
+    has_direction_of_effect: bool
 
     def covers(self, cutoff: date) -> bool:
         return self.published_on < cutoff <= self.next_published_on
@@ -58,6 +59,7 @@ _OVERALL = "associationByOverallIndirect"
 _DATATYPE = "associationByDatatypeIndirect"
 _DATASOURCE = "associationByDatasourceIndirect"
 _EVIDENCE = "evidence"
+_PACKED_DRUGS = "packed_drugs"
 
 _LEGACY_DIRECTORIES = {
     name: name
@@ -73,6 +75,20 @@ _LEGACY_DIRECTORIES = {
         _EVIDENCE,
     )
 }
+_PACKED_DIRECTORIES = {
+    _PACKED_DRUGS: "drug-data",
+    _DISEASES: "efo-data",
+    _TARGETS: "gene-data",
+}
+_SNAPSHOT_PART_COUNTS = {_PACKED_DRUGS: 1, _DISEASES: 1, _TARGETS: 1}
+
+_DIRECTORIES_21_02 = {
+    _MOLECULE: "drugs/drug",
+    _MECHANISM: "drugs/mechanism_of_action",
+    _TARGETS: "targets",
+    _DISEASES: "diseases",
+    _COMPETITORS: "knownDrugs",
+}
 _MODERN_DIRECTORIES = {
     _MOLECULE: "drug_molecule",
     _MECHANISM: "drug_mechanism_of_action",
@@ -85,13 +101,43 @@ _MODERN_DIRECTORIES = {
     _EVIDENCE: "evidence",
 }
 
-# Counts from the public EMBL-EBI release listings. Evidence has one set of shards per source.
-_COUNTS_2024 = {
-    _MOLECULE: 200,
-    _MECHANISM: 200,
-    _DISEASES: 200,
+# Counts from EMBL-EBI's public release listings. Competitor-only releases use
+# the five drug, target, and disease datasets read by competitor discovery.
+_COUNTS_21_02 = {
+    _MOLECULE: 34,
+    _MECHANISM: 35,
+    _TARGETS: 26,
+    _DISEASES: 10,
+    _COMPETITORS: 35,
+}
+_COUNTS_21_09 = {
+    _MOLECULE: 102,
+    _MECHANISM: 126,
+    _DISEASES: 16,
     _TARGETS: 200,
-    _COMPETITORS: 200,
+    _COMPETITORS: 123,
+}
+_COUNTS_21_11 = {
+    _MOLECULE: 100,
+    _MECHANISM: 127,
+    _DISEASES: 16,
+    _TARGETS: 200,
+    _COMPETITORS: 123,
+}
+_COUNTS_22_02 = {
+    _MOLECULE: 102,
+    _MECHANISM: 125,
+    _DISEASES: 16,
+    _TARGETS: 200,
+    _COMPETITORS: 119,
+}
+_COMPETITOR_COUNTS_200 = dict.fromkeys(
+    (_MOLECULE, _MECHANISM, _DISEASES, _TARGETS, _COMPETITORS), 200
+)
+
+# Mechanism-capable releases also use the association and evidence datasets.
+_COUNTS_2024 = {
+    **_COMPETITOR_COUNTS_200,
     _OVERALL: 200,
     _DATATYPE: 200,
     _DATASOURCE: 200,
@@ -168,12 +214,116 @@ _COUNTS_25_09 = {
 # including when its data is outside the benchmark's supported set.
 _SUPPORTED_RELEASES = (
     ArchiveRelease(
+        "19.06",
+        date(2019, 6, 27),
+        date(2019, 9, 24),
+        "output/es_snapshot_parquet",
+        _PACKED_DIRECTORIES,
+        _SNAPSHOT_PART_COUNTS,
+        has_direction_of_effect=False,
+    ),
+    ArchiveRelease(
+        "19.09",
+        date(2019, 9, 24),
+        date(2019, 11, 28),
+        "output/es_snapshot_parquet",
+        _PACKED_DIRECTORIES,
+        _SNAPSHOT_PART_COUNTS,
+        has_direction_of_effect=False,
+    ),
+    ArchiveRelease(
+        "20.06",
+        date(2020, 6, 17),
+        date(2020, 9, 24),
+        "output/parquet",
+        {
+            _PACKED_DRUGS: "drug_parquet",
+            _DISEASES: "efo_parquet",
+            _TARGETS: "gene_parquet",
+        },
+        {_PACKED_DRUGS: 7, _DISEASES: 50, _TARGETS: 64},
+        has_direction_of_effect=False,
+    ),
+    ArchiveRelease(
+        "20.09",
+        date(2020, 9, 24),
+        date(2020, 11, 26),
+        "output/etl-input/parquet",
+        _PACKED_DIRECTORIES,
+        {_PACKED_DRUGS: 12, _DISEASES: 49, _TARGETS: 64},
+        has_direction_of_effect=False,
+    ),
+    ArchiveRelease(
+        "20.11",
+        date(2020, 11, 26),
+        date(2021, 2, 17),
+        "output/es_snapshot_parquet",
+        _PACKED_DIRECTORIES,
+        _SNAPSHOT_PART_COUNTS,
+        has_direction_of_effect=False,
+    ),
+    ArchiveRelease(
+        "21.02",
+        date(2021, 2, 17),
+        date(2021, 4, 29),
+        "output/ETL_parquet",
+        _DIRECTORIES_21_02,
+        _COUNTS_21_02,
+        has_direction_of_effect=False,
+    ),
+    ArchiveRelease(
+        "21.09",
+        date(2021, 9, 30),
+        date(2021, 11, 29),
+        "output/etl/parquet",
+        _LEGACY_DIRECTORIES,
+        _COUNTS_21_09,
+        has_direction_of_effect=False,
+    ),
+    ArchiveRelease(
+        "21.11",
+        date(2021, 11, 29),
+        date(2022, 2, 28),
+        "output/etl/parquet",
+        _LEGACY_DIRECTORIES,
+        _COUNTS_21_11,
+        has_direction_of_effect=False,
+    ),
+    ArchiveRelease(
+        "22.02",
+        date(2022, 2, 28),
+        date(2022, 4, 28),
+        "output/etl/parquet",
+        _LEGACY_DIRECTORIES,
+        _COUNTS_22_02,
+        has_direction_of_effect=False,
+    ),
+    ArchiveRelease(
+        "22.11",
+        date(2022, 11, 24),
+        date(2023, 2, 22),
+        "output/etl/parquet",
+        _LEGACY_DIRECTORIES,
+        _COMPETITOR_COUNTS_200,
+        has_direction_of_effect=False,
+    ),
+    ArchiveRelease(
+        "23.02",
+        date(2023, 2, 22),
+        date(2023, 6, 26),
+        "output/etl/parquet",
+        _LEGACY_DIRECTORIES,
+        _COMPETITOR_COUNTS_200,
+        has_direction_of_effect=False,
+    ),
+    ArchiveRelease(
         "24.03",
         date(2024, 3, 20),
         date(2024, 6, 19),
         "output/etl/parquet",
         _LEGACY_DIRECTORIES,
         _COUNTS_2024,
+        has_direction_of_effect=True,
     ),
     ArchiveRelease(
         "24.06",
@@ -182,6 +332,7 @@ _SUPPORTED_RELEASES = (
         "output/etl/parquet",
         _LEGACY_DIRECTORIES,
         _COUNTS_2024,
+        has_direction_of_effect=True,
     ),
     ArchiveRelease(
         "24.09",
@@ -190,6 +341,7 @@ _SUPPORTED_RELEASES = (
         "output/etl/parquet",
         _LEGACY_DIRECTORIES,
         _COUNTS_2024,
+        has_direction_of_effect=True,
     ),
     ArchiveRelease(
         "25.09",
@@ -198,12 +350,15 @@ _SUPPORTED_RELEASES = (
         "output",
         _MODERN_DIRECTORIES,
         _COUNTS_25_09,
+        has_direction_of_effect=True,
     ),
 )
 
 # Numeric phases as recorded in the archived Known Drugs rows. Phase 4 is used
 # only for competitor inclusion and does not generate an FDA approval verdict.
-_CLINICAL_PHASES = {
+_CLINICAL_PHASES: dict[float, str | None] = {
+    # ChEMBL releases before 32 grouped phases below one as zero.
+    0.0: None,
     0.5: "EARLY_PHASE_1",
     1.0: "PHASE_1",
     2.0: "PHASE_2",
@@ -222,7 +377,7 @@ def select_archive_release(cutoff: date) -> ArchiveRelease:
 
 class ArchiveMolecule(BaseModel):
     id: str
-    name: str
+    name: str | None
     parent_id: str | None = Field(alias="parentId")
     child_ids: list[str] | None = Field(alias="childChemblIds")
     trade_names: list[str] | None = Field(alias="tradeNames")
@@ -233,7 +388,13 @@ class ArchiveMolecule(BaseModel):
     def names(self) -> list[str]:
         return list(
             dict.fromkeys(
-                [self.name, *(self.trade_names or []), *(self.synonyms or [])]
+                name
+                for name in [
+                    self.name,
+                    *(self.trade_names or []),
+                    *(self.synonyms or []),
+                ]
+                if name is not None
             )
         )
 
@@ -273,6 +434,8 @@ class OpenTargetsArchive(OpenTargetsClient):
             raise ArchiveUnavailable(
                 f"Cannot open release {release.release_id}: {exc}"
             ) from exc
+        if _PACKED_DRUGS in self._datasets:
+            self._normalize_packed_drugs()
         try:
             self._molecules = {
                 row["id"]: ArchiveMolecule.model_validate(row)
@@ -294,6 +457,102 @@ class OpenTargetsArchive(OpenTargetsClient):
                 f"Invalid molecule data in release {release.release_id}"
             ) from exc
 
+    def _normalize_packed_drugs(self) -> None:
+        """Normalize the archived nested compound export for competitor discovery."""
+        from pyarrow import Table
+        from pyarrow.dataset import dataset
+
+        drugs = self._table(
+            _PACKED_DRUGS,
+            [
+                "id",
+                "pref_name",
+                "child_chembl_ids",
+                "trade_names",
+                "synonyms",
+                "year_first_approved",
+                "mechanisms_of_action",
+                "indications",
+            ],
+        ).to_pylist()
+        parents: dict[str, str] = {}
+        for drug in drugs:
+            for child in drug["child_chembl_ids"] or []:
+                if child == drug["id"]:
+                    continue
+                if parents.setdefault(child, drug["id"]) != drug["id"]:
+                    raise ArchiveUnavailable(
+                        f"Conflicting archived parents for {child} in {self.release.release_id}"
+                    )
+        molecules = []
+        mechanisms = []
+        competitors = []
+        for drug in drugs:
+            drug_id = drug["id"]
+            molecules.append(
+                {
+                    "id": drug_id,
+                    "name": drug["pref_name"],
+                    "parentId": parents.get(drug_id),
+                    "childChemblIds": drug["child_chembl_ids"],
+                    "tradeNames": drug["trade_names"],
+                    "synonyms": drug["synonyms"],
+                    "yearOfFirstApproval": drug["year_first_approved"],
+                }
+            )
+            targets = set()
+            for mechanism in drug["mechanisms_of_action"] or []:
+                target_ids = [
+                    component["ensembl"]
+                    for component in mechanism["target_components"] or []
+                    if component["ensembl"] is not None
+                ]
+                targets.update(target_ids)
+                mechanisms.append(
+                    {
+                        "chemblIds": [drug_id],
+                        "targets": target_ids,
+                        "actionType": mechanism["action_type"],
+                        "mechanismOfAction": mechanism["description"],
+                    }
+                )
+            for target in sorted(targets):
+                for indication in drug["indications"] or []:
+                    competitors.append(
+                        {
+                            "drugId": drug_id,
+                            "targetId": target,
+                            "diseaseId": indication["efo_id"],
+                            "phase": indication["max_phase_for_indication"],
+                            "prefName": drug["pref_name"],
+                        }
+                    )
+
+        diseases = self._table(_DISEASES, ["code", "label", "definition"]).to_pylist()
+        targets_table = self._table(_TARGETS, ["id", "approved_symbol"])
+        self._datasets.update(
+            {
+                _MOLECULE: dataset(Table.from_pylist(molecules)),
+                _MECHANISM: dataset(Table.from_pylist(mechanisms)),
+                _COMPETITORS: dataset(Table.from_pylist(competitors)),
+                _TARGETS: dataset(
+                    targets_table.rename_columns(["id", "approvedSymbol"])
+                ),
+                _DISEASES: dataset(
+                    Table.from_pylist(
+                        [
+                            {
+                                "id": row["code"].rsplit("/", 1)[-1],
+                                "name": row["label"],
+                                "description": row["definition"],
+                            }
+                            for row in diseases
+                        ]
+                    )
+                ),
+            }
+        )
+
     async def _request(self, method: str, url: str, **kwargs: Any) -> Any:
         raise ArchiveUnavailable(
             f"Live {method} request disallowed in release {self.release.release_id}"
@@ -312,8 +571,13 @@ class OpenTargetsArchive(OpenTargetsClient):
                 else field(key) == value
             )
             expression = clause if expression is None else expression & clause
+        archive_dataset = self._datasets.get(name)
+        if archive_dataset is None:
+            raise ArchiveUnavailable(
+                f"{name} is unavailable in release {self.release.release_id} for this benchmark"
+            )
         try:
-            return self._datasets[name].to_table(columns=columns, filter=expression)
+            return archive_dataset.to_table(columns=columns, filter=expression)
         except (OSError, ValueError) as exc:
             raise ArchiveUnavailable(
                 f"Cannot read {name} from release {self.release.release_id}: {exc}"
@@ -525,6 +789,10 @@ class OpenTargetsArchive(OpenTargetsClient):
     async def get_target_evidences(
         self, target_id: str, efo_ids: list[str]
     ) -> dict[str, list[EvidenceRecord]]:
+        if not self.release.has_direction_of_effect:
+            raise ArchiveUnavailable(
+                f"Release {self.release.release_id} has no direction-of-effect data"
+            )
         return await asyncio.to_thread(self._evidences, target_id, efo_ids)
 
     def _evidences(

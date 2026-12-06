@@ -406,7 +406,8 @@ def build_supervisor_tools(
     When None (single-threaded callers, tests), a factory is derived from the run `db`'s existing engine, never a new one.
 
     `date_before` is the shared temporal cutoff. The archive option supplies the
-    Open Targets inputs for both candidate-discovery routes in the benchmark.
+    Open Targets inputs for candidate discovery in the benchmark. Releases without
+    direction-of-effect data expose competitor discovery only.
 
     Returns (tools, get_merged_allowlist, get_auto_findings, get_approval_labels). get_merged_allowlist() snapshots the
     post-merge disease allowlist (lowercase name → Disease, in list order) and is read after the agent loop finishes.
@@ -430,8 +431,10 @@ def build_supervisor_tools(
             raise ValueError(
                 "Competitor and mechanism discovery must use the same archive"
             )
-        mech_agent = build_mechanism_agent(
-            llm=llm, date_before=date_before, archive=archive
+        mech_agent = (
+            build_mechanism_agent(llm=llm, date_before=date_before, archive=archive)
+            if archive.release.has_direction_of_effect
+            else None
         )
     else:
         mech_agent = build_mechanism_agent(llm=llm, date_before=date_before)
@@ -456,6 +459,8 @@ def build_supervisor_tools(
     # Both events are set in try/finally so a sub-agent crash can't deadlock downstream tools.
     find_candidates_done = asyncio.Event()
     analyze_mechanism_done = asyncio.Event()
+    if mech_agent is None:
+        analyze_mechanism_done.set()
 
     # Drug-level shared store, populated by sub-agents and surfaced via get_drug_briefing; keyed by normalized drug name.
     drug_facts: dict[str, dict] = {}
@@ -1268,6 +1273,8 @@ def build_supervisor_tools(
             analyze_mechanism_done.set()
 
     async def _analyze_mechanism_impl(drug_name: str) -> tuple[str, MechanismOutput]:
+        # The tool is exposed only when this agent was built.
+        assert mech_agent is not None
         drug_name = normalize_drug_name(drug_name)
         intake = await _get_drug_intake(drug_name)
         _t0 = time.perf_counter()
@@ -2384,13 +2391,14 @@ def build_supervisor_tools(
     fanout = get_settings().supervisor_fanout
     tools = [
         find_candidates,
-        analyze_mechanism,
         analyze_literature,
         analyze_clinical_trials,
         get_drug_briefing,
         critique_ranking,
         finalize_supervisor,
     ]
+    if mech_agent is not None:
+        tools.insert(1, analyze_mechanism)
     if fanout:
         # Insert investigate_top_candidates before finalize so the LLM can call it after the seed-phase tools (enabled
         # by supervisor_fanout).
