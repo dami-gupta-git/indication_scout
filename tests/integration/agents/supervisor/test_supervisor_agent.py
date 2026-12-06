@@ -243,7 +243,7 @@ async def test_semaglutide_t1dm_sibling_kept(supervisor_agent):
 @pytest.mark.xfail(
     reason="openFDA name search returns a 2024 repackager Wegovy label without the MASH approval, "
     "so the steatotic-liver parent is labeled 'none' and the pivotal MASH trial counts as relevant. "
-    "See for_me/errors/errors.md: openFDA name search misses the current manufacturer label.",
+    "See for_me/todo.md: openFDA name search misses the current manufacturer label.",
     strict=True,
 )
 async def test_semaglutide_steatotic_liver_parent_contaminated(supervisor_agent):

@@ -31,7 +31,7 @@ At the start of every session, for context, first read these files
 ## Project State Workflow
 
 - `PROJECT_STATE.md` is a chronological list of features. When a major new feature is implemented (a new agent, service, data source, gate, CI check, persistence or observability layer — not tweaks or bug fixes), append a bullet to the current dated entry, or start a new `## Update (YYYY-MM-DD)` entry if the last one is from an earlier day.
-- One bullet per feature, in the order added, with key files (Partial / Not started marked, Complete implied). Each entry also has `### New Patterns / Decisions` and `### Known Issues / Caveats` sections; keep them short and point to `for_me/findings.md` / `for_me/errors/errors.md` for detail.
+- One bullet per feature, in the order added, with key files (Partial / Not started marked, Complete implied). Each entry also has `### New Patterns / Decisions` and `### Known Issues / Caveats` sections; keep them short and point to `for_me/findings.md` / `for_me/todo.md` for detail.
 
 ## Session File Workflow
 
@@ -111,6 +111,9 @@ CLI/API → Supervisor → specialist agents → data source clients → externa
 
 - **BaseClient** (`data_sources/base_client.py`): All clients use `async with Client() as c:` for session lifecycle. Provides `_rest_get()`, `_graphql()`, `_rest_get_xml()` with retry. Subclasses set `_source_name` property.
 - **File-based caching** (`cache/` dir, config-driven TTL via `CACHE_TTL`, currently 60 days) is used by all data source clients via the shared `utils.cache` helper (`cache_get`/`cache_set`) to avoid redundant API calls: Open Targets (GraphQL), ClinicalTrials (`ct_search`/`ct_landscape`/`ct_completed`/`ct_terminated`), PubMed, ChEMBL, and FDA. Europe PMC caches its drug-scoped search per query and its condition extraction per article. Open Targets additionally keeps a bespoke per-target evidences cache.
+- **ChEMBL ID is the sole drug identifier.** `DrugData` and `DrugProfile` carry only `chembl_id`. Get names via
+  `get_all_drug_names(chembl_id)` in `data_sources/chembl.py`: element `[0]` is the preferred name, the rest are synonyms
+  and trade names.
 - **pytest-asyncio** is set to `asyncio_mode = "auto"` — async test functions run automatically without `@pytest.mark.asyncio`.
 
 ## Test Layout
@@ -151,11 +154,15 @@ tests/
 - If you see potential bugs or improvements, list them separately rather than fixing automatically.
 - When asked to make changes, only make those changes, do not introduce new functionality without getting approval.
 - Do not delete commented code.
+- Never remove existing TODO comments during review, cleanup, or refactor.
+- For a bug, the first reply states the underlying cause and why the current approach is wrong. Do not propose a fix
+  until asked. A change that makes the failing case pass is not evidence that the cause is understood.
 - A lint, type-check or SDK-compatibility fix must not change runtime behaviour. Never remove model parameters (e.g. `temperature=0`) as part of such a fix; if a parameter is no longer accepted, find the supported way to pass it and say so in the commit message.
 - Wrap docstrings and comments at a maximum of 130 characters per line. Preserve exact wording when reflowing — only adjust line breaks, never change words.
 - Keep a method's or function's top-level docstring short: one to three lines saying what it does and what it returns.
   Put no design history, rationale, or step-by-step walkthrough in it; a short inline comment at the line that needs it
   is the place for that.
+- When developing UI, if there are any NCT or Pubmed ids being shown, they should be clickable - url should redirect.
 
 ## Planning & Implementation Rules
 

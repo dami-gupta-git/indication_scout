@@ -67,10 +67,10 @@ the structural specs, reusing that job's key, weekly data cache and Postgres ser
 
 Add the drug to the spec's `drugs` list. Every runbook row for it is then checked. If a row is a
 known miss, add it under `known_missing` with the reason, and record the underlying defect in
-`for_me/errors/errors.md` when there is one.
+`for_me/todo.md` when there is one.
 
 ## Related
 
 The same seed phase over the whole runbook is what `gen_seed_candidate_recall.py` measures; use it
 when tuning, and this check to hold the result. Known defects that cause rows here to miss are
-recorded in `for_me/errors/errors.md`.
+recorded in `for_me/todo.md`.

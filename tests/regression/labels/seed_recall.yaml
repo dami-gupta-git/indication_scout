@@ -21,4 +21,4 @@ known_missing:
     reason: >-
       The competitor merge collapses "pulmonary arterial hypertension" into "pulmonary
       hypertension", so the subtype name never reaches the candidate list. See
-      for_me/errors/errors.md (2026-09-11).
+      for_me/todo.md (2026-09-11).

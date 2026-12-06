@@ -641,7 +641,7 @@ CURATED_FDA_APPROVED_CANDIDATES: dict[str, list[str]] = {
     # (DailyMed set id ee06186f-2aa3-4990-a760-757579d8f77b), but that
     # document's `openfda` block is empty, so the brand/generic name search
     # in data_sources/fda.py never returns it and falls back to a 2024
-    # repackager copy with no MASH text. See for_me/errors/errors.md.
+    # repackager copy with no MASH text. See for_me/todo.md.
     "semaglutide": [
         "morbid obesity",
         "chronic kidney disease",
