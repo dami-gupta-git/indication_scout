@@ -14,7 +14,12 @@
 # combination-only approval no longer demotes, and the card states the naltrexone combination approval), then
 # 2026-12-05 to gold_standard/bupropion_2026-12-05_23-04-50.json (investigation cap 16 -> 25: all earlier ranked diseases
 # kept, three added; binge eating disorder is investigated again. Known questionable, not pinned: hypertensive disorder
-# reads moderate though bupropion can raise blood pressure). Each
+# reads moderate though bupropion can raise blood pressure), then 2026-12-08 to
+# gold_standard/bupropion_2026-12-08_00-08-05.json (rule-built status labels; card writer and one-sided literature
+# summaries on Opus 5.5; treats-disease check on Sonnet 5.5 with reasons; "one of several options" drug role;
+# investigation cap 16. STEP-BD and NCT00000276 unpinned, see below. Known wrong, not pinned: orthostatic hypotension
+# reads "moderate, supports" on a safety study the Sonnet 4.6 paper gates graded as efficacy (for_me/todo.md); bipolar
+# disorder reads "strong, supports" without STEP-BD's negative result). Each
 # assertion encodes a
 # domain-meaningful invariant — a fact about bupropion's evidence base that a regression must NOT
 # silently flip.
@@ -125,15 +130,11 @@ required_ncts_surfaced:
     # These two only surface when the lookup falls back to the "cocaine dependence" synonym.
     ncts:
       - NCT02111798
-      - NCT00000276
-  - bucket: literature_coverage
-    indication: bipolar disorder
-    section: relevant
-    ncts:
-      - NCT00012558   # STEP-BD, bipolar disorder, completed
+      # NCT00000276 (1990s lab study, primary outcomes "side effects" and "cocaine effects") unpinned 2026-12-08: the
+      # treats-disease check splits on it between runs.
+  # STEP-BD (NCT00012558) unpinned 2026-12-08: its randomized depression arm gave bupropion or paroxetine as one pooled
+  # "antidepressant", so the drug-role check now excludes it as "drug only one of several options or optional".
 
-# Cited PMIDs (evidence_summary supporting + contradicting). Anchors are the citations stable across
-# both 2026-09-10 runs.
 required_pmids_cited:
   - bucket: literature_coverage
     indication: attention deficit-hyperactivity disorder

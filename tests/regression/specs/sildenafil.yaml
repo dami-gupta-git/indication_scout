@@ -19,9 +19,13 @@
 # 2026-12-05 to gold_standard/sildenafil_2026-12-05_23-01-50.json (investigation cap 16 -> 25: all earlier ranked diseases
 # kept, seven added), then 2026-12-06 to gold_standard/sildenafil_2026-12-06_18-13-54.json (approval mapping on Opus
 # 5.5: hypertensive disorder is read as a parent of the approved pulmonary arterial hypertension use and is no longer
-# investigated, which removes the known-wrong entry above; ureterolithiasis takes its slot). Known questionable in this
-# golden, not pinned: ureterolithiasis ranks 14th on one Phase 4 trial of unknown status and class-level literature
-# only. Each
+# investigated, which removes the known-wrong entry above; ureterolithiasis takes its slot), then 2026-12-08 to
+# gold_standard/sildenafil_2026-12-08_00-10-30.json (rule-built status labels; card writer and one-sided literature
+# summaries on Opus 5.5; treats-disease check on Sonnet 5.5 with reasons; investigation cap 16: heart failure ranks 2nd
+# as strong, mixed; every existing pin still holds). Known questionable in this golden, not pinned: benign prostatic
+# hyperplasia and lower urinary tract symptom read "no relevant trials" because NCT00143221's urinary outcome is
+# secondary (for_me/todo.md, organ-domain rule); Raynaud disease reads "strong" on four studies; pancreatic adenocarcinoma
+# ranks last with its registry search unresolved. Each
 # assertion encodes a domain-meaningful invariant a regression must NOT flip.
 #
 # Shift at the 2026-12-03 Open Targets 26.12 re-pin: 26.12 drops infertility, stroke and coronary artery disorder from
