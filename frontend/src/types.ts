@@ -157,7 +157,8 @@ export const TRIAL_EXCLUSION_REASONS = [
   "drug not given",
   "drug only the comparator",
   "drug only background treatment",
-  "drug given for a different condition",
+  "drug only one of several options or optional",
+  "does not test the drug as a treatment for this disease",
   "studies an approved use",
 ] as const;
 export type TrialExclusionReason = (typeof TRIAL_EXCLUSION_REASONS)[number];
@@ -176,6 +177,9 @@ export interface ClinicalTrialsOutput {
   exclusion_reasons?: Record<string, TrialExclusionReason>;
   disease_check_failed_nct_ids?: string[];
   trial_check_failures?: Record<string, "drug role" | "disease treatment" | "approved subtype">;
+  // Rule-built trial-status label from the development stage and closure (e.g. "Phase 3 active"); "" when there is
+  // no trial signal. Absent on results saved before the label existed.
+  status?: string;
 }
 
 // ----- Literature -----
@@ -184,6 +188,9 @@ export interface EvidenceSummary {
   summary: string;
   study_count: number;
   strength: EvidenceStrength;
+  // Rule-built literature-status label from strength, direction and evidence basis (e.g. "Strong · supports").
+  // Absent on results saved before the label existed.
+  status?: string;
   key_findings: string[];
   supporting_pmids: string[];
   contradicting_pmids: string[];
@@ -224,7 +231,6 @@ export interface CandidateBlurb {
   blocker: string;
   active_programs: string;
   key_risk: string;
-  verdict: string;
   watch: string;
   prose: string;
 }

@@ -19,6 +19,16 @@ for (const finding of result.disease_findings) {
     };
   }
 }
+// The fixture predates trial signals, so its trial statuses are empty; give the two ranked candidates real labels.
+const trialStatusByDisease: Record<string, string> = {
+  "type 1 diabetes mellitus": "Phase 3 active",
+  "parkinson disease": "Phase 2 completed · closed",
+};
+for (const finding of result.disease_findings) {
+  if (finding.clinical_trials && finding.disease in trialStatusByDisease) {
+    finding.clinical_trials.status = trialStatusByDisease[finding.disease];
+  }
+}
 
 describe("buildGridRows", () => {
   const rows = buildGridRows(result);
@@ -32,12 +42,15 @@ describe("buildGridRows", () => {
 
   it("maps each column from the payload", () => {
     const t1d = rows.find((r) => r.disease === "type 1 diabetes mellitus")!;
-    expect(t1d).toMatchObject({
-      verdict: "Live but bottlenecked",
+    expect(t1d).toEqual({
+      rank: t1d.rank,
+      disease: "type 1 diabetes mellitus",
+      source: "both",
+      trialStatus: "Phase 3 active",
+      literatureStatus: "Moderate",
       strength: "moderate",
       totalTrials: 16,
       recruiting: 6,
-      source: "both",
     });
   });
 });
@@ -53,17 +66,22 @@ describe("sortGridRows", () => {
     ]);
   });
 
-  it("orders strength by quality, not alphabetically", () => {
-    const sorted = sortGridRows(rows, "strength", "desc");
-    // moderate (rank 2) before none (rank 0) — quality order, not alphabetical
-    // ("moderate" < "none" alphabetically, so this also guards against that).
-    expect(sorted.map((r) => r.strength)).toEqual(["moderate", "none"]);
+  it("orders literature by strength, not alphabetically", () => {
+    const sorted = sortGridRows(rows, "literatureStatus", "desc");
+    // Moderate (rank 2) before None (rank 0) — quality order, not alphabetical
+    // ("Moderate" < "None" alphabetically, so this also guards against that).
+    expect(sorted.map((r) => r.literatureStatus)).toEqual(["Moderate", "None"]);
+  });
+
+  it("orders trial status by stage, with closed signals last", () => {
+    const sorted = sortGridRows(rows, "trialStatus", "desc");
+    expect(sorted.map((r) => r.trialStatus)).toEqual(["Phase 3 active", "Phase 2 completed · closed"]);
   });
 
   it("sinks null cells to the bottom regardless of direction", () => {
     const withNull = [
-      { disease: "a", source: "both", verdict: "", strength: null, totalTrials: 5, recruiting: null },
-      { disease: "b", source: "both", verdict: "", strength: null, totalTrials: null, recruiting: null },
+      { disease: "a", source: "both", trialStatus: null, literatureStatus: null, strength: null, totalTrials: 5, recruiting: null },
+      { disease: "b", source: "both", trialStatus: null, literatureStatus: null, strength: null, totalTrials: null, recruiting: null },
     ] as ReturnType<typeof buildGridRows>;
     expect(sortGridRows(withNull, "totalTrials", "asc").map((r) => r.disease)).toEqual(["a", "b"]);
     expect(sortGridRows(withNull, "totalTrials", "desc").map((r) => r.disease)).toEqual(["a", "b"]);

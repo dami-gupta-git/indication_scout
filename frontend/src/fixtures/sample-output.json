@@ -251,6 +251,7 @@
           "summary": "The evidence supports the use of semaglutide as an adjunct therapy in adults with type 1 diabetes, particularly those with obesity or overweight. Two randomized, double-blind trials demonstrated that semaglutide improved glycemic control (time in range) and reduced body weight when added to automated insulin delivery systems in adults with type 1 diabetes (PMID: 40550013, PMID: 39794615). A third abstract examined liraglutide (not semaglutide) in type 1 diabetes and showed anthropometric and metabolic improvements without increased hypoglycemia (PMID: 28722271), providing indirect but not directly applicable evidence for semaglutide.",
           "study_count": 3,
           "strength": "moderate",
+          "status": "Moderate",
           "key_findings": [
             "In a 26-week double-blind RCT of 72 adults with type 1 diabetes and obesity (BMI ≥30) using automated insulin delivery, 36% of semaglutide-treated patients vs. 0% of placebo patients achieved the composite primary endpoint of time in range >70%, time below range <4%, and ≥5% weight reduction (PMID: 40550013).",
             "Semaglutide treatment resulted in a least-squares mean difference of -8.8 kg in body weight compared to placebo over 26 weeks in adults with type 1 diabetes and obesity (PMID: 40550013).",
@@ -271,6 +272,7 @@
         "summary": "Moderate evidence supports investigating semaglutide as an adjunct therapy in type 1 diabetes mellitus, primarily through its GLP-1 receptor agonist mechanism."
       },
       "clinical_trials": {
+        "status": "",
         "search": {
           "total_count": 16,
           "by_status": {
@@ -2461,7 +2463,6 @@
         "blocker": "No Phase 3 readout yet for the primary T1DM adjunct indication; euglycemic ketosis signal noted in one crossover trial",
         "active_programs": "Multiple recruiting/active trials including Phase 3 cardiovascular risk and weight/insulin resistance programs; SHIELD-T1D beta-cell preservation Phase 2",
         "key_risk": "Phase 3 may not replicate Phase 2 composite endpoint gains; euglycemic ketosis signal requires monitoring at scale",
-        "verdict": "Live but bottlenecked",
         "watch": "NCT05537233 Phase 2 readout published (PMID 40550013); Phase 3 trials actively recruiting — no specific readout date surfaced this run",
         "prose": "Two completed RCTs (PMID 40550013, PMID 39794615) demonstrated statistically significant improvements in time in range and body weight as adjunct to automated insulin delivery in adults with T1DM and obesity, with no DKA events and balanced severe hypoglycemia, establishing proof-of-concept. The hypothesis remains open and active — no Phase 3 readout has been published and a euglycemic ketosis signal from the crossover trial represents an unresolved safety question that will need to be addressed at larger scale."
       }
@@ -2616,6 +2617,7 @@
           "summary": "The provided abstracts contain no data on semaglutide for Parkinson's disease. All three abstracts examine other GLP-1 receptor agonists — lixisenatide (PMID: 38598572), exenatide (PMID: 28781108), and NLY01 (a pegylated exenatide derivative) (PMID: 38101901) — in Parkinson's disease trials. While these related agents show mixed results (lixisenatide and exenatide showed some motor benefit, NLY01 did not), none of the abstracts mention semaglutide, and no evidence for semaglutide specifically in Parkinson's disease can be derived from the provided literature.",
           "study_count": 0,
           "strength": "none",
+          "status": "None",
           "key_findings": [
             "No abstract among the three provided mentions semaglutide; all trials tested other GLP-1 receptor agonists (lixisenatide, exenatide, NLY01) (PMIDs: 38598572, 28781108, 38101901).",
             "Lixisenatide reduced MDS-UPDRS part III score progression compared to placebo in early Parkinson's disease at 12 months (PMID: 38598572), but this finding pertains to lixisenatide, not semaglutide.",
@@ -2627,6 +2629,7 @@
         "summary": "Evidence synthesis complete. The pipeline retrieved 95 PubMed abstracts across 8 queries for semaglutide in Parkinson's disease. Semantic re-ranking identified 3 topically relevant abstracts (top cosine similarity: 0.75), but the synthesizer returned an evidence strength of \"none,\" indicating that the retrieved abstracts did not yield sufficient direct or mechanistic evidence to support a repurposing hypothesis for semaglutide in Parkinson's disease based on the current PubMed literature captured in this run."
       },
       "clinical_trials": {
+        "status": "",
         "search": {
           "total_count": 1,
           "by_status": {
@@ -2908,7 +2911,6 @@
         "blocker": "No completed efficacy readout for semaglutide specifically; Phase 2 trial status unknown",
         "active_programs": "None active on record for semaglutide; 8 competitor programs identified in the space",
         "key_risk": "Class-level GLP-1 evidence is mixed (NLY01 failed; lixisenatide and exenatide showed modest motor benefit) — semaglutide-specific translation is undemonstrated",
-        "verdict": "Untested",
         "watch": "NCT03659682 Phase 2 (UNKNOWN status) — outcome not determinable from registry record this run",
         "prose": "The only semaglutide-specific Parkinson's trial on record (NCT03659682, Phase 2) carries an UNKNOWN CT.gov status with no linked publication, leaving the hypothesis entirely without a clinical readout for this drug. Class-level evidence from other GLP-1 receptor agonists is mixed — lixisenatide and exenatide showed some motor benefit in small trials while NLY01 (pegylated exenatide) did not differ from placebo — meaning the semaglutide hypothesis rests on mechanistic extrapolation rather than demonstrated efficacy."
       }
@@ -3073,6 +3075,7 @@
           "summary": "The evidence strongly supports repurposing semaglutide for non-alcoholic fatty liver disease (NASH/MASH). A phase 3 trial showed that 62.9% of semaglutide-treated patients achieved resolution of steatohepatitis without worsening of fibrosis versus 34.3% with placebo, and 36.8% achieved fibrosis reduction versus 22.4% with placebo (PMID: 40305708). A phase 2 trial demonstrated NASH resolution in 59% of patients receiving semaglutide 0.4 mg versus 17% with placebo (PMID: 33185364). However, a separate phase 2 trial in patients with NASH-related compensated cirrhosis found no statistically significant improvement in fibrosis or NASH resolution with semaglutide versus placebo (PMID: 36934740), suggesting efficacy may be limited in the cirrhotic subpopulation.",
           "study_count": 3,
           "strength": "strong",
+          "status": "Strong",
           "key_findings": [
             "In a phase 3 trial (part 1 interim analysis, n=800), resolution of steatohepatitis without worsening of fibrosis occurred in 62.9% of semaglutide-treated patients versus 34.3% of placebo patients (estimated difference 28.7 percentage points, P<0.001) (PMID: 40305708)",
             "In the same phase 3 trial, reduction in liver fibrosis without worsening of steatohepatitis occurred in 36.8% of semaglutide patients versus 22.4% of placebo patients (estimated difference 14.4 percentage points, P<0.001) (PMID: 40305708)",
@@ -3094,6 +3097,7 @@
         "summary": "Semaglutide shows strong evidence for potential repurposing in non-alcoholic fatty liver disease (NAFLD), based on synthesized PubMed literature."
       },
       "clinical_trials": {
+        "status": "",
         "search": {
           "total_count": 23,
           "by_status": {
@@ -6165,7 +6169,6 @@
         "blocker": "",
         "active_programs": "",
         "key_risk": "",
-        "verdict": "",
         "watch": "",
         "prose": "Semaglutide is FDA-approved for non-alcoholic steatohepatitis (NASH/MASH) with moderate to advanced fibrosis; NAFLD is the broader parent term encompassing earlier-stage and non-NASH patients, and the trial record (23 trials) cannot be separated from the approved subtype in this run."
       }
@@ -6300,6 +6303,7 @@
           "summary": "The provided abstracts do not directly address semaglutide or any GLP-1 receptor agonist as a treatment for 'nutritional disorder' as a defined disease entity. The abstracts focus on obesity and weight management: semaglutide demonstrated dose-dependent weight loss in adults with obesity (PMID: 30122305), while the other two abstracts concern liraglutide for obesity/prediabetes (PMID: 26132939, PMID: 37188932). None of the abstracts mention 'nutritional disorder' as a diagnosis, indication, or outcome, making it impossible to assess the repurposing hypothesis from this literature.",
           "study_count": 0,
           "strength": "none",
+          "status": "None",
           "key_findings": [
             "No abstract in the provided set mentions 'nutritional disorder' as a target condition, diagnosis, or outcome measure (PMIDs: 30122305, 37188932, 26132939).",
             "Semaglutide was evaluated exclusively for weight loss in adults with obesity without diabetes in a phase 2 RCT (PMID: 30122305).",
@@ -6310,6 +6314,7 @@
         "summary": "The full pipeline (build_drug_profile → expand_search_terms → fetch_and_cache → semantic_search → synthesize) was executed for semaglutide in nutritional disorder. Despite retrieving 69 PubMed abstracts across 8 queries and achieving a top semantic similarity of 0.70, the synthesizer returned an evidence strength of \"none\" — meaning the top-ranked abstracts did not yield sufficient, coherent evidence to support a repurposing hypothesis for semaglutide in nutritional disorder as a distinct indication. The retrieved literature likely reflects semaglutide's established roles in metabolic contexts (e.g., obesity, diabetes) without directly addressing nutritional disorder as a primary target condition."
       },
       "clinical_trials": {
+        "status": "",
         "search": {
           "total_count": 5,
           "by_status": {
@@ -7340,7 +7345,6 @@
         "blocker": "",
         "active_programs": "",
         "key_risk": "",
-        "verdict": "",
         "watch": "",
         "prose": "Semaglutide is FDA-approved for obesity, overweight, and morbid obesity; 'nutritional disorder' is the MeSH parent category under which all five on-record trials were tagged, and the trial record cannot be separated from the approved subtypes in this run."
       }
@@ -7504,6 +7508,7 @@
           "summary": "The evidence strongly supports repurposing semaglutide for cardiovascular disease. In patients with type 2 diabetes at high cardiovascular risk, semaglutide reduced the composite of cardiovascular death, nonfatal myocardial infarction, or nonfatal stroke compared to placebo (hazard ratio 0.74; PMID: 27633186). In patients with overweight/obesity and established cardiovascular disease without diabetes, semaglutide reduced major adverse cardiovascular events by 20% and improved outcomes in those with and without heart failure, including both heart failure with preserved and reduced ejection fraction (PMID: 38796653, PMID: 39181597).",
           "study_count": 3,
           "strength": "strong",
+          "status": "Strong",
           "key_findings": [
             "In 3297 patients with type 2 diabetes at high cardiovascular risk, semaglutide reduced the primary composite outcome (cardiovascular death, nonfatal MI, or nonfatal stroke) with a hazard ratio of 0.74 (95% CI 0.58–0.95; P<0.001 for noninferiority) compared to placebo (PMID: 27633186).",
             "Nonfatal stroke occurred in 1.6% of semaglutide patients versus 2.7% of placebo patients (hazard ratio 0.61; 95% CI 0.38–0.99; P=0.04) in patients with type 2 diabetes (PMID: 27633186).",
@@ -7525,6 +7530,7 @@
         "summary": "Strong evidence supports semaglutide's role in cardiovascular disease, based on 3 high-relevance abstracts retrieved and synthesized from PubMed. The evidence strength is rated strong, reflecting consistent findings across the retrieved literature regarding semaglutide's cardiovascular effects, likely mediated through its GLP-1 receptor agonist mechanism."
       },
       "clinical_trials": {
+        "status": "",
         "search": {
           "total_count": 13,
           "by_status": {
@@ -9239,7 +9245,6 @@
         "blocker": "",
         "active_programs": "",
         "key_risk": "",
-        "verdict": "",
         "watch": "",
         "prose": "Semaglutide holds FDA approvals for major adverse cardiovascular events and cardiovascular death reduction; 'cardiovascular disease' is the broader parent term and the 13-trial record is contaminated by the approved subtypes, making a scope-narrowed analysis not feasible in this run."
       }
@@ -9419,6 +9424,7 @@
           "summary": "The evidence strongly supports semaglutide for treating diabetes mellitus. A phase 2 RCT demonstrated that oral semaglutide produced dose-dependent reductions in HbA1c (-0.7% to -1.9%) compared to placebo (-0.3%) in patients with type 2 diabetes (PMID: 29049653). A 26-week double-blind RCT further showed semaglutide improved glycemic control in adults with type 1 diabetes and obesity, reducing HbA1c by -0.3 percentage points and increasing time in range by 8.8 percentage points versus placebo (PMID: 40550013). An indirect treatment comparison also confirmed semaglutide's efficacy in reducing HbA1c in patients with type 2 diabetes and obesity, while noting tirzepatide produced statistically greater HbA1c reductions (PMID: 40537987).",
           "study_count": 3,
           "strength": "strong",
+          "status": "Strong",
           "key_findings": [
             "Oral semaglutide produced dose-dependent HbA1c reductions ranging from -0.7% to -1.9% versus -0.3% for placebo over 26 weeks in patients with type 2 diabetes (PMID: 29049653)",
             "All oral semaglutide doses (except 2.5 mg at P=0.01) showed statistically significant HbA1c reductions versus placebo (P<0.001) in type 2 diabetes patients (PMID: 29049653)",
@@ -9438,6 +9444,7 @@
         "summary": "Strong evidence supports semaglutide for diabetes mellitus based on synthesized PubMed abstracts."
       },
       "clinical_trials": {
+        "status": "",
         "search": {
           "total_count": 334,
           "by_status": {

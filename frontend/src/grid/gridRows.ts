@@ -9,14 +9,36 @@ export interface GridRow {
   rank: number; // 1-based position in top_diseases; ranked candidates first
   disease: string;
   source: "competitor" | "mechanism" | "both";
-  verdict: string; // "" when no blurb / un-ranked candidate
-  strength: EvidenceStrength | null; // null when no literature evidence summary
+  trialStatus: string | null; // null when there is no trial-status label
+  literatureStatus: string | null; // null when there is no literature evidence summary
+  strength: EvidenceStrength | null; // sort key for literatureStatus; null when no literature evidence summary
   totalTrials: number | null; // relevance-reviewed count; null when unavailable
   recruiting: number | null; // relevance-reviewed count; null when unavailable
 }
 
-export type SortKey = keyof GridRow;
+export type SortKey = Exclude<keyof GridRow, "strength">;
 export type SortDir = "asc" | "desc";
+
+// Order trial statuses by how far development got, with closed or stopped signals at the bottom. Keys are the
+// backend labels (TRIAL_STATUS_LABELS in constants.py) without the " · closed" suffix.
+const TRIAL_STATUS_RANK: Record<string, number> = {
+  "Phase 3 active": 9,
+  "Phase 3 completed": 8,
+  "Phase 2/3 completed": 7,
+  "Phase 3, status unknown": 6,
+  "Phase 2 completed": 5,
+  "Early-phase only": 4,
+  "Post-approval studies only": 3,
+  "Withdrawn before enrolling": 2,
+  "No relevant trials": 1,
+  "Stopped for safety/efficacy": 0,
+};
+const CLOSED_SUFFIX = " · closed";
+
+function trialStatusRank(label: string): number | null {
+  if (label.endsWith(CLOSED_SUFFIX)) return 0;
+  return TRIAL_STATUS_RANK[label] ?? null;
+}
 
 // Order strengths so sorting reflects evidence quality, not alphabetical.
 const STRENGTH_RANK: Record<EvidenceStrength, number> = {
@@ -51,7 +73,8 @@ export function buildGridRows(result: SupervisorOutput): GridRow[] {
         rank: rankByDisease.get(f.disease) ?? unranked,
         disease: f.disease,
         source: f.source,
-        verdict: f.blurb?.verdict ?? "",
+        trialStatus: f.clinical_trials?.status || null,
+        literatureStatus: f.literature?.evidence_summary?.status || null,
         strength: f.literature?.evidence_summary?.strength ?? null,
         totalTrials: coverage ? coverage.relevant_records : null,
         recruiting: coverage ? (coverage.relevant_by_status["RECRUITING"] ?? 0) : null,
@@ -61,7 +84,10 @@ export function buildGridRows(result: SupervisorOutput): GridRow[] {
 
 // Comparable scalar for a cell; null sorts last regardless of direction.
 function cellValue(row: GridRow, key: SortKey): number | string | null {
-  if (key === "strength") {
+  if (key === "trialStatus") {
+    return row.trialStatus === null ? null : trialStatusRank(row.trialStatus);
+  }
+  if (key === "literatureStatus") {
     return row.strength === null ? null : STRENGTH_RANK[row.strength];
   }
   return row[key];

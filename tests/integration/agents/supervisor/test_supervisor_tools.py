@@ -596,7 +596,7 @@ async def test_finalize_blurb_fields_have_no_subphase3_understatement_live(
 ):
     """A REAL LLM run: dev_stage=completed_phase3 (a completed Phase 2/Phase 3 trial), and the
     incoming blurb deliberately seeds 'exploratory only' / 'no dedicated development program'
-    understatements in verdict, key_risk, and prose. After the live finalize (which runs the
+    understatements in key_risk and prose. After the live finalize (which runs the
     real fact critic), the authoritative `stage` must say Phase 3 completed AND no sibling
     field may carry a sub-Phase-3 understatement that contradicts it."""
     svc = RetrievalService(test_cache_dir)
@@ -659,7 +659,6 @@ async def test_finalize_blurb_fields_have_no_subphase3_understatement_live(
         "blocker": "Stalled post-Phase 2",
         "active_programs": "None active",
         "key_risk": "No dedicated development program; exploratory only",
-        "verdict": "Exploratory only, no formal development program",
         "prose": (
             "Bupropion has been studied primarily through early exploratory work with no "
             "dedicated Phase 2 or Phase 3 program. The hypothesis remains unproven."
@@ -681,7 +680,7 @@ async def test_finalize_blurb_fields_have_no_subphase3_understatement_live(
     assert "Phase 3 completed for this indication" in b["stage"], b["stage"]
 
     # No sibling free-text field may carry a sub-Phase-3 understatement contradicting stage.
-    for field in ("verdict", "blocker", "active_programs", "key_risk", "prose"):
+    for field in ("blocker", "active_programs", "key_risk", "prose"):
         val = (b.get(field) or "").lower()
         leaked = [p for p in _UNDERSTATEMENT_PHRASES if p in val]
         assert not leaked, (

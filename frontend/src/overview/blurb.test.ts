@@ -9,14 +9,13 @@ const emptyBlurb: CandidateBlurb = {
   blocker: "",
   active_programs: "",
   key_risk: "",
-  verdict: "",
   watch: "",
   prose: "",
 };
 
 describe("hasStructuredBlurb", () => {
   it("is true when any structured field is set", () => {
-    expect(hasStructuredBlurb({ ...emptyBlurb, verdict: "Live but bottlenecked" })).toBe(true);
+    expect(hasStructuredBlurb({ ...emptyBlurb, key_risk: "Phase 3 may not replicate" })).toBe(true);
     expect(hasStructuredBlurb({ ...emptyBlurb, stage: "Phase 2 completed" })).toBe(true);
   });
 

@@ -1,10 +1,9 @@
-// Per-candidate summary card rendering a CandidateBlurb as a label/value field
-// list plus an optional Watch line and italic prose. Mirrors the report's
-// _render_blurb layout (Stage / Literature / Constraint / Active programs /
-// Key risk / Assessment), shown only for non-empty fields.
+// Per-candidate summary card rendering the trial and literature status labels and a CandidateBlurb as a label/value
+// field list plus an optional Watch line and italic prose. Mirrors the report's _render_blurb layout (Trial status /
+// Literature status / Stage / Literature / Constraint / Active programs / Key risk), shown only for non-empty fields.
 
-import type { CandidateBlurb, EvidenceStrength } from "../types";
-import { VerdictTag, StrengthBadge } from "../components/Badge";
+import type { CandidateBlurb } from "../types";
+import { StatusBadge } from "../components/Badge";
 import { LinkifiedText } from "../components/links";
 
 // (field on CandidateBlurb, display label) — order matches the report formatter.
@@ -20,17 +19,18 @@ export function SummaryBlurbCard({
   rank,
   disease,
   blurb,
-  strength,
+  trialStatus,
+  literatureStatus,
 }: {
   rank: number;
   disease: string;
   blurb: CandidateBlurb;
-  strength: EvidenceStrength | null;
+  trialStatus: string | null;
+  literatureStatus: string | null;
 }) {
   const rows = FIELDS.map(([key, label]) => [label, blurb[key].trim()] as const).filter(
     ([, value]) => value,
   );
-  const verdict = blurb.verdict.trim();
   const watch = blurb.watch.trim();
   const prose = blurb.prose.trim();
 
@@ -40,19 +40,19 @@ export function SummaryBlurbCard({
         {rank}. {disease}
       </h4>
       <dl className="blurb-fields">
-        {verdict && (
-          <div className="blurb-row" key="Verdict">
-            <dt>Verdict</dt>
+        {trialStatus && (
+          <div className="blurb-row" key="Trial status">
+            <dt>Trial status</dt>
             <dd>
-              <VerdictTag verdict={verdict} />
+              <StatusBadge label={trialStatus} />
             </dd>
           </div>
         )}
-        {strength && (
-          <div className="blurb-row" key="Literature strength">
-            <dt>Literature strength</dt>
+        {literatureStatus && (
+          <div className="blurb-row" key="Literature status">
+            <dt>Literature status</dt>
             <dd>
-              <StrengthBadge strength={strength} />
+              <StatusBadge label={literatureStatus} />
             </dd>
           </div>
         )}

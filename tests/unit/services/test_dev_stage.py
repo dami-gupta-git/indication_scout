@@ -455,6 +455,28 @@ def test_render_active_programs_non_pivotal_only():
     assert line == "No pivotal program active; 1 non-pivotal active (NCT1)"
 
 
+@pytest.mark.parametrize(
+    "statuses, expected",
+    [
+        (
+            ["NOT_YET_RECRUITING"],
+            "No pivotal program active; 1 non-pivotal not yet recruiting (NCT1)",
+        ),
+        (
+            ["RECRUITING", "NOT_YET_RECRUITING"],
+            "No pivotal program active; 1 non-pivotal active (NCT1); 1 non-pivotal not yet recruiting (NCT2)",
+        ),
+    ],
+)
+def test_render_active_programs_splits_planned_non_pivotal(statuses, expected):
+    """A not-yet-recruiting earlier-phase trial is reported as planned, not "active" (metformin x infertility)."""
+    trials = [
+        Trial(nct_id=f"NCT{i}", phase="Phase 2", overall_status=s)
+        for i, s in enumerate(statuses, start=1)
+    ]
+    assert _render_active_programs(trials) == expected
+
+
 def test_render_active_programs_handles_ctgov_underscored_status():
     """CT.gov returns NOT_YET_RECRUITING / ACTIVE_NOT_RECRUITING (underscored, uppercased). Both
     are counted as pivotal programs, but NOT_YET_RECRUITING is reported separately as "not yet

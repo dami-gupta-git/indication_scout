@@ -61,7 +61,7 @@ ADVERSE SIGNAL (downgrades rank, does not close):
   side effect, or reviews conclude that reports of harm in this indication exceed reports of
   benefit. When this pattern is present, RANK the candidate lower accordingly (it is a negative
   signal, not a neutral "unresolved"/"low evidence" one). The interpretive fields that surface
-  this in the report (verdict/prose) are synthesized downstream from the literature direction —
+  this in the report (key_risk/prose) are synthesized downstream from the literature direction —
   you do not write them; your job here is the ranking.
 
 CLOSED (drops a candidate to the bottom):
@@ -234,7 +234,7 @@ Alongside the `summary` string, pass a `blurbs` list to finalize_supervisor with
 candidate for the TOP {summary_count} ranked candidates in the summary (or fewer if fewer were investigated).
 List in rank order.
 
-The INTERPRETIVE fields — `blocker`, `key_risk`, `verdict`, and `prose` — are NOT written by
+The INTERPRETIVE fields — `blocker`, `key_risk`, and `prose` — are NOT written by
 you. They are synthesized downstream by a separate step from the authoritative facts (the
 resolved development stage, active programs, literature, and approval relationship). Do NOT
 include them in your blurb dicts; if you do, they will be discarded and overwritten. Likewise
@@ -269,7 +269,7 @@ Field-level rules:
   active_programs="None active". This applies ONLY when there are 0 registry trials AND the
   analyze_literature direction is "none" (strength "none"). If registry trials == 0 but
   literature strength is moderate or strong, the pair is NOT untested — see REGISTRY ≠ TRIAL
-  UNIVERSE above; reflect the literature evidence. (The interpretive verdict/prose for these
+  UNIVERSE above; reflect the literature evidence. (The interpretive key_risk/prose for these
   cases is synthesized downstream — you do not write it.)
 - Empty string is acceptable for any field where you have no grounded answer this run
   (especially `watch`). Empty fields are omitted from the rendered report.

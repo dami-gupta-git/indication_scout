@@ -188,7 +188,7 @@ async def judge_ct_summary(
     cache_params = {
         "drug": drug,
         "indication": indication,
-        "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt),
+        "prompt_fingerprint": prompt_fingerprint(_settings.ct_summary_llm_model, "", prompt),
     }
     cached = cache_get("ct_summary", cache_params, cache_dir)
     if isinstance(cached, dict) and cached.get("closure") in _CLOSURE_VALUES:
@@ -202,7 +202,10 @@ async def judge_ct_summary(
     context = f"{drug} x {indication} trial prose"
     summary: CTSummary | None = None
     for attempt in (1, 2):
-        response = await query_llm(prompt if attempt == 1 else prompt + _NCT_RETRY_NOTE)
+        response = await query_llm(
+            prompt if attempt == 1 else prompt + _NCT_RETRY_NOTE,
+            model=_settings.ct_summary_llm_model,
+        )
         summary = _parse_summary(response)
         if summary is None:
             logger.warning(

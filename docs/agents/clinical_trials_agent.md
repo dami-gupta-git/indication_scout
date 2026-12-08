@@ -66,7 +66,7 @@ After the loop, services classify each retrieved trial (relevant, contaminated, 
 | `closure` | `live` |
 | `closure_reason` | "No relevant Phase 3 trial was terminated for safety or benefit–risk reasons; all terminations were due to operational factors such as low enrollment, funding …" |
 
-Exclusion reasons seen: "drug given for a different condition", "drug only background treatment", "drug only the comparator", "drug not given", "not an interventional trial".
+Exclusion reasons seen: "does not test the drug as a treatment for this disease", "drug only background treatment", "drug only the comparator", "drug not given", "not an interventional trial".
 
 `signals` (computed from relevant trials only):
 

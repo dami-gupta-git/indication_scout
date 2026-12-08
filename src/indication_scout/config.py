@@ -67,6 +67,24 @@ class Settings(BaseSettings):
     # and stroke "none" against the MACE risk-reduction indication; Opus 5.5 applied the prompt's risk-reduction rule
     # (2026-12-06).
     approval_llm_model: str = "claude-opus-5-5"
+    # The Clinical Trials section prose runs on this model: Sonnet 4.6 described semaglutide x heart failure's completed
+    # Phase 2 NCT07610174 as a recruiting Phase 4 while listing it correctly two sentences earlier; Opus 5.5 described
+    # every trial in the same prompt correctly (2026-12-07, one run).
+    ct_summary_llm_model: str = "claude-opus-5-5"
+    # The candidate card's interpretive fields (blocker, key risk, prose) run on this model: on semaglutide x heart failure
+    # Sonnet 4.6 and Sonnet 5.5 both wrote a key risk resting on the SOUL subgroup alone despite a SELECT finding of
+    # benefit across heart-failure subtypes; Opus 5.5 named the actual weakness (hard outcomes rest on pooled analyses)
+    # (2026-12-07, one run each).
+    interpretive_llm_model: str = "claude-opus-5-5"
+    # The per-trial treats-disease check runs on this model: Sonnet 4.6 read endometrioid intraepithelial neoplasia as
+    # endometrial cancer (semaglutide x atypical endometrial hyperplasia, NCT07107334) and, with a bare verdict, kept the
+    # TAVR trial for heart failure; Sonnet 5.5 got both right (2026-12-07, one run each).
+    trial_treats_llm_model: str = "claude-sonnet-5-5"
+    # The literature summary and key findings (the one-sided writer and the conflicting-evidence direction judge) run on
+    # this model: on metformin x gestational diabetes Sonnet 4.6 reported MiG's comparable neonatal outcomes for
+    # metformin without the 46.3% who also needed insulin, even when told to keep co-treatment; Opus 5.5 kept it in the
+    # summary and the finding (2026-12-07, one run each).
+    evidence_text_llm_model: str = "claude-opus-5-5"
     embedding_model: str = "FremyCompany/BioLORD-2023"
 
     # App Settings

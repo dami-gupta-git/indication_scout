@@ -753,7 +753,7 @@ async def test_relevance_fields_and_filtered_signals_assembled(monkeypatch):
         },
         excluded_by={
             **failed_trials,
-            "NCT_CONTAM": "drug given for a different condition",
+            "NCT_CONTAM": "does not test the drug as a treatment for this disease",
         },
     )
     finalize = FinalizeClinicalTrialsArtifact()
@@ -781,7 +781,7 @@ async def test_relevance_fields_and_filtered_signals_assembled(monkeypatch):
     assert output.relevant_nct_ids == ["NCT_REL"]
     assert output.contaminated_nct_ids == ["NCT_CONTAM"]
     assert output.exclusion_reasons == {
-        "NCT_CONTAM": "drug given for a different condition"
+        "NCT_CONTAM": "does not test the drug as a treatment for this disease"
     }
     assert output.disease_check_failed_nct_ids == ["NCT_FAILED"]
     assert output.trial_check_failures == {

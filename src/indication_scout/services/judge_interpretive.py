@@ -1,6 +1,6 @@
 """LLM-judged INTERPRETIVE blurb fields for a drug x indication candidate.
 
-The interpretive card fields (blocker, key_risk, verdict, prose) repeatedly CONTRADICTED the
+The interpretive card fields (blocker, key_risk, prose) repeatedly CONTRADICTED the
 authoritative stage when written in the supervisor's monolithic 8-field blurb pass — e.g. stage
 "Phase 3 completed" beside prose "no dedicated Phase 2/3 program". Prompt rules in the big pass
 did not hold. The fix (proven this session): an ISOLATED call that is HANDED the already-resolved
@@ -26,17 +26,18 @@ Cached per the fingerprint of the rendered prompt so a candidate is judged once 
 
 FIELD MAPPING (prompt JSON key -> CandidateBlurb field):
   constraint  -> blocker
-  assessment  -> verdict
   key_risk    -> key_risk
   prose       -> prose
 """
 
 import logging
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from indication_scout.config import get_settings
 from indication_scout.constants import JUDGMENT_CACHE_TTL
+from indication_scout.models.model_evidence_summary import EvidenceSummary
 from indication_scout.services.llm import (
     parse_last_json_object,
     prompt_fingerprint,
@@ -47,7 +48,7 @@ from indication_scout.utils.cache import cache_get, cache_set
 logger = logging.getLogger(__name__)
 _settings = get_settings()
 
-_INTERP_PROMPT = """You are a drug-repurposing analyst writing four interpretive fields for a \
+_INTERP_PROMPT = """You are a drug-repurposing analyst writing three interpretive fields for a \
 candidate card. You are GIVEN the authoritative facts below — already decided. Interpret them; \
 do NOT restate, re-derive, or contradict them.
 
@@ -60,13 +61,15 @@ for the other's findings.
 - Registry relevance-reviewed trial evidence: {trial_evidence}
 - Literature label: {literature}
 - Literature summary: {literature_summary}
+- Literature key findings, each tagged with the design and paper-level verdict of the paper it comes from:
+{key_findings}
 - Approval relationship (how this candidate relates to an approved use): {relationship}
 - Drug's approved indication that this relates to: {approved_indication}
 - Closure verdict (whether the signal is still live): {closure}
 - Late-stage terminations: {terminations}
 
 The closure verdict comes from the combined trial and literature review. When it says CLOSED, say so
-in the assessment and prose; never call a closed signal open, uncertain, or still to be resolved.
+in the prose; never call a closed signal open, uncertain, or still to be resolved.
 When it says NOT DECIDED, no closure judgement was reached — never call the signal closed on that
 basis. Absence of trials is not closure; a signal closes on a negative result, not on never having
 been tested.
@@ -87,49 +90,51 @@ that the registry is empty. Say no registered trial matched only when zero match
 Zero relevant trials does NOT mean the drug was never studied in humans. If the literature says \
 "RCT-backed / controlled" or "observational", human studies exist: never write "untested in \
 humans", "no clinical development has been initiated", "no clinical testing", or "entirely \
-unvalidated". Reserve an untested verdict for candidates whose literature is "animal/in-vitro \
-only".
+unvalidated". Call a candidate untested only when its literature is "animal/in-vitro only".
+
+A key finding tagged as a secondary or pooled analysis is not a randomized trial's primary result: when the prose \
+cites it, say it is a pooled or secondary analysis, and do not attach "RCT-backed" to it. Weigh every key finding, \
+not only the summary: the key_risk must not contradict a key finding (e.g. do not call a benefit confined to one \
+subgroup when a key finding reports it in both).
 
 The drug is NOT approved for THIS candidate indication unless the approved indication above \
 exactly names it. If the approved indication is "none", do not claim any approval for this use.
 
-Write four fields:
-- constraint: what (if anything) holds this back (regulatory / commercial / evidence gap), or the \
-current status if nothing clearly does. One short line. Do not invent a blocker; if the stage is \
+You are given no information about regulatory filings, submissions, sponsor plans or commercial \
+decisions. Do not state or imply anything about them in any field — not that a filing exists, \
+not that one is absent, and not that one is the remaining gap.
+
+When the trial search did not run, say only that the trial status is unknown — never assert \
+what the registry holds.
+
+Write three fields:
+- constraint: what (if anything) in the facts above holds this back (an evidence gap, a negative or \
+missing readout, a closure), or the current status if nothing clearly does. One short line. Do not invent a blocker; if the stage is \
 "status unknown", say the status is unconfirmed rather than asserting a gap. If a Phase 3 is \
 completed or active, do NOT write "no Phase 3" or "no dedicated development program".
 - key_risk: the single biggest risk to the hypothesis. One short line. Phase-free.
-- assessment: a short interpretive verdict tag. Choose one that fits the facts — e.g. "Live but \
-bottlenecked", "Maturing, awaiting readout", "Tested, status unconfirmed", "Stalled, regulatory \
-gap", "Untested at scale", "No trial programme for this use", "Studied outside the registry", \
-"Closed signal". When trials exist but their status is unknown, prefer a neutral tag (e.g. \
-"Tested, status unconfirmed") over a decline tag. No matches at all, plus human literature: \
-prefer "Studied outside the registry". Matches but none relevant: prefer "No trial programme for \
-this use". When the trial search did not run, say only that the trial status is unknown — never a \
-tag asserting what the registry holds. Do NOT name a phase tier.
 - prose: EXACTLY 2 sentences interpreting the state of the hypothesis, consistent with the stage \
 and active programs above. If the literature direction is "contradicts", surface that the drug \
 failed / was disproven. Do NOT name a phase tier that disagrees with the stage.
 
 Respond with the JSON object and NOTHING else — no reasoning, no preamble, no prose outside \
 the object: \
-{{"constraint":"...","key_risk":"...","assessment":"...","prose":"..."}}"""
+{{"constraint":"...","key_risk":"...","prose":"..."}}"""
 
 
 @dataclass(frozen=True)
 class InterpretiveJudgment:
     """The isolated interpretation of a candidate's resolved facts. Field names match the
-    CandidateBlurb schema (the prompt's `constraint`->`blocker`, `assessment`->`verdict`).
+    CandidateBlurb schema (the prompt's `constraint`->`blocker`).
     """
 
     blocker: str
     key_risk: str
-    verdict: str
     prose: str
 
 
 def _parse_interpretive(text: str) -> InterpretiveJudgment | None:
-    """Extract the four interpretive fields from the LLM JSON response, mapping the prompt's
+    """Extract the three interpretive fields from the LLM JSON response, mapping the prompt's
     JSON keys to CandidateBlurb field names. None on parse failure (caller leaves fields empty —
     never fabricates)."""
     # The model sometimes reasons in prose before emitting the object; requiring the whole
@@ -145,9 +150,42 @@ def _parse_interpretive(text: str) -> InterpretiveJudgment | None:
     return InterpretiveJudgment(
         blocker=_s("constraint"),
         key_risk=_s("key_risk"),
-        verdict=_s("assessment"),
         prose=_s("prose"),
     )
+
+
+_PMID_IN_FINDING = re.compile(r"\b\d{7,8}\b")
+
+
+def format_key_findings(es: EvidenceSummary | None) -> str:
+    """Render the key findings one per line, each tagged with its cited papers' design and paper-level verdict."""
+    if es is None or not es.key_findings:
+        return "none"
+    supporting = set(es.supporting_pmids)
+    contradicting = set(es.contradicting_pmids)
+
+    def verdict(pmid: str) -> str:
+        # A PMID in both lists is a mixed paper (supporting and contradicting are built as supporting+mixed and
+        # contradicting+mixed).
+        if pmid in supporting and pmid in contradicting:
+            return "mixed"
+        if pmid in supporting:
+            return "supporting"
+        if pmid in contradicting:
+            return "contradicting"
+        return "neutral"
+
+    lines = []
+    for finding in es.key_findings:
+        tags = [
+            f"PMID {p}: {es.pmid_designs[p]}, {verdict(p)}"
+            for p in dict.fromkeys(_PMID_IN_FINDING.findall(finding))
+            if p in es.pmid_designs
+        ]
+        lines.append(
+            f"  - {finding} [{'; '.join(tags) if tags else 'design not recorded'}]"
+        )
+    return "\n".join(lines)
 
 
 # Plain-language phrasing for each approval-relationship label fed to the judge LLM. The raw
@@ -172,6 +210,7 @@ async def judge_interpretive(
     active_programs: str,
     literature: str,
     literature_summary: str,
+    key_findings: str,
     relationship: str,
     approved_indication: str | None,
     trial_evidence: str,
@@ -191,6 +230,8 @@ async def judge_interpretive(
     hides whenever a completed Phase 3 also exists.
     `literature_summary` is the synthesized literature summary text: the one-line label alone hid null trials behind
     "mixed, RCT-backed" (bupropion x cocaine dependence read "RCT-supported" above a section saying the RCTs were null).
+    `key_findings` is format_key_findings output: the findings with each cited paper's design and verdict, so the prose
+    does not present a pooled or post-hoc result as a trial's primary result.
     `relationship` is the upstream FDA label (e.g. "contaminated" / "combination_only" / "none")
     — not prose. `trial_evidence` states the relevance-reviewed count and coverage limit.
     """
@@ -205,6 +246,7 @@ async def judge_interpretive(
         active_programs=active_programs,
         literature=literature,
         literature_summary=literature_summary or "none",
+        key_findings=key_findings,
         relationship=relationship_phrase,
         approved_indication=approved,
         trial_evidence=trial_evidence,
@@ -214,18 +256,19 @@ async def judge_interpretive(
     cache_params = {
         "drug": drug,
         "indication": indication,
-        "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt),
+        "prompt_fingerprint": prompt_fingerprint(
+            _settings.interpretive_llm_model, "", prompt
+        ),
     }
     cached = cache_get("interpretive", cache_params, cache_dir)
     if isinstance(cached, dict):
         return InterpretiveJudgment(
             blocker=cached.get("blocker", ""),
             key_risk=cached.get("key_risk", ""),
-            verdict=cached.get("verdict", ""),
             prose=cached.get("prose", ""),
         )
 
-    response = await query_llm(prompt)
+    response = await query_llm(prompt, model=_settings.interpretive_llm_model)
     judgment = _parse_interpretive(response)
     if judgment is None:
         logger.warning(
@@ -243,7 +286,6 @@ async def judge_interpretive(
         {
             "blocker": judgment.blocker,
             "key_risk": judgment.key_risk,
-            "verdict": judgment.verdict,
             "prose": judgment.prose,
         },
         cache_dir,

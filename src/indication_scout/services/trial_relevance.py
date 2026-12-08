@@ -43,6 +43,7 @@ _ROLE_EXCLUSION: dict[str, TrialExclusionReason] = {
     "absent": "drug not given",
     "comparator": "drug only the comparator",
     "background": "drug only background treatment",
+    "one_of_several": "drug only one of several options or optional",
 }
 _DRUG_ROLE_CHECK_FAILED = "drug role (no usable answer)"
 _APPROVED_SUBTYPE_CHECK_FAILED = "approved subtype (no usable answer)"
@@ -112,7 +113,7 @@ async def classify_trials(
     treats = await judge_trials_treat_disease(drug, disease, remaining, cache_dir)
     exclude(
         [t.nct_id for t in remaining if treats.get(t.nct_id) is False],
-        "drug given for a different condition",
+        "does not test the drug as a treatment for this disease",
     )
     exclude(
         [t.nct_id for t in remaining if treats.get(t.nct_id) is None],

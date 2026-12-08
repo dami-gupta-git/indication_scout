@@ -1,25 +1,27 @@
 // Cross-disease comparison grid: one sortable row per investigated disease, with
-// verdict, evidence strength, trial counts, recruiting, and source.
+// trial status, literature status, trial counts, and recruiting.
 // Clicking a row focuses that disease across the other tabs (shared focus state).
 
 import { useMemo, useState } from "react";
 import type { SupervisorOutput } from "../types";
-import { StrengthBadge, VerdictTag } from "../components/Badge";
+import { StatusBadge } from "../components/Badge";
 import { buildGridRows, sortGridRows, type SortDir, type SortKey } from "./gridRows";
 
 interface Column {
   key: SortKey;
   label: string;
   numeric: boolean;
+  // First click sorts descending (highest first) instead of ascending.
+  descFirst: boolean;
 }
 
 const COLUMNS: Column[] = [
-  { key: "rank", label: "Rank", numeric: true },
-  { key: "disease", label: "Disease", numeric: false },
-  { key: "verdict", label: "Verdict", numeric: false },
-  { key: "strength", label: "Literature strength", numeric: false },
-  { key: "totalTrials", label: "Trials", numeric: true },
-  { key: "recruiting", label: "Recruiting", numeric: true },
+  { key: "rank", label: "Rank", numeric: true, descFirst: false },
+  { key: "disease", label: "Disease", numeric: false, descFirst: false },
+  { key: "trialStatus", label: "Trial status", numeric: false, descFirst: true },
+  { key: "literatureStatus", label: "Literature", numeric: false, descFirst: true },
+  { key: "totalTrials", label: "Trials", numeric: true, descFirst: true },
+  { key: "recruiting", label: "Recruiting", numeric: true, descFirst: true },
 ];
 
 export function ComparisonGrid({
@@ -48,10 +50,9 @@ export function ComparisonGrid({
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     } else {
       setSortKey(key);
-      // Rank reads best low-to-high; other numeric columns default to descending
-      // (highest first); text to ascending.
+      // Rank and disease read ascending; counts and statuses read highest / furthest first.
       const col = COLUMNS.find((c) => c.key === key);
-      setSortDir(col?.numeric && key !== "rank" ? "desc" : "asc");
+      setSortDir(col?.descFirst ? "desc" : "asc");
     }
   };
 
@@ -83,8 +84,8 @@ export function ComparisonGrid({
               <span className="scorecard-disease">{row.disease}</span>
             </div>
             <div className="scorecard-card-badges">
-              {row.verdict ? <VerdictTag verdict={row.verdict} /> : <span className="muted">—</span>}
-              {row.strength ? <StrengthBadge strength={row.strength} /> : null}
+              <StatusBadge label={row.trialStatus} />
+              <StatusBadge label={row.literatureStatus} />
             </div>
           </li>
         ))}
@@ -134,8 +135,12 @@ export function ComparisonGrid({
               >
                 <td className="num">{row.rank}</td>
                 <td>{row.disease}</td>
-                <td>{row.verdict ? <VerdictTag verdict={row.verdict} /> : <span className="muted">—</span>}</td>
-                <td>{row.strength ? <StrengthBadge strength={row.strength} /> : <span className="muted">—</span>}</td>
+                <td>
+                  <StatusBadge label={row.trialStatus} />
+                </td>
+                <td>
+                  <StatusBadge label={row.literatureStatus} />
+                </td>
                 <td className="num">{row.totalTrials ?? "—"}</td>
                 <td className="num">{row.recruiting ?? "—"}</td>
               </tr>

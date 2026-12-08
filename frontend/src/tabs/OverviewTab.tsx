@@ -32,7 +32,8 @@ export function OverviewTab({
       rank: i + 1,
       disease: x.disease,
       blurb: x.blurb,
-      strength: findingByDisease.get(x.disease)?.literature?.evidence_summary?.strength ?? null,
+      trialStatus: findingByDisease.get(x.disease)?.clinical_trials?.status || null,
+      literatureStatus: findingByDisease.get(x.disease)?.literature?.evidence_summary?.status || null,
     }));
   const footer = extractSummaryFooter(result.summary);
 
@@ -48,13 +49,14 @@ export function OverviewTab({
       {rankedBlurbs.length > 0 ? (
         <>
           <div className="blurb-cards">
-            {rankedBlurbs.map(({ rank, disease, blurb, strength }) => (
+            {rankedBlurbs.map(({ rank, disease, blurb, trialStatus, literatureStatus }) => (
               <SummaryBlurbCard
                 key={disease}
                 rank={rank}
                 disease={disease}
                 blurb={blurb!}
-                strength={strength}
+                trialStatus={trialStatus}
+                literatureStatus={literatureStatus}
               />
             ))}
           </div>

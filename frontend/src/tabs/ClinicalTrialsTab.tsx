@@ -13,6 +13,7 @@ import { CompetitorsTable } from "../tables/CompetitorsTable";
 import { StatusDonut } from "../charts/StatusDonut";
 import { PhaseFunnel } from "../charts/PhaseFunnel";
 import { Markdown } from "../components/Markdown";
+import { StatusBadge } from "../components/Badge";
 import { phaseSlices, statusSlices } from "../charts/chartData";
 import { mergeTrials, partitionTrials } from "./trialFilter";
 
@@ -87,6 +88,12 @@ function TrialsBody({ finding }: { finding: CandidateFindings }) {
           {ct.summary && <Markdown>{ct.summary}</Markdown>}
 
           <div className="metrics">
+            <div className="metric">
+              <span className="metric-label">Trial status</span>
+              <span className="metric-value metric-status">
+                <StatusBadge label={ct.status || null} />
+              </span>
+            </div>
             <Kpi label="Relevant reviewed" value={ct.search_coverage?.relevant_records ?? "—"} />
             <Kpi
               label="Registry query matches"

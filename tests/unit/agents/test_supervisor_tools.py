@@ -774,7 +774,6 @@ async def test_finalize_does_not_treat_unresolved_trial_query_as_zero_evidence()
         "blocker": "No registered trials exist",
         "active_programs": "None active",
         "key_risk": "No programme exists",
-        "verdict": "Untested",
         "watch": "",
         "prose": "No trials or active programmes exist.",
     }
@@ -817,7 +816,6 @@ async def test_finalize_does_not_treat_unresolved_trial_query_as_zero_evidence()
     assert ranked["active_programs"] == "Unknown — registry search was not run"
     assert ranked["blocker"] == ""
     assert ranked["key_risk"] == ""
-    assert ranked["verdict"] == ""
     assert ranked["watch"] == ""
     assert ranked["prose"] == ""
     # The candidate the model left out has no literature either, so it is gate-excluded instead of ranked, and its
@@ -891,6 +889,10 @@ async def test_fact_critic_flags_withdrawn_only_pair():
         )
 
     assert "WITHDRAWN before enrolling" in captured["prompt"]
+    assert (
+        "| trial status: Withdrawn before enrolling | literature status: Weak · supports |"
+        in captured["prompt"]
+    )
     # The withdrawn clause is additive to the stage, not a stage override.
     assert (
         "dev_stage = withdrawn_only (Only withdrawn trials on record (withdrawn before enrolling any patient))"
@@ -1760,7 +1762,6 @@ async def test_finalize_enrich_overwrites_interpretive_fields():
     interp = InterpretiveJudgment(
         blocker="Regulatory differentiation burden",
         key_risk="May not beat approved family member",
-        verdict="Live but bottlenecked",
         prose="A completed pivotal program exists with active follow-on trials. The "
         "remaining question is commercial differentiation.",
     )
@@ -1796,7 +1797,8 @@ async def test_finalize_enrich_overwrites_interpretive_fields():
         )
 
     b = msg.artifact["blurbs"][0]
-    assert b["verdict"] == "Live but bottlenecked"
+    # A stray verdict key from the LLM is not carried into the blurb.
+    assert "verdict" not in b
     assert b["blocker"] == "Regulatory differentiation burden"
     assert b["key_risk"] == "May not beat approved family member"
     assert b["prose"].startswith("A completed pivotal program")
@@ -1972,10 +1974,10 @@ async def test_finalize_rebuilds_closed_signals_footer_from_closure_verdicts():
     uses; the LLM's own line (naming a live candidate) is discarded."""
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
     closed_ct = _make_ct(
-        1, 1, 0, signals=TrialSignals(dev_stage="phase3_completed")
+        1, 1, 0, signals=TrialSignals(dev_stage="completed_phase3")
     ).model_copy(update={"closure": "closed", "closure_reason": "Phase 3 failed."})
     live_ct = _make_ct(
-        1, 1, 0, signals=TrialSignals(dev_stage="phase3_completed")
+        1, 1, 0, signals=TrialSignals(dev_stage="completed_phase3")
     ).model_copy(update={"closure": "live", "closure_reason": "No failure on record."})
     for name, ct in (("copd", closed_ct), ("aki", closed_ct), ("raynaud", live_ct)):
         allowed_diseases[name] = _disease(name, "competitor")

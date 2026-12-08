@@ -57,7 +57,7 @@ async def judge_trials_treat_disease(
         cache_params = {
             "nct": trial.nct_id,
             "disease": disease,
-            "small_llm_model": _settings.small_llm_model,
+            "llm_model": _settings.trial_treats_llm_model,
         }
         verdict = await cached_small_llm_check(
             namespace=TRIAL_TARGET_NS,
@@ -77,6 +77,7 @@ async def judge_trials_treat_disease(
             cache_dir=cache_dir,
             log_label=f"trial_target: {drug} x {disease} / {trial.nct_id}",
             semaphore=semaphore,
+            model=_settings.trial_treats_llm_model,
         )
         if verdict is None:
             logger.warning(

@@ -439,6 +439,38 @@ def _design_label(grade: PmidJudgment) -> str:
     return "controlled human" if grade.is_controlled else "uncontrolled human"
 
 
+# Report-type-aware design label for the prompts that write summary text, so a pooled or post-hoc result is not presented
+# as a single trial's primary result (semaglutide x heart failure: a post-hoc pooled analysis of four trials read as
+# "RCT-backed"). Strength grading keeps the coarser _design_label. A human study that did not assign the drug under its
+# own protocol is observational, not "uncontrolled": a propensity-matched cohort has a comparison group but no assigned
+# treatment (semaglutide x obstructive sleep apnea read "a single uncontrolled observational study").
+_DESIGN_DETAIL_CONTROLLED: dict[str, str] = {
+    "primary": "controlled human trial, primary report",
+    "secondary": "secondary, subgroup or post-hoc analysis of a controlled trial",
+    "pooled": "pooled analysis or meta-analysis of controlled trials",
+}
+_DESIGN_DETAIL_UNCONTROLLED_TRIAL: dict[str, str] = {
+    "primary": "uncontrolled human trial (single-arm or open-label), primary report",
+    "secondary": "secondary analysis of an uncontrolled human trial",
+    "pooled": "review or pooled analysis of uncontrolled human trials",
+}
+_DESIGN_DETAIL_OBSERVATIONAL: dict[str, str] = {
+    "primary": "observational human study (no assigned treatment), primary report",
+    "secondary": "secondary analysis of an observational human study",
+    "pooled": "review or pooled analysis of observational human studies",
+}
+
+
+def _design_detail(grade: PmidJudgment) -> str:
+    if not grade.is_human:
+        return "non-human (animal or in vitro)"
+    if grade.is_controlled:
+        return _DESIGN_DETAIL_CONTROLLED[grade.report_type]
+    if grade.is_interventional:
+        return _DESIGN_DETAIL_UNCONTROLLED_TRIAL[grade.report_type]
+    return _DESIGN_DETAIL_OBSERVATIONAL[grade.report_type]
+
+
 def _screened_counts_text(
     merged: list["AbstractResult"], grades: dict[str, PmidJudgment], selected: int
 ) -> str:
@@ -694,6 +726,7 @@ async def _judge_overall_evidence_direction(
     disease: str,
     abstracts: list["AbstractResult"],
     verdict_of: dict[str, str],
+    grades: dict[str, PmidJudgment],
     cache_dir: Path,
 ) -> EvidenceDirectionJudgment | None:
     """Weigh already-relevant papers when their efficacy verdicts conflict.
@@ -706,6 +739,7 @@ async def _judge_overall_evidence_direction(
     formatted = "\n\n".join(
         f"PMID: {result.pmid}\n"
         f"Paper-level verdict: {verdict_of[result.pmid]}\n"
+        f"Design: {_design_detail(grades[result.pmid])}\n"
         f"Title: {result.title}\n"
         f"Abstract: {result.abstract}"
         for result in abstracts
@@ -718,7 +752,9 @@ async def _judge_overall_evidence_direction(
     cache_params = {
         "drug": drug,
         "disease": disease,
-        "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt),
+        "prompt_fingerprint": prompt_fingerprint(
+            _settings.evidence_text_llm_model, "", prompt
+        ),
     }
     cached = cache_get("evidence_direction", cache_params, cache_dir)
     if cached is not None:
@@ -729,7 +765,8 @@ async def _judge_overall_evidence_direction(
     judgment: EvidenceDirectionJudgment | None = None
     for attempt in (1, 2):
         response = await query_llm(
-            prompt if attempt == 1 else prompt + _PMID_RETRY_NOTE
+            prompt if attempt == 1 else prompt + _PMID_RETRY_NOTE,
+            model=_settings.evidence_text_llm_model,
         )
         data = parse_last_json_object(response)
         if not isinstance(data, dict):
@@ -826,7 +863,7 @@ async def _write_evidence_text(
         f"PMID: {result.pmid}\n"
         f"Role: {role}\n"
         f"Paper-level verdict: {verdict_of[result.pmid]}\n"
-        f"Design: {_design_label(grades[result.pmid])}\n"
+        f"Design: {_design_detail(grades[result.pmid])}\n"
         f"Title: {result.title}\n"
         f"Abstract: {result.abstract}"
         for role, papers in (("DECIDING", deciding), ("CONTEXT", context_papers))
@@ -842,7 +879,9 @@ async def _write_evidence_text(
     cache_params = {
         "drug": drug,
         "disease": disease,
-        "prompt_fingerprint": prompt_fingerprint(_settings.llm_model, "", prompt),
+        "prompt_fingerprint": prompt_fingerprint(
+            _settings.evidence_text_llm_model, "", prompt
+        ),
     }
     cached = cache_get("evidence_text", cache_params, cache_dir)
     if cached is not None:
@@ -853,7 +892,8 @@ async def _write_evidence_text(
     text: EvidenceText | None = None
     for attempt in (1, 2):
         response = await query_llm(
-            prompt if attempt == 1 else prompt + _PMID_RETRY_NOTE
+            prompt if attempt == 1 else prompt + _PMID_RETRY_NOTE,
+            model=_settings.evidence_text_llm_model,
         )
         data = parse_last_json_object(response)
         if not isinstance(data, dict):
@@ -2183,6 +2223,11 @@ class RetrievalService:
         data["contradicting_trial_pmids"] = contradicting_trial_pmids
         data["secondary_report_pmids"] = secondary_reports
         data["screened_not_selected_pmids"] = screened_not_selected
+        data["pmid_designs"] = {
+            p: _design_detail(pmid_grades[p])
+            for p in input_pmids
+            if verdict_of[p] != "contaminated" and p in pmid_grades
+        }
         # Only papers with an efficacy result count as studies; neutral papers are context and do not make a pair evidenced.
         data["study_count"] = sum(
             1
@@ -2313,6 +2358,7 @@ class RetrievalService:
                 disease,
                 directional_abstracts,
                 verdict_of,
+                pmid_grades,
                 self.cache_dir,
             )
             if judgment is not None:

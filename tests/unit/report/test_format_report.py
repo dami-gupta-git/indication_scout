@@ -65,7 +65,7 @@ def test_fmt_literature_renders_direction_and_both_pmid_lists():
         )
     )
     out = _fmt_literature(lit)
-    assert "**Literature strength:** strong, contradicts" in out
+    assert "**Literature status:** Strong · against" in out
     assert "**Relevant studies:** 4" in out
     assert "**Supporting PMIDs:** [21220480]" in out
     assert "**Contradicting PMIDs:** [16062074]" in out
@@ -150,14 +150,14 @@ def test_fmt_literature_omits_direction_none_and_empty_contradicting():
         )
     )
     out = _fmt_literature(lit)
-    assert "**Literature strength:** moderate" in out
+    assert "**Literature status:** Moderate\n" in out
     assert "contradicts" not in out
     assert "Contradicting PMIDs" not in out
 
 
-def test_fmt_literature_class_level_basis_renders_honest_strength_line():
+def test_fmt_literature_class_level_basis_renders_class_status():
     """class_level evidence_basis must NOT render a bare strength/direction (the Parkinson bug);
-    the line says 'class-level signal (no direct evidence for this drug)' instead."""
+    the status line says 'Drug class only' instead."""
     lit = LiteratureOutput(
         evidence_summary=EvidenceSummary(
             summary="GLP-1 class RCTs in Parkinson's; no direct semaglutide evidence.",
@@ -169,13 +169,9 @@ def test_fmt_literature_class_level_basis_renders_honest_strength_line():
         )
     )
     out = _fmt_literature(lit)
-    assert (
-        "**Literature strength:** class-level signal (no direct evidence for this drug)"
-        in out
-    )
+    assert "**Literature status:** Drug class only" in out
     # the prose still renders, but the line must not read as direct drug strength
-    assert "**Literature strength:** strong" not in out
-    assert "**Literature strength:** none" not in out
+    assert "**Literature status:** None" not in out
 
 
 def test_fmt_clinical_trials_empty_returns_placeholder():
@@ -472,8 +468,8 @@ def test_fmt_clinical_trials_groups_excluded_trials_by_reason():
             "NCT09999999",
         ],
         exclusion_reasons={
-            "NCT00531518": "drug given for a different condition",
-            "NCT00593099": "drug given for a different condition",
+            "NCT00531518": "does not test the drug as a treatment for this disease",
+            "NCT00593099": "does not test the drug as a treatment for this disease",
             "NCT00621777": "drug not given",
             "NCT01811147": "drug not given",
             "NCT02893371": "not an interventional trial",
@@ -485,7 +481,7 @@ def test_fmt_clinical_trials_groups_excluded_trials_by_reason():
         "",
         "_Excluded — drug not given: NCT00621777, NCT01811147._",
         "",
-        "_Excluded — drug given for a different condition: NCT00531518, NCT00593099._",
+        "_Excluded — does not test the drug as a treatment for this disease: NCT00531518, NCT00593099._",
         "",
         "_Excluded — reason not recorded: NCT09999999._",
     ]
@@ -696,7 +692,6 @@ def test_format_report_full_assembly():
                 blurb=CandidateBlurb(
                     stage="Phase 3",
                     literature="Moderate, 4 trials",
-                    verdict="Live and progressing",
                     prose="NASH is the lead repurposing target. Phase 3 readout near.",
                 ),
             ),
@@ -709,6 +704,7 @@ def test_format_report_full_assembly():
     assert "## Summary" in rendered
     assert "1. NASH" in rendered
     assert "**Stage**" in rendered
+    assert "| **Literature status** | Moderate |" in rendered
     assert "Phase 3" in rendered
     assert "NASH is the lead repurposing target." in rendered
     assert "## Diseases Considered" in rendered
@@ -719,7 +715,7 @@ def test_format_report_full_assembly():
     assert "### NASH" in rendered
     assert "_(source:" not in rendered
     assert "#### Literature" in rendered
-    assert "**Literature strength:** moderate" in rendered
+    assert "**Literature status:** Moderate" in rendered
     assert "[12345678](https://pubmed.ncbi.nlm.nih.gov/12345678/)" in rendered
     assert "#### Clinical Trials" in rendered
     assert "**Trial activity:** at least 0 relevant among 0 reviewed" in rendered
@@ -736,12 +732,12 @@ def test_format_report_summary_ranks_top_diseases_in_order():
             CandidateFindings(
                 disease="Disease B",
                 source="competitor",
-                blurb=CandidateBlurb(verdict="Promising", prose="B prose."),
+                blurb=CandidateBlurb(prose="B prose."),
             ),
             CandidateFindings(
                 disease="Disease A",
                 source="mechanism",
-                blurb=CandidateBlurb(verdict="Speculative", prose="A prose."),
+                blurb=CandidateBlurb(prose="A prose."),
             ),
         ],
     )
@@ -883,7 +879,7 @@ def test_format_report_separates_not_ranked_footer_from_blurbs():
             CandidateFindings(
                 disease="Disease A",
                 source="competitor",
-                blurb=CandidateBlurb(verdict="Promising", prose="A prose."),
+                blurb=CandidateBlurb(prose="A prose."),
             ),
         ],
         summary=(

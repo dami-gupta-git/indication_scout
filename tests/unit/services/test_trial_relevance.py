@@ -19,15 +19,17 @@ TRIAL = Trial(nct_id="NCT00000001", title="Metformin in prediabetes")
 
 
 async def test_failed_disease_check_excludes_trial_until_retry(tmp_path):
-    llm = AsyncMock(
+    # The drug-role check runs on the small model; the treats-disease check runs on its own model through query_llm.
+    small_llm = AsyncMock(return_value=json.dumps({"drug_role": "studied"}))
+    treats_llm = AsyncMock(
         side_effect=[
-            json.dumps({"drug_role": "studied"}),
             DataSourceError("llm", "empty response"),
             json.dumps({"verdict": "treats"}),
         ]
     )
     with (
-        patch("indication_scout.services.llm.query_small_llm", new=llm),
+        patch("indication_scout.services.llm.query_small_llm", new=small_llm),
+        patch("indication_scout.services.llm.query_llm", new=treats_llm),
         patch(
             "indication_scout.services.trial_relevance.find_combination_only_trials",
             new=AsyncMock(return_value=set()),
@@ -45,7 +47,8 @@ async def test_failed_disease_check_excludes_trial_until_retry(tmp_path):
             "metformin", "prediabetes", [TRIAL], [], tmp_path
         )
         assert recovered == TrialRelevance(verdicts={TRIAL.nct_id: "relevant"})
-    assert llm.await_count == 3
+    assert small_llm.await_count == 1
+    assert treats_llm.await_count == 2
 
 
 # --- drug role ---------------------------------------------------------------------------------------------------
@@ -175,7 +178,7 @@ def _patch_checks(role, treats, subtype, combination):
             False,
             False,
             "excluded",
-            "drug given for a different condition",
+            "does not test the drug as a treatment for this disease",
             ["role", "treats"],
         ),
         (
@@ -235,6 +238,7 @@ async def test_classify_trials_combines_the_checks_in_order(
         ("absent", "drug not given"),
         ("comparator", "drug only the comparator"),
         ("background", "drug only background treatment"),
+        ("one_of_several", "drug only one of several options or optional"),
     ],
 )
 async def test_classify_trials_names_the_drug_role_that_excluded_a_trial(

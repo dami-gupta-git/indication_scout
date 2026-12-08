@@ -321,9 +321,11 @@ _CRITIC_WITHDRAWN_FACT_LINES = [
     "1. alphosis | FACT: authoritative dev_stage = untested (no completed or active pivotal "
     "trials for this indication) — do not contradict this stage; all 1 on-record trial(s) "
     "WITHDRAWN before enrolling (never dosed a patient — not a live registered trial) | "
-    "verdict: — | literature: weak, supports | blocker: —",
+    "trial status: Withdrawn before enrolling | literature status: Weak · supports | "
+    "literature: weak, supports | blocker: —",
     "2. betalgia | FACT: authoritative dev_stage = untested (no registry trials for this "
-    "indication) — do not contradict this stage | verdict: — | literature: weak, supports — "
+    "indication) — do not contradict this stage | trial status: No relevant trials | "
+    "literature status: Weak · supports | literature: weak, supports — "
     "human observational case series | blocker: —",
 ]
 
@@ -333,7 +335,6 @@ _CRITIC_WITHDRAWN_BLURBS = [
         "stage": "One trial withdrawn before enrolling; no active program",
         "literature": "weak, supports",
         "blocker": "Sole trial never enrolled",
-        "verdict": "",
         "prose": "The single registered trial was withdrawn before dosing.",
     },
     {
@@ -341,7 +342,6 @@ _CRITIC_WITHDRAWN_BLURBS = [
         "stage": "No registry trials on record for this indication",
         "literature": "weak, supports — human observational case series",
         "blocker": "No clinical development initiated",
-        "verdict": "",
         "prose": "The hypothesis rests on human observational use with no registry trials.",
     },
 ]

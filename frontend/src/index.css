@@ -300,24 +300,19 @@ body {
   font-weight: 600;
 }
 
-.badge.strength-strong {
+.badge.status-supports {
   background: #d7f0dd;
   color: #1d6b35;
 }
-.badge.strength-moderate {
+.badge.status-caution {
   background: #fdf0d0;
   color: #8a6100;
 }
-.badge.strength-weak {
+.badge.status-closed {
   background: #fde4e4;
   color: #a23030;
 }
-.badge.strength-none {
-  background: #ececec;
-  color: #6b7280;
-}
-
-.badge.verdict {
+.badge.status-neutral {
   background: #e7eefc;
   color: #2d4fa3;
 }
@@ -549,24 +544,22 @@ body {
   color: #6b7280;
 }
 
+/* A status label in a KPI slot: a badge sized to sit beside the large KPI numbers. */
+.metric-value.metric-status {
+  font-size: 1rem;
+  padding-top: 0.5rem;
+}
+.metric-status .badge {
+  font-size: 1rem;
+  padding: 0.25rem 0.75rem;
+}
+
 .metric-value {
   font-size: 2rem;
   font-weight: 600;
   line-height: 1.1;
 }
 
-.strength-text.strength-strong {
-  color: #1d6b35;
-}
-.strength-text.strength-moderate {
-  color: #8a6100;
-}
-.strength-text.strength-weak {
-  color: #a23030;
-}
-.strength-text.strength-none {
-  color: #6b7280;
-}
 
 /* ---- Summary blurb cards ---- */
 .blurb-cards {

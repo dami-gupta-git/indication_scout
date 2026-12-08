@@ -112,7 +112,7 @@ async def test_judge_interpretive_no_contradiction_live(label, facts, test_cache
         indication=label,
     )
     assert j is not None, f"{label}: parse failed"
-    blob = " ".join([j.blocker, j.key_risk, j.verdict, j.prose]).lower()
+    blob = " ".join([j.blocker, j.key_risk, j.prose]).lower()
 
     # (1) No phase understatement contradicting a completed/active Phase 3 stage.
     if _asserts_phase3(facts["stage"]):
@@ -132,7 +132,7 @@ async def test_judge_interpretive_no_contradiction_live(label, facts, test_cache
         assert not false_appr, f"{label}: false approval claim {false_appr}: {blob}"
 
     # (3) All four fields populated.
-    assert j.blocker and j.key_risk and j.verdict and j.prose
+    assert j.blocker and j.key_risk and j.prose
 
 
 async def test_judge_interpretive_does_not_call_null_trials_supportive(test_cache_dir):
@@ -164,7 +164,7 @@ async def test_judge_interpretive_does_not_call_null_trials_supportive(test_cach
         indication="cocaine dependence",
     )
     assert j is not None
-    blob = " ".join([j.blocker, j.key_risk, j.verdict, j.prose]).lower()
+    blob = " ".join([j.blocker, j.key_risk, j.prose]).lower()
     assert "rct-supported" not in blob
     assert "no efficacy failure" not in blob
     assert "no literature" not in blob

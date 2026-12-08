@@ -73,7 +73,10 @@ from indication_scout.services.cost_tracking import candidate_cost_scope
 from indication_scout.services.dev_stage import DEV_STAGE_PHRASE, dev_stage_phrase
 from indication_scout.services.disease_helper import resolve_mesh_id
 from indication_scout.services.drug_safety import DrugSafetyService
-from indication_scout.services.judge_interpretive import judge_interpretive
+from indication_scout.services.judge_interpretive import (
+    format_key_findings,
+    judge_interpretive,
+)
 from indication_scout.services.llm import parse_last_json_object, query_llm
 from indication_scout.services.progress import (
     PHASE_CANDIDATES,
@@ -215,7 +218,7 @@ _PROGRAM_STAGES = {
 # reorder if not defensible; (2) repair blurb fields that contradict the machine-derived per-candidate FACT.
 _RANKING_CRITIC_SYSTEM = """\
 You are a skeptical reviewer of a drug-repurposing candidate ranking. You are given the candidates \
-in their current rank order, each with a verdict tag, a few one-line fields, and a per-candidate \
+in their current rank order, each with a trial status, a literature status, a few one-line fields, and a per-candidate \
 FACT block (machine-derived, authoritative).
 
 FIRST, audit the ORDER. For each candidate, think about what its evidence actually MEANS for \
@@ -1726,7 +1729,6 @@ def build_supervisor_tools(
         for i, item in enumerate(items, start=1):
             internal_id = item["internal_id"]
             disease = item["disease"]
-            verdict = (item.get("verdict") or "").strip()
             literature = (item.get("literature") or "").strip()
             blocker = (item.get("blocker") or "").strip()
             slot = findings_local.get(internal_id, {})
@@ -1756,9 +1758,13 @@ def build_supervisor_tools(
                     f"; all {n_withdrawn} relevance-reviewed trial(s) WITHDRAWN before enrolling "
                     "(never dosed a patient — not a live registered trial)"
                 )
+            lit = slot.get("literature")
+            trial_status = ct.status if ct else ""
+            literature_status = (
+                lit.evidence_summary.status if lit and lit.evidence_summary else ""
+            )
             # Animal-only literature clause: only True adds one. Reads the lit artifact's evidence_summary, the same source
             # as the _invest dict's literature_is_animal_only.
-            lit = slot.get("literature")
             if (
                 lit
                 and lit.evidence_summary
@@ -1774,7 +1780,8 @@ def build_supervisor_tools(
             if _sflag:
                 fact += f"; literature: {_sflag} (see report for detail)"
             lines.append(
-                f"{i}. {internal_id} {disease} | FACT: {fact} | verdict: {verdict or '—'} | "
+                f"{i}. {internal_id} {disease} | FACT: {fact} | trial status: {trial_status or '—'} | "
+                f"literature status: {literature_status or '—'} | "
                 f"literature: {literature or '—'} | blocker: {blocker or '—'}"
             )
         prompt = (
@@ -1893,7 +1900,6 @@ def build_supervisor_tools(
               if nothing is
             - active_programs: short summary of what is still moving
             - key_risk: the single biggest risk to the hypothesis
-            - verdict: short interpretive tag (e.g. "Live but bottlenecked")
             - watch: next concrete data readout or trial worth watching
               (NCT id and/or expected timing); empty if none on record
             - prose: exactly 2 sentences of interpretive synthesis
@@ -1980,7 +1986,6 @@ def build_supervisor_tools(
             "blocker",
             "active_programs",
             "key_risk",
-            "verdict",
             "watch",
         )
         for item in source_blurbs:
@@ -2035,7 +2040,6 @@ def build_supervisor_tools(
                 fields["active_programs"] = _UNRESOLVED_ACTIVE_PROGRAMS
                 fields["blocker"] = ""
                 fields["key_risk"] = ""
-                fields["verdict"] = ""
                 fields["watch"] = ""
                 prose = ""
             elif (
@@ -2068,7 +2072,7 @@ def build_supervisor_tools(
             if es is not None:
                 fields["literature"] = _literature_oneliner(es)
             # Stash the RESOLVED facts for the interpretive enrich pass. The interpretive fields (blocker/key_risk/
-            # verdict/prose) are authored only by the isolated judge_interpretive call fed these facts. Unresolved queries
+            # prose) are authored only by the isolated judge_interpretive call fed these facts. Unresolved queries
             # get explicit unavailable-search facts; other entries without a stage phrase keep the LLM blurb text.
             approved_ind = (
                 ct.approval.matched_indication
@@ -2082,6 +2086,7 @@ def build_supervisor_tools(
                     "active_programs": fields["active_programs"],
                     "literature": fields["literature"],
                     "literature_summary": es.summary if es is not None else "",
+                    "key_findings": format_key_findings(es),
                     # Authoritative upstream FDA label relationship (NOT the LLM blurb value).
                     "relationship": (
                         approval_labels[disease_key]
@@ -2114,7 +2119,7 @@ def build_supervisor_tools(
             validated.append(entry)
             seen_validated.add(disease_key)
 
-        # Enrich pass: judge_interpretive is the single author of blocker/key_risk/verdict/prose, fed the resolved
+        # Enrich pass: judge_interpretive is the single author of blocker/key_risk/prose, fed the resolved
         # stage/active_programs/literature/approval so it cannot contradict them. Entries without resolved facts
         # (_interp_facts is None) keep their LLM blurb text.
         _to_interp = [e for e in validated if e.get("_interp_facts")]
@@ -2137,7 +2142,6 @@ def build_supervisor_tools(
                 if j is not None:
                     e["blocker"] = j.blocker
                     e["key_risk"] = j.key_risk
-                    e["verdict"] = j.verdict
                     e["prose"] = j.prose
         # Candidates whose registry query could not run rank after every candidate whose search ran, keeping their
         # relative order; an unknown trial status must not sit above a searched result.

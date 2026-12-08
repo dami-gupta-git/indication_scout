@@ -11,7 +11,6 @@ const STRUCTURED_FIELDS: (keyof CandidateBlurb)[] = [
   "blocker",
   "active_programs",
   "key_risk",
-  "verdict",
   "watch",
 ];
 

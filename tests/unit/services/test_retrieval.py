@@ -40,6 +40,7 @@ from indication_scout.services import retrieval
 from indication_scout.services.retrieval import (
     AbstractResult,
     RetrievalService,
+    _design_detail,
     _recent_pass,
     _union_tagged,
     merge_same_trial,
@@ -2023,7 +2024,9 @@ async def test_synthesize_calls_llm_with_correct_prompt(svc):
     """query_llm is called with a prompt containing drug, disease, and abstract content."""
     captured = {}
 
-    async def capture_llm(prompt: str, max_tokens: int | None = None) -> str:
+    async def capture_llm(
+        prompt: str, max_tokens: int | None = None, model: str | None = None
+    ) -> str:
         captured["prompt"] = prompt
         return _SAMPLE_LLM_RESPONSE
 
@@ -2060,7 +2063,9 @@ async def test_synthesize_prompt_uses_pref_name(svc):
     """
     captured = {}
 
-    async def capture_llm(prompt: str, max_tokens: int | None = None) -> str:
+    async def capture_llm(
+        prompt: str, max_tokens: int | None = None, model: str | None = None
+    ) -> str:
         captured["prompt"] = prompt
         return _SAMPLE_LLM_RESPONSE
 
@@ -2222,6 +2227,8 @@ async def test_synthesize_downgrades_unsupported_controlled_design_claim(svc):
         "contradicting_trial_pmids": [],
         "secondary_report_pmids": {},
         "screened_not_selected_pmids": [],
+        "pmid_designs": {"6431314": "observational human study (no assigned treatment), primary report"},
+        "status": "Weak · supports",
         "safety_summary": "",
         "regulatory_safety_summary": "",
         "regulatory_safety_full_labels": "",
@@ -2491,7 +2498,9 @@ async def test_synthesize_class_level_paper_never_counts_as_drug_specific_eviden
     )
     captured: dict[str, str] = {}
 
-    async def capture_llm(prompt: str, max_tokens: int | None = None) -> str:
+    async def capture_llm(
+        prompt: str, max_tokens: int | None = None, model: str | None = None
+    ) -> str:
         captured["prompt"] = prompt
         return main
 
@@ -2604,7 +2613,9 @@ async def test_synthesize_target_gate_excludes_disease_observed_but_not_treated(
     )
     captured: dict[str, str] = {}
 
-    async def capture_llm(prompt: str, max_tokens: int | None = None) -> str:
+    async def capture_llm(
+        prompt: str, max_tokens: int | None = None, model: str | None = None
+    ) -> str:
         captured["prompt"] = prompt
         return main
 
@@ -2740,7 +2751,9 @@ async def test_synthesize_drug_identity_gate_excludes_wrong_drug_before_batch(sv
     )
     captured: dict[str, str] = {}
 
-    async def capture_llm(prompt: str, max_tokens: int | None = None) -> str:
+    async def capture_llm(
+        prompt: str, max_tokens: int | None = None, model: str | None = None
+    ) -> str:
         captured["prompt"] = prompt
         return main
 
@@ -2786,6 +2799,8 @@ async def test_synthesize_drug_identity_gate_excludes_wrong_drug_before_batch(sv
         "contradicting_trial_pmids": [],
         "secondary_report_pmids": {},
         "screened_not_selected_pmids": [],
+        "pmid_designs": {"11111111": "controlled human trial, primary report"},
+        "status": "Moderate · supports",
         "safety_summary": "",
         "regulatory_safety_summary": "",
         "regulatory_safety_full_labels": "",
@@ -2993,7 +3008,9 @@ async def test_synthesize_drops_ungraded_paper_and_regrades_it(svc):
     )
     captured: list[str] = []
 
-    async def capture_llm(prompt: str, max_tokens: int | None = None) -> str:
+    async def capture_llm(
+        prompt: str, max_tokens: int | None = None, model: str | None = None
+    ) -> str:
         captured.append(prompt)
         return main
 
@@ -3690,7 +3707,9 @@ async def test_synthesize_merges_same_trial_and_samples_past_the_cap(svc):
     )
     captured: list[str] = []
 
-    async def capture_llm(prompt: str, max_tokens: int | None = None) -> str:
+    async def capture_llm(
+        prompt: str, max_tokens: int | None = None, model: str | None = None
+    ) -> str:
         captured.append(prompt)
         return response
 
@@ -4086,3 +4105,52 @@ async def test_get_drug_competitors_records_model_pairs(tmp_path):
 
     assert load_same_diseases("MONDO_0021107", tmp_path) == {"MONDO_0016158"}
     assert load_same_diseases("MONDO_0016158", tmp_path) == {"MONDO_0021107"}
+
+
+@pytest.mark.parametrize(
+    "is_human, is_controlled, is_interventional, report_type, expected",
+    [
+        (
+            True,
+            True,
+            True,
+            "pooled",
+            "pooled analysis or meta-analysis of controlled trials",
+        ),
+        (
+            True,
+            True,
+            True,
+            "secondary",
+            "secondary, subgroup or post-hoc analysis of a controlled trial",
+        ),
+        (
+            True,
+            False,
+            True,
+            "primary",
+            "uncontrolled human trial (single-arm or open-label), primary report",
+        ),
+        (
+            True,
+            False,
+            False,
+            "primary",
+            "observational human study (no assigned treatment), primary report",
+        ),
+        (False, True, True, "primary", "non-human (animal or in vitro)"),
+    ],
+)
+def test_design_detail_names_report_type(
+    is_human, is_controlled, is_interventional, report_type, expected
+):
+    grade = PmidJudgment(
+        verdict="supporting",
+        is_human=is_human,
+        is_controlled=is_controlled,
+        is_interventional=is_interventional,
+        relevance=8,
+        report_type=report_type,
+        trials=[],
+    )
+    assert _design_detail(grade) == expected

@@ -827,3 +827,31 @@ RETRY_BACKOFF_SCHEDULE: list[int] = [1, 2, 4]
 HTTP_ERROR_BODY_MAX_CHARS: int = 200
 # ChEMBL (EBI) is slower and times out more often, so it backs off harder.
 CHEMBL_RETRY_BACKOFF_SCHEDULE: list[int] = [2, 8, 16]
+
+# Trial-status label shown for each development-stage tier (ClinicalTrialsOutput.status).
+TRIAL_STATUS_LABELS: dict[str, str] = {
+    "phase3_terminated_for_cause": "Stopped for safety/efficacy",
+    "active_phase3": "Phase 3 active",
+    "completed_phase3": "Phase 3 completed",
+    "phase3_unknown_status": "Phase 3, status unknown",
+    "completed_phase2": "Phase 2 completed",
+    "early_phase": "Early-phase only",
+    "exploratory_phase4_only": "Post-approval studies only",
+    "withdrawn_only": "Withdrawn before enrolling",
+    "untested": "No relevant trials",
+}
+# completed_phase3 backed only by a combined Phase 2/Phase 3 trial.
+TRIAL_STATUS_PHASE23_COMPLETED: str = "Phase 2/3 completed"
+TRIAL_STATUS_SEARCH_FAILED: str = "Search failed"
+TRIAL_STATUS_CLOSED_SUFFIX: str = " · closed"
+
+# Literature-status labels (EvidenceSummary.status).
+LITERATURE_STATUS_APPROVED: str = "Already-approved sub-indication"
+LITERATURE_STATUS_CLASS_LEVEL: str = "Drug class only"
+LITERATURE_STATUS_NONE: str = "None"
+LITERATURE_STATUS_DIRECTION: dict[str, str] = {
+    "supports": "supports",
+    "mixed": "mixed",
+    "contradicts": "against",
+}
+LITERATURE_STATUS_ANIMAL_SUFFIX: str = " · animal only"

@@ -10,6 +10,10 @@ Roles:
   reference arm).
 - "background": this drug is given to every arm alike as standard care, not as the variable under test.
 - "absent": this drug is not administered as a treatment.
+- "one_of_several": this drug is only one of several drugs a clinician or participant may choose between within the
+  same arm (e.g. "a GLP-1 receptor agonist: semaglutide, tirzepatide or liraglutide at the physician's discretion"), or
+  an optional component that participants may or may not receive (e.g. "optional pharmacotherapy with a GLP-1 receptor
+  agonist" within a lifestyle programme). Such a trial cannot show the effect of this drug itself.
 
 Rules:
 - This drug appearing in the interventions list is not enough. When the title or summary names a different drug as the
@@ -24,8 +28,9 @@ Rules:
 - When the investigators deliberately test this drug together with another named agent (an add-on, a co-administration,
   "X and Y versus placebo", a single-arm trial of the pair, a trial comparing X, Y and their combination), this drug is
   "studied". Whether such a trial counts as evidence for the drug alone is decided elsewhere.
-- One of several options: when an experimental arm lets the clinician pick one of several drugs and this drug is one of
-  the options, this drug is "studied". A drug given in every arm alike is "background".
+- One of several options: when an experimental arm lets the clinician or participant pick one of several drugs and this
+  drug is one of the options, or the arm names only a drug class, the role is "one_of_several". A drug given in every
+  arm alike is "background".
 - Read the arms to see which arm gives which drug. Drugs in the overall interventions list are not given together when
   they are assigned to separate arms.
 - Non-therapeutic study object: when this drug appears only as a radiolabelled tracer or imaging agent (registry type
@@ -42,4 +47,4 @@ Arms:
 {arms}
 
 Respond with ONLY one JSON object and no prose or fences:
-{{"reason": "...", "drug_role": "studied"|"comparator"|"background"|"absent"}}
+{{"reason": "...", "drug_role": "studied"|"comparator"|"background"|"absent"|"one_of_several"}}

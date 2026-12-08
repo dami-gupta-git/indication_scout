@@ -13,7 +13,6 @@ from indication_scout.agents.clinical_trials.clinical_trials_tools import (
 )
 from indication_scout.agents.literature.literature_output import LiteratureOutput
 from indication_scout.agents.supervisor.supervisor_output import (
-    CandidateBlurb,
     CandidateFindings,
     SupervisorOutput,
 )
@@ -72,25 +71,7 @@ def _fmt_literature(lit: LiteratureOutput) -> str:
 
     if lit.evidence_summary:
         es = lit.evidence_summary
-        # class_level = the disease-relevant RCTs are for OTHER drugs in the class, not this
-        # one (the combined synthesize call). Make the line honest so the section never reads as
-        # direct drug evidence — strength/direction are forced to "none" for class_level by the
-        # deterministic cap in synthesize, so this line is the only meaningful rendering.
-        if es.evidence_basis == "class_level":
-            strength_line = (
-                "**Literature strength:** class-level signal "
-                "(no direct evidence for this drug)"
-            )
-        elif es.evidence_basis == "approved":
-            strength_line = (
-                "**Literature strength:** evidence is for an already-approved "
-                "sub-indication (not repurposing)"
-            )
-        else:
-            strength_line = f"**Literature strength:** {es.strength}"
-            if es.direction != "none":
-                strength_line += f", {es.direction}"
-        lines.append(strength_line)
+        lines.append(f"**Literature status:** {es.status}")
         lines.append(f"**Relevant studies:** {es.study_count}")
         if es.summary:
             lines.append(f"\n{es.summary}")
@@ -183,6 +164,8 @@ def _fmt_clinical_trials(
     query_unresolved = (
         ct.search is not None and ct.search.resolution_status == "unresolved"
     )
+    if ct.status:
+        lines.append(f"**Trial status:** {ct.status}")
 
     # Authoritative development-stage line — the SINGLE source of the phase-tier judgment
     # (from judge_dev_stage). The CT sub-agent prose describes trials but must NOT judge the
@@ -384,7 +367,6 @@ _BLURB_TABLE_FIELDS: list[tuple[str, str]] = [
     ("blocker", "Constraint"),
     ("active_programs", "Active programs"),
     ("key_risk", "Key risk"),
-    ("verdict", "Assessment"),
 ]
 
 
@@ -397,20 +379,30 @@ def _escape_table_cell(value: str) -> str:
     return value.replace("|", r"\|").replace("\n", " ").strip()
 
 
-def _render_blurb(blurb: CandidateBlurb) -> list[str]:
-    """Render a CandidateBlurb as markdown lines.
+def _render_blurb(finding: CandidateFindings) -> list[str]:
+    """Render a finding's trial and literature status and its CandidateBlurb as markdown lines.
 
     Layout per candidate:
-        1. A 2-column markdown table with one row per non-empty structured field
-           (Stage, Blocker, Active programs, Key risk, Verdict). The header row
-           is intentionally blank so the table reads as a label/value pair list.
+        1. A 2-column markdown table: Trial status and Literature status, then one row per non-empty structured
+           field (Stage, Literature, Constraint, Active programs, Key risk). The header row is intentionally blank so
+           the table reads as a label/value pair list.
         2. A single bold-prefix `**Watch:** ...` line, only if `watch` is set.
         3. The 2-sentence italicized prose, only if set.
 
     If every structured field AND the prose are empty, returns an empty list
     (caller falls through to the unchanged ranked line).
     """
+    blurb = finding.blurb
+    if blurb is None:
+        return []
     table_rows: list[tuple[str, str]] = []
+    trial_status = finding.clinical_trials.status if finding.clinical_trials else ""
+    es = finding.literature.evidence_summary if finding.literature else None
+    literature_status = es.status if es else ""
+    if trial_status:
+        table_rows.append(("Trial status", trial_status))
+    if literature_status:
+        table_rows.append(("Literature status", literature_status))
     for attr, label in _BLURB_TABLE_FIELDS:
         value = getattr(blurb, attr, "").strip()
         if value:
@@ -451,14 +443,11 @@ def _splice_blurbs_into_summary(summary: str, findings: list[CandidateFindings])
     line) and lines without an em-dash are passed through unchanged. Disease
     matching is case-insensitive on the disease name only.
     """
-    blurb_by_disease: dict[str, CandidateBlurb] = {}
+    blurb_by_disease: dict[str, CandidateFindings] = {}
     for f in findings:
-        if f.blurb is None:
+        if not _render_blurb(f):
             continue
-        rendered = _render_blurb(f.blurb)
-        if not rendered:
-            continue
-        blurb_by_disease[f.disease.lower().strip()] = f.blurb
+        blurb_by_disease[f.disease.lower().strip()] = f
     if not blurb_by_disease:
         return summary
 
@@ -502,14 +491,14 @@ def _splice_blurbs_into_summary(summary: str, findings: list[CandidateFindings])
         if match_key is None:
             out_lines.append(line)
             continue
-        blurb = blurb_by_disease.pop(match_key)
+        finding = blurb_by_disease.pop(match_key)
         rank = m.group("rank")
         # Markdown collapses adjacent non-blank lines into one paragraph, so emit
         # a blank line between the ranked disease line and the blurb block (and a
         # trailing blank so the next ranked entry doesn't fold back into this one).
         out_lines.append(f"{rank}. {_title_case_disease(head)}")
         out_lines.append("")
-        out_lines.extend(_render_blurb(blurb))
+        out_lines.extend(_render_blurb(finding))
         out_lines.append("")
     return "\n".join(out_lines)
 
@@ -557,8 +546,8 @@ def format_report(output: SupervisorOutput) -> str:
             finding = findings_by_canonical.get(disease.lower().strip())
             lines.append(f"{rank}. {_title_case_disease(disease)}")
             lines.append("")
-            if finding is not None and finding.blurb is not None:
-                lines.extend(_render_blurb(finding.blurb))
+            if finding is not None:
+                lines.extend(_render_blurb(finding))
             lines.append("")
     else:
         lines.append("_No summary produced._")

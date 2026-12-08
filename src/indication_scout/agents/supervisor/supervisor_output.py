@@ -57,13 +57,6 @@ class CandidateBlurb(BaseModel):
             "'Regulatory gap may not be closable without new data'."
         ),
     )
-    verdict: str = Field(
-        default="",
-        description=(
-            "Interpretive one-tag verdict, e.g. 'Live but bottlenecked', "
-            "'Untested', 'Closed signal'."
-        ),
-    )
     watch: str = Field(
         default="",
         description=(

@@ -2,7 +2,15 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
+
+from indication_scout.constants import (
+    LITERATURE_STATUS_ANIMAL_SUFFIX,
+    LITERATURE_STATUS_APPROVED,
+    LITERATURE_STATUS_CLASS_LEVEL,
+    LITERATURE_STATUS_DIRECTION,
+    LITERATURE_STATUS_NONE,
+)
 
 PaperCheck = Literal["drug identity", "disease treatment", "evidence grade"]
 
@@ -176,6 +184,10 @@ class EvidenceSummary(BaseModel):
     # Papers that passed both gates and were graded but were left out of the synthesis sample by the cap. They appear in
     # no other list.
     screened_not_selected_pmids: list[str] = []
+    # Relevant PMID -> the study design its grade records (e.g. "pooled analysis or meta-analysis of controlled trials").
+    # Built in code from the per-paper grades, so the card writer can tell a pooled or post-hoc result from a trial's
+    # primary result.
+    pmid_designs: dict[str, str] = {}
     # Populated by a SEPARATE safety-focused search+summarize pass (services/retrieval.py
     # RetrievalService.safety_search / summarize_safety) — reranks the SAME PMID pool by
     # relevance to adverse events/safety rather than efficacy. "" / [] means no abstract in the
@@ -230,3 +242,21 @@ class EvidenceSummary(BaseModel):
             if values.get(field_name) is None and field_info.default is not None:
                 values[field_name] = field_info.default
         return values
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def status(self) -> str:
+        """Literature-status label from strength, direction and evidence basis, e.g. "Strong · supports"."""
+        # Outside drug_specific, synthesis forces strength and direction to "none", so the basis is the whole label.
+        if self.evidence_basis == "approved":
+            return LITERATURE_STATUS_APPROVED
+        if self.evidence_basis == "class_level":
+            return LITERATURE_STATUS_CLASS_LEVEL
+        if self.strength == "none":
+            return LITERATURE_STATUS_NONE
+        label = self.strength.capitalize()
+        if self.direction != "none":
+            label += f" · {LITERATURE_STATUS_DIRECTION[self.direction]}"
+        if self.is_animal_only is True:
+            label += LITERATURE_STATUS_ANIMAL_SUFFIX
+        return label

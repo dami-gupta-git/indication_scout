@@ -316,8 +316,8 @@ def _render_active_programs(trials: list[Trial]) -> str:
     prompt:
       - active PIVOTAL trials (pure Phase 3 band, else Phase 2/3) → name them with NCT ids and a
         count that equals the listed ids.
-      - else if earlier-phase / post-approval trials are active → "No pivotal program active;
-        <N> non-pivotal active (NCT...)".
+      - else if earlier-phase / post-approval trials are active or planned → "No pivotal program active;
+        <N> non-pivotal active (NCT...); <M> non-pivotal not yet recruiting (NCT...)", each part only when non-empty.
       - else → "None active".
     Completed/terminated trials are never listed (only active statuses qualify).
     """
@@ -363,13 +363,24 @@ def _render_active_programs(trials: list[Trial]) -> str:
             )
         return "; ".join(parts)
 
-    # No pivotal trial active, but something earlier-phase / post-approval is moving.
-    non_pivotal = [t.nct_id for t in active if t.nct_id]
-    if non_pivotal:
-        return (
-            f"No pivotal program active; {len(non_pivotal)} non-pivotal active "
-            f"({', '.join(non_pivotal)})"
+    # No pivotal trial active, but something earlier-phase / post-approval is moving or planned. Split like the pivotal
+    # bands: a not-yet-recruiting Phase 2 read "1 non-pivotal active" and the card called it "still running" (metformin
+    # x infertility, NCT06012682).
+    non_pivotal_active = _ids(lambda t: not _not_yet(t))
+    non_pivotal_planned = _ids(_not_yet)
+    parts = []
+    if non_pivotal_active:
+        parts.append(
+            f"{len(non_pivotal_active)} non-pivotal active "
+            f"({', '.join(non_pivotal_active)})"
         )
+    if non_pivotal_planned:
+        parts.append(
+            f"{len(non_pivotal_planned)} non-pivotal not yet recruiting "
+            f"({', '.join(non_pivotal_planned)})"
+        )
+    if parts:
+        return "No pivotal program active; " + "; ".join(parts)
     return _none_active_line(trials)
 
 

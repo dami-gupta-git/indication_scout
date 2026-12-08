@@ -13,13 +13,23 @@ Evidence hierarchy:
 - Likewise, a weak negative report does not offset consistent positive controlled evidence.
 - Use "mixed" only when comparably credible evidence points in both directions with no clear net.
 
-Relevant abstracts and authoritative paper-level verdicts:
+Relevant abstracts, their authoritative paper-level verdicts, and the design of the study each reports:
 {abstracts}
 
 Return JSON only with:
 - "direction": "supports", "contradicts", or "mixed".
 - "summary": 2-3 sentences stating the overall direction and why. Cite every factual claim with
   its PMID. Use only the supplied abstracts.
+  Keep each result's design in the sentence that reports it: a result from a paper whose Design is a secondary or
+  pooled analysis is described as such (e.g. "a pooled analysis of four trials", "a post-hoc analysis"), never as a
+  single trial's primary result.
 - "key_findings": specific findings from the supplied abstracts, each ending with its PMID.
+
+Rules for the summary and every key finding:
+- Cite each PMID in the form "(PMID 12345678)"; never a bare number or a bracketed number.
+- Keep what each arm actually received: when an abstract reports that participants in the drug arm also received
+  another therapy (supplemental, rescue or add-on treatment), the sentence or finding that reports that result must say
+  so, with the proportion if the abstract gives one, and credit the result to that strategy rather than to the drug
+  alone.
 
 The direction stated in the summary must exactly match the direction field.

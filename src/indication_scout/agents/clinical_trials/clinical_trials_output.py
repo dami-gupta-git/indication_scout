@@ -1,7 +1,13 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
+from indication_scout.constants import (
+    TRIAL_STATUS_CLOSED_SUFFIX,
+    TRIAL_STATUS_LABELS,
+    TRIAL_STATUS_PHASE23_COMPLETED,
+    TRIAL_STATUS_SEARCH_FAILED,
+)
 from indication_scout.models.model_clinical_trials import (
     ApprovalCheck,
     CompletedTrialsResult,
@@ -190,6 +196,27 @@ class ClinicalTrialsOutput(BaseModel):
             "Phase 3 terminated for cause) computed from RELEVANT trials only."
         ),
     )
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def status(self) -> str:
+        """Trial-status label from the stage tier and closure; "" when there is no trial signal."""
+        if self.search is not None and self.search.resolution_status == "unresolved":
+            return TRIAL_STATUS_SEARCH_FAILED
+        if self.signals is None:
+            return ""
+        tier = self.signals.dev_stage
+        if (
+            tier == "completed_phase3"
+            and self.signals.has_completed_phase3
+            and not self.signals.has_completed_pure_phase3
+        ):
+            label = TRIAL_STATUS_PHASE23_COMPLETED
+        else:
+            label = TRIAL_STATUS_LABELS[tier]
+        if self.closure == "closed" and tier != "phase3_terminated_for_cause":
+            label += TRIAL_STATUS_CLOSED_SUFFIX
+        return label
 
 
 class FinalizeClinicalTrialsArtifact(BaseModel):

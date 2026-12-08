@@ -30,7 +30,7 @@ async def test_trial_target_cache_contract(
         params={
             "nct": trial.nct_id,
             "disease": "Alzheimer disease",
-            "small_llm_model": get_settings().small_llm_model,
+            "llm_model": get_settings().trial_treats_llm_model,
         },
         reply={"verdict": " TREATS "},
         cached_value="treats",
@@ -41,6 +41,7 @@ async def test_trial_target_cache_contract(
         scenario=scenario,
         tmp_path=tmp_path,
         monkeypatch=monkeypatch,
+        model=get_settings().trial_treats_llm_model,
     )
     if scenario in {"invalid_reply", "data_source_error"}:
         assert (

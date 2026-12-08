@@ -1,6 +1,6 @@
 """Per-trial drug-role check — what part does the drug play in this trial?
 
-Studied, comparator, background or absent. Asked once per trial in isolation and cached on the trial and the drug, so a
+Studied, comparator, background, absent, or one of several options. Asked once per trial in isolation and cached on the trial and the drug, so a
 trial's role does not depend on which other trials were reviewed with it (PLAN_per_trial_relevance). Whether a trial
 that gives the drug together with another agent counts as evidence for the drug alone is decided by
 services.trial_drug_isolation, not here.
@@ -26,8 +26,8 @@ _settings = get_settings()
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 _DRUG_ROLE_PROMPT = (_PROMPTS_DIR / "trial_drug_role.txt").read_text()
 DRUG_ROLE_NS = "trial_drug_role"
-DrugRole = Literal["studied", "comparator", "background", "absent"]
-_ROLES = {"studied", "comparator", "background", "absent"}
+DrugRole = Literal["studied", "comparator", "background", "absent", "one_of_several"]
+_ROLES = {"studied", "comparator", "background", "absent", "one_of_several"}
 _parse_reply, _read_cache = fixed_set_readers("drug_role", _ROLES)
 
 

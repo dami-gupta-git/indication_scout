@@ -16,7 +16,8 @@ TrialExclusionReason = Literal[
     "drug not given",
     "drug only the comparator",
     "drug only background treatment",
-    "drug given for a different condition",
+    "drug only one of several options or optional",
+    "does not test the drug as a treatment for this disease",
     "studies an approved use",
 ]
 

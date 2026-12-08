@@ -1,9 +1,10 @@
-// Literature tab. Focus-disease driven: strength/study-count KPIs, summary,
+// Literature tab. Focus-disease driven: literature-status/study-count KPIs, summary,
 // key findings, supporting PMID links.
 
 import type { SupervisorOutput } from "../types";
 import { LinkifiedText, PmidLink } from "../components/links";
 import { Markdown } from "../components/Markdown";
+import { StatusBadge } from "../components/Badge";
 
 export function LiteratureTab({
   result,
@@ -38,9 +39,9 @@ export function LiteratureTab({
         <>
           <div className="metrics">
             <div className="metric">
-              <span className="metric-label">Evidence strength</span>
-              <span className={`metric-value strength-text strength-${lit.strength}`}>
-                {lit.strength.charAt(0).toUpperCase() + lit.strength.slice(1)}
+              <span className="metric-label">Literature status</span>
+              <span className="metric-value metric-status">
+                <StatusBadge label={lit.status || null} />
               </span>
             </div>
             <div className="metric">

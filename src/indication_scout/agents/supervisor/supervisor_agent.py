@@ -281,7 +281,6 @@ async def run_supervisor_agent(
         "blocker",
         "active_programs",
         "key_risk",
-        "verdict",
         "watch",
     )
     for entry in blurbs:

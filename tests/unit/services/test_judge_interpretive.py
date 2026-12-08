@@ -4,15 +4,17 @@ parse-failure floor. The live LLM call is mocked; live judgment is in the integr
 
 from unittest.mock import AsyncMock, patch
 
+from indication_scout.models.model_evidence_summary import EvidenceSummary
 from indication_scout.services.judge_interpretive import (
     InterpretiveJudgment,
     _parse_interpretive,
+    format_key_findings,
     judge_interpretive,
 )
 
 _OK = (
     '{"constraint": "Regulatory differentiation burden", "key_risk": "May not beat '
-    'approved family member", "assessment": "Live but bottlenecked", "prose": "Two '
+    'approved family member", "prose": "Two '
     'sentences here. And a second one."}'
 )
 
@@ -21,6 +23,8 @@ _FACTS = {
     "active_programs": "Phase 3 recruiting (NCT_A)",
     "literature": "Moderate, supports, RCT-backed",
     "literature_summary": "Two placebo-controlled trials met their primary endpoints.",
+    "key_findings": "  - Pooled analysis cut HF events by 31% (PMID 39222642) [PMID 39222642: pooled analysis or "
+    "meta-analysis of controlled trials, supporting]",
     "relationship": "related_family",
     "approved_indication": "Type 2 Diabetes",
     "trial_evidence": "4 relevant trials, complete review of 4 registry query matches",
@@ -34,16 +38,15 @@ def test_parse_maps_json_keys_to_blurb_fields():
     assert j == InterpretiveJudgment(
         blocker="Regulatory differentiation burden",
         key_risk="May not beat approved family member",
-        verdict="Live but bottlenecked",
         prose="Two sentences here. And a second one.",
     )
 
 
 def test_parse_fenced_json():
     j = _parse_interpretive(
-        '```json\n{"constraint":"c","key_risk":"k","assessment":"a","prose":"p"}\n```'
+        '```json\n{"constraint":"c","key_risk":"k","prose":"p"}\n```'
     )
-    assert (j.blocker, j.key_risk, j.verdict, j.prose) == ("c", "k", "a", "p")
+    assert (j.blocker, j.key_risk, j.prose) == ("c", "k", "p")
 
 
 def test_parse_after_prose_reasoning():
@@ -55,7 +58,6 @@ def test_parse_after_prose_reasoning():
     assert j == InterpretiveJudgment(
         blocker="Regulatory differentiation burden",
         key_risk="May not beat approved family member",
-        verdict="Live but bottlenecked",
         prose="Two sentences here. And a second one.",
     )
 
@@ -63,7 +65,7 @@ def test_parse_after_prose_reasoning():
 def test_parse_missing_keys_default_empty():
     j = _parse_interpretive('{"constraint": "only this"}')
     assert j.blocker == "only this"
-    assert j.key_risk == "" and j.verdict == "" and j.prose == ""
+    assert j.key_risk == "" and j.prose == ""
 
 
 def test_parse_garbage_is_none():
@@ -82,8 +84,11 @@ async def test_judge_returns_parsed_judgment(tmp_path):
         j = await judge_interpretive(
             **_FACTS, cache_dir=tmp_path, drug="d", indication="i"
         )
-    assert j.verdict == "Live but bottlenecked"
-    assert j.prose.startswith("Two sentences")
+    assert j == InterpretiveJudgment(
+        blocker="Regulatory differentiation burden",
+        key_risk="May not beat approved family member",
+        prose="Two sentences here. And a second one.",
+    )
 
 
 async def test_judge_parse_failure_returns_none(tmp_path):
@@ -185,3 +190,46 @@ async def test_judge_template_edit_is_separate_cache_entry(tmp_path, monkeypatch
     monkeypatch.setattr(module, "_INTERP_PROMPT", module._INTERP_PROMPT + " ")
     await judge_interpretive(**_FACTS, cache_dir=tmp_path, drug="d", indication="i")
     assert mock.await_count == 2
+
+
+async def test_judge_passes_key_findings_to_prompt(tmp_path):
+    mock = AsyncMock(return_value=_OK)
+    with patch("indication_scout.services.judge_interpretive.query_llm", new=mock):
+        await judge_interpretive(**_FACTS, cache_dir=tmp_path, drug="d", indication="i")
+    prompt = mock.await_args_list[0].args[0]
+    assert (
+        "- Pooled analysis cut HF events by 31% (PMID 39222642) [PMID 39222642: pooled analysis or meta-analysis of "
+        "controlled trials, supporting]" in prompt
+    )
+
+
+def test_format_key_findings_tags_design_and_verdict():
+    es = EvidenceSummary(
+        key_findings=[
+            "STEP-HFpEF improved KCCQ-CSS by 7.8 points (PMID 37622681).",
+            "Pooled analysis cut HF events by 31% (PMID 39222642).",
+            "SOUL reduced HF events in HFpEF but not HFrEF (PMID 41627802).",
+            "Background on obesity (PMID 11111111).",
+        ],
+        supporting_pmids=["37622681", "39222642", "41627802"],
+        contradicting_pmids=["41627802"],
+        pmid_designs={
+            "37622681": "controlled human trial, primary report",
+            "39222642": "pooled analysis or meta-analysis of controlled trials",
+            "41627802": "secondary, subgroup or post-hoc analysis of a controlled trial",
+        },
+    )
+    assert format_key_findings(es) == (
+        "  - STEP-HFpEF improved KCCQ-CSS by 7.8 points (PMID 37622681). "
+        "[PMID 37622681: controlled human trial, primary report, supporting]\n"
+        "  - Pooled analysis cut HF events by 31% (PMID 39222642). "
+        "[PMID 39222642: pooled analysis or meta-analysis of controlled trials, supporting]\n"
+        "  - SOUL reduced HF events in HFpEF but not HFrEF (PMID 41627802). "
+        "[PMID 41627802: secondary, subgroup or post-hoc analysis of a controlled trial, mixed]\n"
+        "  - Background on obesity (PMID 11111111). [design not recorded]"
+    )
+
+
+def test_format_key_findings_none_without_findings():
+    assert format_key_findings(None) == "none"
+    assert format_key_findings(EvidenceSummary()) == "none"

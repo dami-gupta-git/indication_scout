@@ -120,3 +120,40 @@ def test_indication_harm_fields_and_pmid_coercion():
     assert es.indication_harm is True
     assert es.indication_harm_summary.startswith("CV events")
     assert es.indication_harm_pmids == ["15713943"]
+
+
+@pytest.mark.parametrize(
+    "evidence_basis, strength, direction, expected",
+    [
+        ("approved", "none", "none", "Already-approved sub-indication"),
+        ("class_level", "none", "none", "Drug class only"),
+        ("none", "none", "none", "None"),
+        ("drug_specific", "moderate", "none", "Moderate"),
+    ],
+)
+def test_status_basis_and_no_direction(evidence_basis, strength, direction, expected):
+    es = EvidenceSummary(
+        evidence_basis=evidence_basis, strength=strength, direction=direction
+    )
+    assert es.status == expected
+    assert es.model_dump()["status"] == expected
+
+
+@pytest.mark.parametrize(
+    "strength, direction, is_animal_only, expected",
+    [
+        ("strong", "supports", False, "Strong · supports"),
+        ("moderate", "mixed", None, "Moderate · mixed"),
+        ("weak", "contradicts", False, "Weak · against"),
+        ("weak", "supports", True, "Weak · supports · animal only"),
+    ],
+)
+def test_status_strength_and_direction(strength, direction, is_animal_only, expected):
+    es = EvidenceSummary(
+        evidence_basis="drug_specific",
+        strength=strength,
+        direction=direction,
+        is_animal_only=is_animal_only,
+    )
+    assert es.status == expected
+    assert es.model_dump()["status"] == expected

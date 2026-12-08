@@ -139,7 +139,10 @@ async def run_pair_analysis(
     from indication_scout.services.dev_stage import dev_stage_phrase
     from indication_scout.services.disease_helper import resolve_mesh_id
     from indication_scout.services.embeddings import embed_async
-    from indication_scout.services.judge_interpretive import judge_interpretive
+    from indication_scout.services.judge_interpretive import (
+        format_key_findings,
+        judge_interpretive,
+    )
 
     drug = normalize_drug_name(drug_name)
     # Fail-fast the drug exists (raises DataSourceError) and gather drug-level facts the sub-agents read.
@@ -275,7 +278,7 @@ async def run_pair_analysis(
 
         # Build the per-candidate blurb the report card renders. Replicates finalize_supervisor's enrich pass for a single
         # pair: the deterministic fields (stage / active_programs / literature) come straight from the trial signals and the
-        # typed EvidenceSummary; the interpretive fields (blocker / key_risk / verdict / prose) are authored ONLY by
+        # typed EvidenceSummary; the interpretive fields (blocker / key_risk / prose) are authored ONLY by
         # judge_interpretive, fed those resolved facts so it cannot contradict them. No ranking/critic loop is involved.
         blurb: CandidateBlurb | None = None
         sig = clinical_trials.signals if clinical_trials else None
@@ -309,6 +312,7 @@ async def run_pair_analysis(
                     active_programs=active_programs,
                     literature=lit_oneliner,
                     literature_summary=es.summary if es is not None else "",
+                    key_findings=format_key_findings(es),
                     relationship=approval_relationship,
                     approved_indication=approved_ind,
                     trial_evidence=trial_evidence,
@@ -324,7 +328,6 @@ async def run_pair_analysis(
                 active_programs=active_programs,
                 blocker=judgment.blocker if judgment else "",
                 key_risk=judgment.key_risk if judgment else "",
-                verdict=judgment.verdict if judgment else "",
                 prose=judgment.prose if judgment else "",
             )
 

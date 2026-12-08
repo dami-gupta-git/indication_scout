@@ -51,4 +51,4 @@ Primary outcomes: {outcomes}
 Arms (label [type]: interventions): {arms}
 
 Respond with ONLY one JSON object and no prose or fences:
-{{"verdict": "treats"|"not_treats"}}
+{{"reason": "<one or two sentences: name the condition the trial set out to treat, and which rule applies>", "verdict": "treats"|"not_treats"}}
