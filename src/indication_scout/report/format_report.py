@@ -79,18 +79,21 @@ def _fmt_literature(lit: LiteratureOutput) -> str:
             lines.append("\n**Key findings:**")
             for finding in es.key_findings:
                 lines.append(f"- {finding}")
-        if es.supporting_pmids:
-            pmid_links = ", ".join(
-                f"[{pmid}](https://pubmed.ncbi.nlm.nih.gov/{pmid}/)"
-                for pmid in es.supporting_pmids
-            )
-            lines.append(f"\n**Supporting PMIDs:** {pmid_links}")
-        if es.contradicting_pmids:
-            pmid_links = ", ".join(
-                f"[{pmid}](https://pubmed.ncbi.nlm.nih.gov/{pmid}/)"
-                for pmid in es.contradicting_pmids
-            )
-            lines.append(f"\n**Contradicting PMIDs:** {pmid_links}")
+        # A mixed paper is in both stored lists (supporting = supporting+mixed, contradicting = contradicting+mixed). Show it
+        # once under its own heading so a supportive-on-balance paper does not read as contradicting.
+        contradicting = set(es.contradicting_pmids)
+        mixed = [p for p in es.supporting_pmids if p in contradicting]
+        for label, pmids in (
+            ("Supporting", [p for p in es.supporting_pmids if p not in contradicting]),
+            ("Contradicting", [p for p in es.contradicting_pmids if p not in mixed]),
+            ("Mixed (supporting on some outcomes, contradicting on others)", mixed),
+        ):
+            if pmids:
+                pmid_links = ", ".join(
+                    f"[{pmid}](https://pubmed.ncbi.nlm.nih.gov/{pmid}/)"
+                    for pmid in pmids
+                )
+                lines.append(f"\n**{label} PMIDs:** {pmid_links}")
         if es.paper_check_failures:
             lines.append("\n**Papers excluded because a check failed:**")
             for pmid, check in sorted(es.paper_check_failures.items()):
@@ -254,8 +257,22 @@ def _fmt_clinical_trials(
                 "resolved to a MeSH descriptor. Trial status is unknown."
             )
         else:
+            # The per-query lines below overlap (a completed trial can match both the all-status and the completed
+            # query); the exclusion lists above are combined across queries. State the combined counts once so the two
+            # reconcile.
+            combined = (
+                f"\n**All registry queries combined:** {len(ct.relevant_nct_ids)} relevant, "
+                f"{len(ct.contaminated_nct_ids) + len(ct.combination_nct_ids)} excluded"
+            )
+            # The per-query tallies count combination-only trials as excluded, so the combined line does too.
+            if ct.combination_nct_ids:
+                combined += f" ({len(ct.combination_nct_ids)} combination-only)"
             lines.append(
-                f"\n**Trial activity:** {_trial_coverage_text(ct.search_coverage)}"
+                combined
+                + ". The lines below count each registry query separately, and a trial can match more than one."
+            )
+            lines.append(
+                f"\n**All-status query:** {_trial_coverage_text(ct.search_coverage)}"
             )
             if ct.search_coverage is None:
                 lines.append(f"- **Registry query matches:** {s.total_count}")
@@ -286,7 +303,7 @@ def _fmt_clinical_trials(
         c = ct.completed
         shown = [t for t in c.trials if t.nct_id in relevant]
         lines.append(
-            f"\n**Completed trials:** {_trial_coverage_text(ct.completed_coverage)}"
+            f"\n**Completed-trial query:** {_trial_coverage_text(ct.completed_coverage)}"
         )
         for trial in shown[:_TRIAL_RENDER_CAP]:
             phase = trial.phase or "Unknown phase"
@@ -314,7 +331,7 @@ def _fmt_clinical_trials(
         if term.total_count:
             shown = [t for t in term.trials if t.nct_id in relevant]
             lines.append(
-                f"\n**Terminated trials:** {_trial_coverage_text(ct.terminated_coverage)}"
+                f"\n**Terminated-trial query:** {_trial_coverage_text(ct.terminated_coverage)}"
             )
             for t in shown[:_TRIAL_RENDER_CAP]:
                 reason = f" — *{t.why_stopped}*" if t.why_stopped else ""

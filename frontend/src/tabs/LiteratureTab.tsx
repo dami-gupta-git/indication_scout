@@ -5,6 +5,7 @@ import type { SupervisorOutput } from "../types";
 import { LinkifiedText, PmidLink } from "../components/links";
 import { Markdown } from "../components/Markdown";
 import { StatusBadge } from "../components/Badge";
+import { splitByDirection } from "./pmidDirection";
 
 export function LiteratureTab({
   result,
@@ -101,32 +102,23 @@ export function LiteratureTab({
             </>
           )}
 
-          {lit.supporting_pmids.length > 0 && (
-            <>
-              <h4>Supporting PMIDs ({lit.supporting_pmids.length})</h4>
-              <p className="pmid-list">
-                {lit.supporting_pmids.map((p, i) => (
-                  <span key={p}>
-                    {i > 0 && " · "}
-                    <PmidLink pmid={p} />
-                  </span>
-                ))}
-              </p>
-            </>
-          )}
-
-          {lit.contradicting_pmids.length > 0 && (
-            <>
-              <h4>Contradicting PMIDs ({lit.contradicting_pmids.length})</h4>
-              <p className="pmid-list">
-                {lit.contradicting_pmids.map((p, i) => (
-                  <span key={p}>
-                    {i > 0 && " · "}
-                    <PmidLink pmid={p} />
-                  </span>
-                ))}
-              </p>
-            </>
+          {splitByDirection(lit.supporting_pmids, lit.contradicting_pmids).map(
+            ([label, pmids]) =>
+              pmids.length > 0 && (
+                <div key={label}>
+                  <h4>
+                    {label} PMIDs ({pmids.length})
+                  </h4>
+                  <p className="pmid-list">
+                    {pmids.map((p, i) => (
+                      <span key={p}>
+                        {i > 0 && " · "}
+                        <PmidLink pmid={p} />
+                      </span>
+                    ))}
+                  </p>
+                </div>
+              ),
           )}
 
           {failedChecks.length > 0 && (

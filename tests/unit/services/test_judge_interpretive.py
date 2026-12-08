@@ -4,11 +4,15 @@ parse-failure floor. The live LLM call is mocked; live judgment is in the integr
 
 from unittest.mock import AsyncMock, patch
 
-from indication_scout.models.model_evidence_summary import EvidenceSummary
+from indication_scout.models.model_evidence_summary import (
+    EvidenceSummary,
+    IndicationHarmFinding,
+)
 from indication_scout.services.judge_interpretive import (
     InterpretiveJudgment,
     _parse_interpretive,
     format_key_findings,
+    format_safety_findings,
     judge_interpretive,
 )
 
@@ -25,6 +29,7 @@ _FACTS = {
     "literature_summary": "Two placebo-controlled trials met their primary endpoints.",
     "key_findings": "  - Pooled analysis cut HF events by 31% (PMID 39222642) [PMID 39222642: pooled analysis or "
     "meta-analysis of controlled trials, supporting]",
+    "safety_findings": '  - Higher mid-childhood BMI: "BMI was significantly higher" (PMID 31386659)',
     "relationship": "related_family",
     "approved_indication": "Type 2 Diabetes",
     "trial_evidence": "4 relevant trials, complete review of 4 registry query matches",
@@ -233,3 +238,31 @@ def test_format_key_findings_tags_design_and_verdict():
 def test_format_key_findings_none_without_findings():
     assert format_key_findings(None) == "none"
     assert format_key_findings(EvidenceSummary()) == "none"
+
+
+async def test_judge_passes_safety_findings_to_prompt(tmp_path):
+    mock = AsyncMock(return_value=_OK)
+    with patch("indication_scout.services.judge_interpretive.query_llm", new=mock):
+        await judge_interpretive(**_FACTS, cache_dir=tmp_path, drug="d", indication="i")
+    prompt = mock.await_args_list[0].args[0]
+    assert (
+        '- Higher mid-childhood BMI: "BMI was significantly higher" (PMID 31386659)'
+        in prompt
+    )
+
+
+def test_format_safety_findings_lists_outcome_quote_and_pmid():
+    es = EvidenceSummary(
+        indication_harm_findings=[
+            IndicationHarmFinding(
+                pmid="31386659",
+                adverse_outcome="Higher BMI in mid-childhood after metformin exposure",
+                evidence_quote="BMI was significantly higher",
+            )
+        ]
+    )
+    assert format_safety_findings(es) == (
+        '  - Higher BMI in mid-childhood after metformin exposure: "BMI was significantly higher" (PMID 31386659)'
+    )
+    assert format_safety_findings(EvidenceSummary()) == "none"
+    assert format_safety_findings(None) == "none"

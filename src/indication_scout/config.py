@@ -85,6 +85,10 @@ class Settings(BaseSettings):
     # metformin without the 46.3% who also needed insulin, even when told to keep co-treatment; Opus 5.5 kept it in the
     # summary and the finding (2026-12-07, one run each).
     evidence_text_llm_model: str = "claude-opus-5-5"
+    # The conflicting-evidence direction judge (it writes the summary AND decides supports / contradicts / mixed) stays on
+    # Sonnet 4.6: on Opus 5.5, bupropion x cocaine dependence flipped from "mixed" to "contradicts" on the same six papers
+    # and the literature closure rule then closed it (2026-12-07). Revisit after checking directions across drugs.
+    evidence_direction_llm_model: str = "claude-sonnet-4-6"
     embedding_model: str = "FremyCompany/BioLORD-2023"
 
     # App Settings

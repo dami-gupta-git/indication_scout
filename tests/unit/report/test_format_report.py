@@ -288,7 +288,7 @@ def test_fmt_clinical_trials_search_renders_total():
         search_coverage=_coverage(total=12, relevant=0, contaminated=0, retrieved=0),
     )
     rendered = _fmt_clinical_trials(out)
-    assert "**Trial activity:** at least 0 relevant among 0 reviewed" in rendered
+    assert "**All-status query:** at least 0 relevant among 0 reviewed" in rendered
     assert "12 registry query matches, 12 not reviewed" in rendered
     assert "recruiting" not in rendered.lower()
     assert "withdrawn" not in rendered.lower()
@@ -300,7 +300,7 @@ def test_fmt_clinical_trials_search_whitespace():
         search_coverage=_coverage(total=0, relevant=0, contaminated=0, retrieved=0),
     )
     rendered = _fmt_clinical_trials(out)
-    assert "**Trial activity:** 0 relevant trial(s); 0 excluded" in rendered
+    assert "**All-status query:** 0 relevant trial(s); 0 excluded" in rendered
     assert "Whitespace: no trials found for this drug × indication pair." in rendered
 
 
@@ -339,7 +339,7 @@ def test_fmt_clinical_trials_zero_relevant_wording_by_route(
 
     rendered = _fmt_clinical_trials(out)
 
-    assert "**Trial activity:** 0 relevant trial(s); 0 excluded" in rendered
+    assert "**All-status query:** 0 relevant trial(s); 0 excluded" in rendered
     assert expected_line in rendered
     assert absent_line not in rendered
 
@@ -379,7 +379,7 @@ def test_fmt_clinical_trials_completed_renders_count_and_top_trials():
         relevant_nct_ids=["NCT04567890"],
     )
     rendered = _fmt_clinical_trials(out)
-    assert "**Completed trials:** at least 1 relevant among 1 reviewed" in rendered
+    assert "**Completed-trial query:** at least 1 relevant among 1 reviewed" in rendered
     assert "7 registry query matches, 6 not reviewed" in rendered
     assert (
         "[NCT04567890](https://clinicaltrials.gov/study/NCT04567890) — Semaglutide in NASH (Phase 3, Completed)"
@@ -440,11 +440,11 @@ def test_fmt_clinical_trials_completed_skips_contaminated_examples():
         completed_coverage=_coverage(total=64, relevant=1, contaminated=2, retrieved=3),
     )
     rendered = _fmt_clinical_trials(out)
-    assert "**Completed trials:** at least 1 relevant among 3 reviewed" in rendered
+    assert "**Completed-trial query:** at least 1 relevant among 3 reviewed" in rendered
     assert "64 registry query matches, 61 not reviewed" in rendered
     # Contaminated PAH trials are still named in the "excluded" line at the top, but NOT
     # rendered as completed-trial examples. Scope the check to the trial-table region.
-    table = rendered.split("**Completed trials")[1]
+    table = rendered.split("**Completed-trial query")[1]
     assert "NCT00303459" not in table
     assert "NCT00644605" not in table
     # The genuinely relevant systemic-hypertension trial surfaces.
@@ -523,9 +523,11 @@ def test_fmt_clinical_trials_terminated_skips_contaminated_examples():
         ),
     )
     rendered = _fmt_clinical_trials(out)
-    assert "**Terminated trials:** at least 1 relevant among 2 reviewed" in rendered
+    assert (
+        "**Terminated-trial query:** at least 1 relevant among 2 reviewed" in rendered
+    )
     assert "18 registry query matches, 16 not reviewed" in rendered
-    table = rendered.split("**Terminated trials")[1]
+    table = rendered.split("**Terminated-trial query")[1]
     assert "NCT02060487" not in table
     assert "NCT01392638" in table
 
@@ -555,7 +557,7 @@ def test_fmt_clinical_trials_filters_contaminated_examples_but_lists_relevant():
         completed_coverage=_coverage(total=64, relevant=1, contaminated=1, retrieved=2),
     )
     rendered = _fmt_clinical_trials(out, "hypertension")
-    assert "**Completed trials:** at least 1 relevant among 2 reviewed" in rendered
+    assert "**Completed-trial query:** at least 1 relevant among 2 reviewed" in rendered
     assert "overlaps an approved related indication" not in rendered
     # The relevant systemic-HTN trial IS listed as an example.
     assert "NCT00223717" in rendered
@@ -595,7 +597,7 @@ def test_fmt_clinical_trials_terminated_with_why_stopped():
         relevant_nct_ids=["NCT01112233"],
     )
     rendered = _fmt_clinical_trials(out)
-    assert "**Terminated trials:** 1 relevant trial(s); 0 excluded" in rendered
+    assert "**Terminated-trial query:** 1 relevant trial(s); 0 excluded" in rendered
     assert (
         "[NCT01112233](https://clinicaltrials.gov/study/NCT01112233) Cardio Trial (Phase 2)"
         " [enrollment] — *Sponsor decision due to slow enrollment*" in rendered
@@ -718,7 +720,7 @@ def test_format_report_full_assembly():
     assert "**Literature status:** Moderate" in rendered
     assert "[12345678](https://pubmed.ncbi.nlm.nih.gov/12345678/)" in rendered
     assert "#### Clinical Trials" in rendered
-    assert "**Trial activity:** at least 0 relevant among 0 reviewed" in rendered
+    assert "**All-status query:** at least 0 relevant among 0 reviewed" in rendered
     assert "5 registry query matches, 5 not reviewed" in rendered
 
 
@@ -894,3 +896,44 @@ def test_format_report_separates_not_ranked_footer_from_blurbs():
         "A prose._\n\n---\n\nNot ranked: Disease B — investigated but absent from the "
         "supervisor's ranking"
     ) in rendered
+
+
+def test_fmt_clinical_trials_states_combined_counts_across_queries():
+    out = ClinicalTrialsOutput(
+        search=SearchTrialsResult(total_count=5, by_status={}, trials=[]),
+        search_coverage=_coverage(total=5, relevant=2, contaminated=1, retrieved=3),
+        relevant_nct_ids=["NCT00000001", "NCT00000002", "NCT00000003"],
+        contaminated_nct_ids=["NCT00000004", "NCT00000005"],
+        combination_nct_ids=["NCT00000006"],
+    )
+    rendered = _fmt_clinical_trials(out)
+    assert (
+        "**All registry queries combined:** 3 relevant, 3 excluded (1 combination-only). The lines below count each "
+        "registry query separately, and a trial can match more than one." in rendered
+    )
+
+
+def test_fmt_literature_lists_mixed_papers_once_under_their_own_heading():
+    lit = LiteratureOutput(
+        evidence_summary=EvidenceSummary(
+            summary="Mostly supportive (PMID 11111111).",
+            study_count=3,
+            strength="moderate",
+            direction="supports",
+            supporting_pmids=["11111111", "33333333"],
+            contradicting_pmids=["22222222", "33333333"],
+        )
+    )
+    out = _fmt_literature(lit)
+    assert (
+        "**Supporting PMIDs:** [11111111](https://pubmed.ncbi.nlm.nih.gov/11111111/)\n"
+        in out
+    )
+    assert (
+        "**Contradicting PMIDs:** [22222222](https://pubmed.ncbi.nlm.nih.gov/22222222/)\n"
+        in out
+    )
+    assert (
+        "**Mixed (supporting on some outcomes, contradicting on others) PMIDs:** "
+        "[33333333](https://pubmed.ncbi.nlm.nih.gov/33333333/)" in out
+    )

@@ -141,6 +141,7 @@ async def run_pair_analysis(
     from indication_scout.services.embeddings import embed_async
     from indication_scout.services.judge_interpretive import (
         format_key_findings,
+        format_safety_findings,
         judge_interpretive,
     )
 
@@ -313,6 +314,7 @@ async def run_pair_analysis(
                     literature=lit_oneliner,
                     literature_summary=es.summary if es is not None else "",
                     key_findings=format_key_findings(es),
+                    safety_findings=format_safety_findings(es),
                     relationship=approval_relationship,
                     approved_indication=approved_ind,
                     trial_evidence=trial_evidence,

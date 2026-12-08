@@ -753,7 +753,7 @@ async def _judge_overall_evidence_direction(
         "drug": drug,
         "disease": disease,
         "prompt_fingerprint": prompt_fingerprint(
-            _settings.evidence_text_llm_model, "", prompt
+            _settings.evidence_direction_llm_model, "", prompt
         ),
     }
     cached = cache_get("evidence_direction", cache_params, cache_dir)
@@ -766,7 +766,7 @@ async def _judge_overall_evidence_direction(
     for attempt in (1, 2):
         response = await query_llm(
             prompt if attempt == 1 else prompt + _PMID_RETRY_NOTE,
-            model=_settings.evidence_text_llm_model,
+            model=_settings.evidence_direction_llm_model,
         )
         data = parse_last_json_object(response)
         if not isinstance(data, dict):

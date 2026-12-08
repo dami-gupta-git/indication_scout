@@ -63,6 +63,8 @@ for the other's findings.
 - Literature summary: {literature_summary}
 - Literature key findings, each tagged with the design and paper-level verdict of the paper it comes from:
 {key_findings}
+- Indication-specific safety findings from the literature safety review (each with its paper and quote):
+{safety_findings}
 - Approval relationship (how this candidate relates to an approved use): {relationship}
 - Drug's approved indication that this relates to: {approved_indication}
 - Closure verdict (whether the signal is still live): {closure}
@@ -96,6 +98,10 @@ A key finding tagged as a secondary or pooled analysis is not a randomized trial
 cites it, say it is a pooled or secondary analysis, and do not attach "RCT-backed" to it. Weigh every key finding, \
 not only the summary: the key_risk must not contradict a key finding (e.g. do not call a benefit confined to one \
 subgroup when a key finding reports it in both).
+
+When a field mentions a safety signal for this indication, name only what the safety findings above report. The \
+literature label's "safety signal reported" flag refers to those findings, not to any other result, and an outcome a \
+key finding reports as a benefit is not a safety signal.
 
 The drug is NOT approved for THIS candidate indication unless the approved indication above \
 exactly names it. If the approved indication is "none", do not claim any approval for this use.
@@ -188,6 +194,16 @@ def format_key_findings(es: EvidenceSummary | None) -> str:
     return "\n".join(lines)
 
 
+def format_safety_findings(es: EvidenceSummary | None) -> str:
+    """Render the confirmed indication-specific harms one per line with paper and quote; "none" when there are none."""
+    if es is None or not es.indication_harm_findings:
+        return "none"
+    return "\n".join(
+        f'  - {h.adverse_outcome}: "{h.evidence_quote}" (PMID {h.pmid})'
+        for h in es.indication_harm_findings
+    )
+
+
 # Plain-language phrasing for each approval-relationship label fed to the judge LLM. The raw
 # label words ("contaminated"/"combination_only") are INTERNAL verbiage and must never reach the
 # report — the judge can echo whatever it is given into prose, so translate before passing.
@@ -211,6 +227,7 @@ async def judge_interpretive(
     literature: str,
     literature_summary: str,
     key_findings: str,
+    safety_findings: str,
     relationship: str,
     approved_indication: str | None,
     trial_evidence: str,
@@ -232,6 +249,7 @@ async def judge_interpretive(
     "mixed, RCT-backed" (bupropion x cocaine dependence read "RCT-supported" above a section saying the RCTs were null).
     `key_findings` is format_key_findings output: the findings with each cited paper's design and verdict, so the prose
     does not present a pooled or post-hoc result as a trial's primary result.
+    `safety_findings` is format_safety_findings output: the confirmed indication-specific harms the safety flag refers to.
     `relationship` is the upstream FDA label (e.g. "contaminated" / "combination_only" / "none")
     — not prose. `trial_evidence` states the relevance-reviewed count and coverage limit.
     """
@@ -247,6 +265,7 @@ async def judge_interpretive(
         literature=literature,
         literature_summary=literature_summary or "none",
         key_findings=key_findings,
+        safety_findings=safety_findings,
         relationship=relationship_phrase,
         approved_indication=approved,
         trial_evidence=trial_evidence,

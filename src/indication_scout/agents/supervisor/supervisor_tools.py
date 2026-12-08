@@ -75,6 +75,7 @@ from indication_scout.services.disease_helper import resolve_mesh_id
 from indication_scout.services.drug_safety import DrugSafetyService
 from indication_scout.services.judge_interpretive import (
     format_key_findings,
+    format_safety_findings,
     judge_interpretive,
 )
 from indication_scout.services.llm import parse_last_json_object, query_llm
@@ -2087,6 +2088,7 @@ def build_supervisor_tools(
                     "literature": fields["literature"],
                     "literature_summary": es.summary if es is not None else "",
                     "key_findings": format_key_findings(es),
+                    "safety_findings": format_safety_findings(es),
                     # Authoritative upstream FDA label relationship (NOT the LLM blurb value).
                     "relationship": (
                         approval_labels[disease_key]
