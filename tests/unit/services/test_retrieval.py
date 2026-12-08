@@ -2227,7 +2227,10 @@ async def test_synthesize_downgrades_unsupported_controlled_design_claim(svc):
         "contradicting_trial_pmids": [],
         "secondary_report_pmids": {},
         "screened_not_selected_pmids": [],
-        "pmid_designs": {"6431314": "observational human study (no assigned treatment), primary report"},
+        "pmid_designs": {
+            "6431314": "observational human study (no assigned treatment), primary report"
+        },
+        "human_design": "observational",
         "status": "Weak · supports",
         "safety_summary": "",
         "regulatory_safety_summary": "",
@@ -2800,6 +2803,7 @@ async def test_synthesize_drug_identity_gate_excludes_wrong_drug_before_batch(sv
         "secondary_report_pmids": {},
         "screened_not_selected_pmids": [],
         "pmid_designs": {"11111111": "controlled human trial, primary report"},
+        "human_design": "controlled",
         "status": "Moderate · supports",
         "safety_summary": "",
         "regulatory_safety_summary": "",

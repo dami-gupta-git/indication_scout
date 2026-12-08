@@ -2270,6 +2270,17 @@ class RetrievalService:
                 pmid_judgment.is_human for pmid_judgment in directional_judgments
             )
             summary.is_animal_only = not any_human
+            human_judgments = [j for j in directional_judgments if j.is_human]
+            if human_judgments:
+                summary.human_design = (
+                    "controlled"
+                    if any(j.is_controlled for j in human_judgments)
+                    else (
+                        "uncontrolled_trial"
+                        if any(j.is_interventional for j in human_judgments)
+                        else "observational"
+                    )
+                )
             if not any_human:
                 summary.is_observational = None
                 if summary.strength in ("strong", "moderate"):

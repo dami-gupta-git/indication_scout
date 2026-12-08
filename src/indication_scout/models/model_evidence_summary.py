@@ -150,6 +150,13 @@ class EvidenceSummary(BaseModel):
     # one RCT/controlled trial, and None when undetermined (no-data). Lets the supervisor avoid
     # calling RCT-backed evidence "observational". None stays None (no default coercion).
     is_observational: bool | None = None
+    # Design of the human efficacy evidence, built in code from the per-paper grades: "controlled" when any human efficacy
+    # paper assigned the drug against a control, else "uncontrolled_trial" when any gave the drug under its own protocol,
+    # else "observational". The synthesis model's is_observational called single-arm trials observational (imatinib x
+    # melanoma). None when there is no human efficacy paper to grade, and then is_observational is used instead.
+    human_design: (
+        Literal["controlled", "uncontrolled_trial", "observational"] | None
+    ) = None
     # True when EVERY relevant drug-specific study is a non-human model (animal/in-vitro), False when
     # at least one relevant study is in humans, None when there is no relevant drug-specific evidence
     # to grade (no-data). Lets the ranking critic demote a candidate whose only support is animal

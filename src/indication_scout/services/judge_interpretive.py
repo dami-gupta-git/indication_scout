@@ -79,7 +79,8 @@ been tested.
 A late-stage termination for safety or benefit:risk is a closure signal even when a completed
 Phase 3 also exists — the development stage names the furthest trial reached, not the fate of the
 programme. When terminations are reported above, the prose and key_risk must reflect them rather
-than reading the stage alone.
+than reading the stage alone, and must give the stop's own category and reason: never call an efficacy stop a safety
+stop.
 
 When the reviewed evidence reports one or more relevant trials, the hypothesis WAS studied. Do not
 call it untested or abandoned. Registry query matches are search coverage, not supporting trials.
@@ -90,7 +91,7 @@ ZERO relevant trials means no reviewed trial studies this drug for this disease.
 matches were found, say the review found none studying this pair. Never say no trial exists or \
 that the registry is empty. Say no registered trial matched only when zero matches were found. \
 Zero relevant trials does NOT mean the drug was never studied in humans. If the literature says \
-"RCT-backed / controlled" or "observational", human studies exist: never write "untested in \
+"RCT-backed / controlled", "uncontrolled trials" or "observational", human studies exist: never write "untested in \
 humans", "no clinical development has been initiated", "no clinical testing", or "entirely \
 unvalidated". Call a candidate untested only when its literature is "animal/in-vitro only".
 

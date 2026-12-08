@@ -137,6 +137,11 @@ async def _get_shared_drug_intake(
 # for THIS drug in THIS candidate indication), not the drug-level severity. A historical drug-level withdrawal
 # (thalidomide, withdrawn 1961 but re-approved) was mis-attributed by the ranking LLM as foreclosing the disease.
 _INDICATION_HARM_FLAG = "⚠️ safety signal reported for this indication"
+_HUMAN_DESIGN_WORD = {
+    "controlled": "RCT-backed / controlled",
+    "uncontrolled_trial": "uncontrolled trials",
+    "observational": "observational",
+}
 _UNRESOLVED_TRIAL_STAGE = (
     "Trial search unavailable — disease name could not be resolved to a MeSH descriptor"
 )
@@ -174,6 +179,9 @@ def _literature_oneliner(es: EvidenceSummary | None) -> str:
     # Animal-only takes precedence: it is the reason the design is otherwise "undetermined"; surface the caveat verbatim.
     if getattr(es, "is_animal_only", None) is True:
         design = "animal/in-vitro only"
+    elif es.human_design is not None:
+        # Built in code from the per-paper grades; preferred over the synthesis model's is_observational.
+        design = _HUMAN_DESIGN_WORD[es.human_design]
     else:
         design = (
             "RCT-backed / controlled"
@@ -344,17 +352,22 @@ def _closure_text(
 
 
 def _terminations_text(sig: TrialSignals | None) -> str:
-    """State whether a late-stage trial was terminated for safety or efficacy.
+    """State which late-stage trials were terminated for safety or efficacy, with the registry's own reason.
 
     The development stage's terminated-for-cause tier applies only when no completed Phase 3 exists, so a programme
     that completed one Phase 3 and killed the rest reads as plain "Phase 3 completed". This is passed separately so
     the stage is untouched while the summary can still say it.
     """
-    if sig is None:
+    if sig is None or not sig.phase3_terminated_for_cause:
         return "none reported"
-    if getattr(sig, "phase3_terminated_for_cause", False):
-        return "a Phase 3-band trial was TERMINATED for a safety or benefit:risk reason"
-    return "none reported"
+    stops = []
+    for nct in sig.terminated_phase3_nct_ids:
+        reason = sig.terminated_phase3_reasons.get(nct, "").strip()
+        category = _classify_stop_reason(reason)
+        stops.append(
+            f'{nct} was TERMINATED (stop category: {category}; registry reason: "{reason}")'
+        )
+    return "; ".join(stops)
 
 
 def _trial_evidence_text(coverage: TrialRelevanceCoverage | None) -> str:

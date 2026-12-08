@@ -22,6 +22,7 @@ from indication_scout.agents.mechanism.mechanism_output import (
 )
 from indication_scout.agents.supervisor.supervisor_tools import (
     _closure_text,
+    _terminations_text,
     _get_shared_drug_intake,
     build_supervisor_tools,
     select_for_investigation,
@@ -1825,6 +1826,27 @@ def test_literature_oneliner_drug_specific_renders_strength_direction_design():
     assert _literature_oneliner(es) == "strong, supports, RCT-backed / controlled"
 
 
+@pytest.mark.parametrize(
+    "human_design, expected",
+    [
+        ("uncontrolled_trial", "moderate, mixed, uncontrolled trials"),
+        ("observational", "moderate, mixed, observational"),
+        ("controlled", "moderate, mixed, RCT-backed / controlled"),
+    ],
+)
+def test_literature_oneliner_design_comes_from_graded_papers(human_design, expected):
+    """The per-paper human design wins over the synthesis model's is_observational (imatinib x melanoma: single-arm
+    trials read "observational")."""
+    es = EvidenceSummary(
+        strength="moderate",
+        direction="mixed",
+        is_observational=True,
+        human_design=human_design,
+        evidence_basis="drug_specific",
+    )
+    assert _literature_oneliner(es) == expected
+
+
 def test_literature_oneliner_class_level_states_basis_not_strength():
     """The Parkinson bug: class-level evidence must NOT render 'strong, ..., RCT-backed'."""
     es = EvidenceSummary(
@@ -2806,3 +2828,32 @@ def test_select_for_investigation(
     selected = select_for_investigation(eligible, cap, reserved)
 
     assert [d.name for d in selected] == [f"Disease {i}" for i in expected]
+
+
+@pytest.mark.parametrize(
+    "why_stopped, expected",
+    [
+        (
+            "Early terminated after prespecified interim analysis due to lack of efficacy.",
+            'NCT05036317 was TERMINATED (stop category: efficacy; registry reason: "Early terminated after prespecified interim '
+            'analysis due to lack of efficacy.")',
+        ),
+        (
+            "Safety concerns raised by the DSMB",
+            'NCT05036317 was TERMINATED (stop category: safety; registry reason: "Safety concerns raised by the DSMB")',
+        ),
+    ],
+)
+def test_terminations_text_names_the_stop_category_and_reason(why_stopped, expected):
+    """A futility stop must not reach the card writer as a "safety or benefit:risk" stop (empagliflozin x hypoglycemia)."""
+    sig = TrialSignals(
+        phase3_terminated_for_cause=True,
+        terminated_phase3_nct_ids=["NCT05036317"],
+        terminated_phase3_reasons={"NCT05036317": why_stopped},
+    )
+    assert _terminations_text(sig) == expected
+
+
+def test_terminations_text_none_reported_without_a_cause_stop():
+    assert _terminations_text(None) == "none reported"
+    assert _terminations_text(TrialSignals()) == "none reported"

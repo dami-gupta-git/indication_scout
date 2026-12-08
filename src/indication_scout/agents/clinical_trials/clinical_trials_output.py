@@ -41,6 +41,9 @@ class TrialSignals(BaseModel):
     # A Phase 3 terminated for a non-operational reason: the positive closure signal; the sub-agent decides closure.
     phase3_terminated_for_cause: bool = False
     terminated_phase3_nct_ids: list[str] = []
+    # Each of those trials' registry why_stopped text, verbatim, so a summary can state the actual reason (a futility stop
+    # read as a "safety or benefit:risk" stop when only the flag was passed on: empagliflozin x hypoglycemia).
+    terminated_phase3_reasons: dict[str, str] = {}
     # Superseded registration -> the registration that continues it, for sibling registrations of one protocol
     # (see _trial_signals.superseded_registrations). The superseded ones are dropped from the relevant set before
     # it is counted or described; this map is kept so the report can say which records were collapsed and why.
