@@ -70,3 +70,25 @@ def test_status_unresolved_search_overrides_signals():
 
 def test_status_empty_without_signals():
     assert ClinicalTrialsOutput().status == ""
+
+
+@pytest.mark.parametrize(
+    "statuses, expected",
+    [
+        (
+            {"NCT1": "NOT_YET_RECRUITING", "NCT2": "NOT_YET_RECRUITING"},
+            "Phase 3 not yet recruiting",
+        ),
+        ({"NCT1": "NOT_YET_RECRUITING", "NCT2": "RECRUITING"}, "Phase 3 active"),
+    ],
+)
+def test_status_active_phase3_reports_planned_only_trials(statuses, expected):
+    ct = ClinicalTrialsOutput(
+        signals=TrialSignals(
+            dev_stage="active_phase3",
+            has_active_phase3=True,
+            active_phase3_nct_ids=list(statuses),
+            active_phase3_statuses=statuses,
+        ),
+    )
+    assert ct.status == expected

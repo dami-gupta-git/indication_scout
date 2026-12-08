@@ -842,6 +842,8 @@ TRIAL_STATUS_LABELS: dict[str, str] = {
 }
 # completed_phase3 backed only by a combined Phase 2/Phase 3 trial.
 TRIAL_STATUS_PHASE23_COMPLETED: str = "Phase 2/3 completed"
+# active_phase3 where every active Phase 3 is not yet recruiting.
+TRIAL_STATUS_PHASE3_NOT_YET_RECRUITING: str = "Phase 3 not yet recruiting"
 TRIAL_STATUS_SEARCH_FAILED: str = "Search failed"
 TRIAL_STATUS_CLOSED_SUFFIX: str = " · closed"
 

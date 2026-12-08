@@ -84,17 +84,6 @@ def test_latest_report_none_when_only_holdout(seed_mod, tmp_path):
     assert seed_mod._latest_report("metformin") is None
 
 
-def test_all_report_drugs_drops_holdout_only(seed_mod, tmp_path):
-    _write_report(tmp_path, "bupropion_2026-07-13_16-00-00.json", date_before=None)
-    _write_report(
-        tmp_path,
-        "metformin_holdout_2022-01-01_2026-07-13_18-00-00.json",
-        date_before="2022-01-01",
-    )
-
-    assert seed_mod._all_report_drugs() == ["bupropion"]
-
-
 @pytest.fixture
 def seed_dirs(seed_mod, tmp_path, monkeypatch):
     seed_dir = tmp_path / "seed"

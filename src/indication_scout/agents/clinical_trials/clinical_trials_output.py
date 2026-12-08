@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, computed_field
 from indication_scout.constants import (
     TRIAL_STATUS_CLOSED_SUFFIX,
     TRIAL_STATUS_LABELS,
+    TRIAL_STATUS_PHASE3_NOT_YET_RECRUITING,
     TRIAL_STATUS_PHASE23_COMPLETED,
     TRIAL_STATUS_SEARCH_FAILED,
 )
@@ -38,6 +39,9 @@ class TrialSignals(BaseModel):
     # "Phase 4 only" claim. Contamination drop is best-effort.
     has_active_phase3: bool = False
     active_phase3_nct_ids: list[str] = []
+    # Each of those trials' normalized registry status (e.g. "RECRUITING", "NOT_YET_RECRUITING"), so the trial-status
+    # label can tell a running Phase 3 from one that has not started.
+    active_phase3_statuses: dict[str, str] = {}
     # A Phase 3 terminated for a non-operational reason: the positive closure signal; the sub-agent decides closure.
     phase3_terminated_for_cause: bool = False
     terminated_phase3_nct_ids: list[str] = []
@@ -215,6 +219,17 @@ class ClinicalTrialsOutput(BaseModel):
             and not self.signals.has_completed_pure_phase3
         ):
             label = TRIAL_STATUS_PHASE23_COMPLETED
+        elif (
+            tier == "active_phase3"
+            and self.signals.active_phase3_statuses
+            and all(
+                status == "NOT_YET_RECRUITING"
+                for status in self.signals.active_phase3_statuses.values()
+            )
+        ):
+            # Every active Phase 3 is only planned (semaglutide x ischemic stroke read "Phase 3 active" on two
+            # not-yet-recruiting trials).
+            label = TRIAL_STATUS_PHASE3_NOT_YET_RECRUITING
         else:
             label = TRIAL_STATUS_LABELS[tier]
         if self.closure == "closed" and tier != "phase3_terminated_for_cause":

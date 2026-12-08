@@ -22,7 +22,8 @@ export type SortDir = "asc" | "desc";
 // Order trial statuses by how far development got, with closed or stopped signals at the bottom. Keys are the
 // backend labels (TRIAL_STATUS_LABELS in constants.py) without the " · closed" suffix.
 const TRIAL_STATUS_RANK: Record<string, number> = {
-  "Phase 3 active": 9,
+  "Phase 3 active": 10,
+  "Phase 3 not yet recruiting": 9,
   "Phase 3 completed": 8,
   "Phase 2/3 completed": 7,
   "Phase 3, status unknown": 6,

@@ -5,7 +5,7 @@ seed_examples/captured_at.json. Only reports captured within SEED_REPORT_TTL_SEC
 the folder that is older than that is removed with its manifest entry.
 
 Usage:
-    python scripts/seed_examples_from_reports.py                 # every drug in test_reports/
+    python scripts/seed_examples_from_reports.py                 # the app's example drugs (EXAMPLE_DRUGS)
     python scripts/seed_examples_from_reports.py metformin bupropion
 """
 
@@ -17,7 +17,11 @@ from datetime import datetime
 from pathlib import Path
 
 from indication_scout.agents.supervisor.supervisor_output import SupervisorOutput
-from indication_scout.constants import EXAMPLE_SEED_DIR, SEED_REPORT_TTL_SECONDS
+from indication_scout.constants import (
+    EXAMPLE_DRUGS,
+    EXAMPLE_SEED_DIR,
+    SEED_REPORT_TTL_SECONDS,
+)
 from indication_scout.helpers.drug_helpers import normalize_drug_name
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -68,28 +72,6 @@ def _latest_report(drug: str) -> tuple[Path, float] | None:
         if latest is None or epoch > latest[1]:
             latest = (path, epoch)
     return latest
-
-
-def _all_report_drugs() -> list[str]:
-    """Return every distinct drug with a parseable, non-holdout test_reports payload, sorted."""
-    drugs: set[str] = set()
-    for path in TEST_REPORTS_DIR.glob("*.json"):
-        if _is_holdout(path):
-            logger.info("Skipping holdout report %s", path.name)
-            continue
-        stem = path.stem
-        sep = stem.rfind("_", 0, stem.rfind("_"))  # split before the date_time stamp
-        if sep == -1:
-            logger.warning("Skipping unparseable filename %s", path.name)
-            continue
-        drug, stamp = stem[:sep], stem[sep + 1 :]
-        try:
-            datetime.strptime(stamp, _TIMESTAMP_FMT)
-        except ValueError:
-            logger.warning("Skipping unparseable filename %s", path.name)
-            continue
-        drugs.add(drug)
-    return sorted(drugs)
 
 
 def seed_from_reports(drugs: list[str]) -> None:
@@ -158,7 +140,7 @@ def _prune_expired(captured_at: dict[str, float], now: float) -> None:
 
 
 def main() -> None:
-    drugs = sys.argv[1:] or _all_report_drugs()
+    drugs = sys.argv[1:] or list(EXAMPLE_DRUGS)
     seed_from_reports(drugs)
 
 

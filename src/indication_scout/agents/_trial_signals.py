@@ -273,6 +273,11 @@ def derive_trial_signals(
         completed_pure_phase3_nct_ids=completed_pure_phase3_nct_ids,
         has_active_phase3=bool(active_phase3),
         active_phase3_nct_ids=active_phase3_nct_ids,
+        active_phase3_statuses={
+            t.nct_id: _normalize_status(t.overall_status or "")
+            for t in active_phase3
+            if t.nct_id
+        },
         phase3_terminated_for_cause=bool(terminated_phase3_for_cause),
         terminated_phase3_nct_ids=terminated_phase3_nct_ids,
         terminated_phase3_reasons={
