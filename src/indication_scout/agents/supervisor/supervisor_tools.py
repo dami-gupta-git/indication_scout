@@ -541,6 +541,8 @@ def build_supervisor_tools(
                 "drug_profile": None,
                 "drug_aliases": [],  # ChEMBL trade/generic names
                 "approved_indications": [],  # list of indication strings
+                # The label's own approved indications, before candidate names judged approved are added to the list above.
+                "label_approved_indications": [],
                 "mechanism_targets": [],  # list of (gene, action_type)
                 "mechanism_disease_associations": [],  # list of (gene, disease, score)
                 "first_approval": None,  # year first approved anywhere (ChEMBL), or None
@@ -561,6 +563,7 @@ def build_supervisor_tools(
         entry["chembl_id"] = intake.chembl_id
         entry["drug_aliases"] = list(intake.aliases)
         entry["first_approval"] = intake.first_approval
+        entry["label_approved_indications"] = list(intake.approved_indications)
         existing = {ind.lower().strip() for ind in entry["approved_indications"]}
         for indication in intake.approved_indications:
             key = indication.lower().strip()
@@ -1115,9 +1118,11 @@ def build_supervisor_tools(
             approval_label=ct_approval_label,
             mesh_result=mesh_result,
         )
-        # Approved indications are seeded by find_candidates before fan-out; threaded into the task so the relevance
-        # gate's TEST 1 treats an approved sub-indication's trial as contamination, not roll-up evidence.
-        ct_approved = list(_ensure_drug_entry(drug_name)["approved_indications"])
+        # The label's own wording, not the merged list: a candidate name the approval mapping matched to a risk-reduction
+        # claim ("stroke disorder" for "reduce the risk of major adverse cardiovascular events") loses the risk-reduction
+        # scope as a bare name, and the per-trial check then read acute ischemic-stroke treatment trials as approved use
+        # (semaglutide GALLOP, NCT05920889).
+        ct_approved = list(_ensure_drug_entry(drug_name)["label_approved_indications"])
         with candidate_cost_scope(disease_name):
             output = await run_clinical_trials_agent(
                 ct_agent,

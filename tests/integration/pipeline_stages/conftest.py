@@ -1,7 +1,7 @@
 """Shared fixtures for the semaglutide pipeline-stage tests.
 
 Each test in this folder runs one stage of the pipeline for semaglutide, starting from fixed inputs, and checks it
-against the pinned gold report (tests/regression/gold_standard/semaglutide_2026-12-06_17-39-07.json) and the invariants
+against the pinned gold report (tests/regression/gold_standard/semaglutide_2026-12-08_00-05-13.json) and the invariants
 in tests/regression/specs/semaglutide.yaml. A failure points at the stage that produced it, not an upstream one.
 
 The model comes from settings.llm_model (LLM_MODEL in .env), the same setting query_llm reads, so one env change
@@ -20,7 +20,7 @@ from indication_scout.helpers.drug_helpers import DrugIntake, seed_drug_intake
 from indication_scout.services.llm import sampling_temperature, thinking_off
 
 DRUG = "semaglutide"
-# The candidate exercised by the literature and trials stages: ranked #1 in the gold report, with drug-specific RCTs and
+# The candidate exercised by the literature and trials stages: ranked in the top two of the gold report, with drug-specific RCTs and
 # active Phase 3 programmes on record.
 DISEASE = "type 1 diabetes mellitus"
 

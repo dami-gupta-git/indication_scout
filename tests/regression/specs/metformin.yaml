@@ -17,7 +17,12 @@
 # mapping on Opus 5.5: metabolic syndrome is investigated for the first time and ranks 10th on completed Phase 3 trials
 # and strong, mixed controlled evidence; it takes the last investigation slot, so oral cavity squamous cell carcinoma
 # is no longer investigated. The prediabetes merge and increased body weight duplicate above still hold). Worth watching
-# in this golden, not pinned: metabolic syndrome sits close to the approved type 2 diabetes use.
+# in that golden, not pinned: metabolic syndrome sits close to the approved type 2 diabetes use), then 2026-12-08 to
+# gold_standard/metformin_2026-12-07_23-58-46.json (rule-built trial and literature status labels; card writer and one-sided
+# literature summaries on Opus 5.5; investigation cap 16; every existing pin still holds). Known wrong in this golden, not
+# pinned: endometrial cancer misses the negative Phase II/III paper PMID 40056832 (excluded by the paper-level combination
+# rule) and PCOS misses the placebo-controlled pretreatment trial PMID 22419702 (not among the papers read); see
+# for_me/todo.md. Increased body weight still duplicates obesity disorder.
 # Each assertion encodes a domain-meaningful invariant a regression must NOT flip.
 #
 # Shift at the 2026-12-04 Open Targets 26.12 re-pin: heart failure falls from 4th to 51st in the competitor order and
