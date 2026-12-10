@@ -717,10 +717,10 @@ async def test_get_approved_indications_semaglutide_mash(
     candidate as 'removed' (same condition); otherwise nothing reaches it. This
     keeps the test a deterministic unit test (no network).
     """
-    expected_remove = [candidate] if expected_in_set else []
+    matched = {candidate} if expected_in_set else set()
     with patch(
-        "indication_scout.services.disease_helper.merge_duplicate_diseases",
-        new=AsyncMock(return_value={"merge": {}, "remove": expected_remove}),
+        "indication_scout.services.disease_helper.match_approved_indications",
+        new=AsyncMock(return_value=matched),
     ):
         result = await get_approved_indications(
             drug_name="semaglutide",
@@ -771,8 +771,8 @@ async def test_get_approved_indications_semaglutide_2022_returns_three():
         "obesity",
     ]
     with patch(
-        "indication_scout.services.disease_helper.merge_duplicate_diseases",
-        new=AsyncMock(return_value={"merge": {}, "remove": approved}),
+        "indication_scout.services.disease_helper.match_approved_indications",
+        new=AsyncMock(return_value=set(approved)),
     ):
         result = await get_approved_indications(
             drug_name="semaglutide",

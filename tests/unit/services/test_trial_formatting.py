@@ -146,8 +146,8 @@ def test_trial_formatters_preserve_each_empty_output() -> None:
 @pytest.mark.parametrize(
     "check, expected_sha256",
     [
-        ("target", "97b9b61e8e8579e61d6c2725316c6ed51b217229cd12695f96d8be6f593885d8"),
-        ("role", "71a827dad457db76bf52188747101b8fa9372e3a301967025170af199184aedf"),
+        ("target", "d550503b6c330336ccb2cf357e92dc64d8069b64bdd61cee9bc6f3126e2753dd"),
+        ("role", "042cc008ff51397f68bef8bac77cbb5e5ca7f3dc9c15ff475da07c0e5ce0da1b"),
         (
             "approved_subtype",
             "eece191f66c7363db5233c612a27c822f07877f98ddcfaedf16237899d36599f",
