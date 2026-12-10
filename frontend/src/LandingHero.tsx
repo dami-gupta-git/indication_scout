@@ -10,7 +10,7 @@ const STEPS = [
   },
   {
     title: "Clinical Trials",
-    body: "Trial activity, competitive landscape, and FDA approval status from ClinicalTrials.gov.",
+    body: "Trial activity, recent drug trials in the disease, and FDA approval status from ClinicalTrials.gov.",
   },
   {
     title: "Literature",

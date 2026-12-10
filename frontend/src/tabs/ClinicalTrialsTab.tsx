@@ -137,7 +137,7 @@ function TrialsBody({ finding }: { finding: CandidateFindings }) {
 
           {ct.landscape && ct.landscape.competitors.length > 0 && (
             <>
-              <h4 className="section-divider">Competitive landscape ({ct.landscape.competitors.length})</h4>
+              <h4 className="section-divider">Recent drug trials in this disease ({ct.landscape.competitors.length})</h4>
               <CompetitorsTable competitors={ct.landscape.competitors} />
             </>
           )}
