@@ -193,28 +193,16 @@ describe("buildGraph", () => {
 });
 
 describe("profileTargets", () => {
-  it("returns each top disease's strongest target once, with its mechanism and the diseases it leads", () => {
+  it("returns each top disease's strongest target once, in order of first appearance", () => {
     const withIds = {
       ...result,
       mechanism: { ...result.mechanism!, drug_targets: { GLP1R: "ENSG1", S1: "ENSG2", S2: "ENSG3" } },
     };
     const targets = profileTargets(withIds);
     expect(targets.map((t) => t.symbol)).toEqual(["S2", "GLP1R"]);
-    expect(targets[0]).toEqual({
-      symbol: "S2",
-      targetId: "ENSG3",
-      mechanism: "Complex X inhibitor",
-      diseases: ["type 1 diabetes mellitus"],
-    });
-    expect(targets[1].diseases).toEqual([
-      "parkinson disease",
-      "non-alcoholic fatty liver disease",
-      "cardiovascular disease",
-      "d6",
-      "d7",
-      "d8",
-      "d9",
-      "d10",
+    expect(targets).toEqual([
+      { symbol: "S2", targetId: "ENSG3" },
+      { symbol: "GLP1R", targetId: "ENSG1" },
     ]);
   });
 });
@@ -230,6 +218,7 @@ describe("target detail helpers", () => {
       { event: null, datasource: "X" },
       { event: "heart rate increase", datasource: "Y" },
       { event: "nausea", datasource: "Z" },
+      { event: "weight gain", datasource: "ClinPGx" },
     ],
   });
 
@@ -245,7 +234,7 @@ describe("target detail helpers", () => {
     expect(lofConstraint(detail([]))).toBeNull();
   });
 
-  it("lists distinct named safety events in order", () => {
+  it("lists distinct named safety events in order and drops pharmacogenomic (ClinPGx) rows", () => {
     expect(safetyEvents(detail([]))).toEqual(["heart rate increase", "nausea"]);
   });
 });

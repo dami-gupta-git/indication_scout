@@ -81,10 +81,6 @@ function TargetCard({ target, load }: { target: ProfileTarget; load: Load | unde
       <div>
         <strong>{target.symbol}</strong>
         {load?.status === "done" && load.detail.name && <span className="caption"> · {load.detail.name}</span>}
-        {target.mechanism && <p className="caption" style={{ margin: "2px 0 0" }}>{target.mechanism}</p>}
-      </div>
-      <div className="caption" style={{ fontWeight: 700 }}>
-        Strongest link for: <span style={{ textTransform: "capitalize" }}>{target.diseases.join(", ")}</span>
       </div>
       {load === undefined || load.status === "loading" ? (
         <p className="caption">Loading…</p>

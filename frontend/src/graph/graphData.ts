@@ -176,31 +176,18 @@ export function buildGraph(result: SupervisorOutput): GraphData {
 export interface ProfileTarget {
   symbol: string;
   targetId: string;
-  mechanism: string; // "" when the target sits in no mechanism-of-action row
-  diseases: string[]; // top diseases for which this is the strongest-linked target, in ranking order
 }
 
 /** Targets to profile: the strongest-linked target of each top disease, in order of first appearance. */
 export function profileTargets(result: SupervisorOutput): ProfileTarget[] {
   const drugTargets = result.mechanism?.drug_targets ?? {};
-  const moas = result.mechanism?.mechanisms_of_action ?? [];
   const bySymbol = new Map<string, ProfileTarget>();
   for (const c of topCandidates(result)) {
     const best = c.links[0];
-    if (best === undefined) continue;
-    const existing = bySymbol.get(best.target_symbol);
-    if (existing) {
-      existing.diseases.push(c.candidate);
-      continue;
-    }
+    if (best === undefined || bySymbol.has(best.target_symbol)) continue;
     const targetId = drugTargets[best.target_symbol];
     if (targetId === undefined || bySymbol.size >= MAX_PROFILE_TARGETS) continue;
-    bySymbol.set(best.target_symbol, {
-      symbol: best.target_symbol,
-      targetId,
-      mechanism: moas.find((m) => m.target_symbols.includes(best.target_symbol))?.mechanism_of_action ?? "",
-      diseases: [c.candidate],
-    });
+    bySymbol.set(best.target_symbol, { symbol: best.target_symbol, targetId });
   }
   return [...bySymbol.values()];
 }
@@ -218,9 +205,20 @@ export function lofConstraint(detail: TargetDetail): LofConstraint | null {
   return { loeuf: lof.oe_upper, oe: lof.oe, decile: lof.upper_bin === null ? null : lof.upper_bin + 1 };
 }
 
-/** Distinct safety-liability event names for a target, in Open Targets order. */
+// ClinPGx rows are pharmacogenomic: a variant in the gene changes the response to some drug (e.g. GLP1R variants and
+// olanzapine weight gain). They are not effects of acting on the target.
+const PHARMACOGENOMIC_SAFETY_SOURCE = "ClinPGx";
+
+/** Distinct target safety-liability event names, in Open Targets order, without pharmacogenomic rows. */
 export function safetyEvents(detail: TargetDetail): string[] {
-  return [...new Set(detail.safety_liabilities.map((l) => l.event).filter((e): e is string => !!e))];
+  return [
+    ...new Set(
+      detail.safety_liabilities
+        .filter((l) => l.datasource !== PHARMACOGENOMIC_SAFETY_SOURCE)
+        .map((l) => l.event)
+        .filter((e): e is string => !!e),
+    ),
+  ];
 }
 
 export interface OrganExpression {
