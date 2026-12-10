@@ -188,7 +188,9 @@ async def judge_ct_summary(
     cache_params = {
         "drug": drug,
         "indication": indication,
-        "prompt_fingerprint": prompt_fingerprint(_settings.ct_summary_llm_model, "", prompt),
+        "prompt_fingerprint": prompt_fingerprint(
+            _settings.ct_summary_llm_model, "", prompt
+        ),
     }
     cached = cache_get("ct_summary", cache_params, cache_dir)
     if isinstance(cached, dict) and cached.get("closure") in _CLOSURE_VALUES:

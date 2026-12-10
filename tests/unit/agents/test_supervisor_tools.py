@@ -22,8 +22,8 @@ from indication_scout.agents.mechanism.mechanism_output import (
 )
 from indication_scout.agents.supervisor.supervisor_tools import (
     _closure_text,
-    _terminations_text,
     _get_shared_drug_intake,
+    _terminations_text,
     build_supervisor_tools,
     select_for_investigation,
 )
