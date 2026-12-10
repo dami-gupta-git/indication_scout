@@ -54,6 +54,11 @@ Steps:
    do not call get_target_associations on every subunit. Call get_target_associations
    on at most 3 targets.
 3. Call finalize_analysis with a 3-4 sentence plain-text summary of the findings.
+   The summary must state ONLY what the get_drug and get_target_associations results
+   returned in this run: mechanisms of action, targets, associated diseases, and their
+   scores. Do not add anything from your own knowledge — no approved indications, no
+   clinical trial results, no literature, no statements about what is established,
+   emerging, or recent. If a fact is not in the tool results, leave it out.
 
 Do not call get_target_associations on more than 3 targets."""
 

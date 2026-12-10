@@ -142,7 +142,8 @@ def build_mechanism_tools(
         """Signal that the analysis is complete.
 
         Call this as the very last step, passing your 3-4 sentence plain-text summary of the mechanistic
-        findings. This terminates the agent loop.
+        findings. The summary must contain only facts returned by the other tools in this run, nothing from your own
+        knowledge. This terminates the agent loop.
         """
         return "Analysis complete.", summary
 
