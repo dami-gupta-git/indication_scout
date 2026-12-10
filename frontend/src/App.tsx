@@ -23,7 +23,7 @@ const SCOPE_NOTE =
 
 export function App() {
   const { state, run, stop, loadSample, reset } = useAnalysis();
-  const [drug, setDrug] = useState("metformin");
+  const [drug, setDrug] = useState("semaglutide");
   const [tab, setTab] = useState<Tab>("Overview");
   const [focusDisease, setFocusDisease] = useState<string | null>(null);
 
@@ -37,7 +37,7 @@ export function App() {
 
   const goHome = () => {
     reset();
-    setDrug("metformin");
+    setDrug("semaglutide");
     setTab("Overview");
     setFocusDisease(null);
   };
