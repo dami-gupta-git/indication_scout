@@ -60,8 +60,8 @@ class CandidateBlurb(BaseModel):
     watch: str = Field(
         default="",
         description=(
-            "Next concrete data readout or trial worth watching (NCT id and/or "
-            "expected timing if known). Empty when no scheduled readout exists."
+            "Next trial worth watching: an NCT id from the candidate's relevant active trials, "
+            "with phase, status and expected completion taken from the trial record. Empty when none."
         ),
     )
     prose: str = Field(

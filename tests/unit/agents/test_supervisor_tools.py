@@ -23,6 +23,7 @@ from indication_scout.agents.mechanism.mechanism_output import (
 from indication_scout.agents.supervisor.supervisor_tools import (
     _closure_text,
     _get_shared_drug_intake,
+    _render_watch,
     _terminations_text,
     build_supervisor_tools,
     select_for_investigation,
@@ -33,6 +34,7 @@ from indication_scout.models.model_clinical_trials import (
     CompletedTrialsResult,
     SearchTrialsResult,
     TerminatedTrialsResult,
+    Trial,
 )
 from indication_scout.models.model_disease import Disease
 from indication_scout.models.model_drug_profile import DrugProfile
@@ -62,7 +64,7 @@ def _disease(
 def _mock_judge_interpretive():
     """Stub the isolated interpretive call to a no-op (returns None) so finalize_supervisor
     tests stay hermetic and exercise only the deterministic override/assembly logic. When the
-    call returns None the enrich pass leaves the LLM-written interpretive fields untouched.
+    call returns None the interpretive fields stay empty.
     Tests that assert interpretive output patch it themselves."""
     with patch(
         "indication_scout.agents.supervisor.supervisor_tools.judge_interpretive",
@@ -1387,7 +1389,7 @@ async def test_fact_critic_no_safety_note_when_no_indication_harm():
     assert "safety signal reported for this indication" not in captured["prompt"]
 
 
-async def test_finalize_keeps_observational_when_fact_is_true():
+async def test_finalize_drops_supervisor_written_key_risk():
     """The repair is one-directional: when is_observational is True, a legitimate
     'observational' claim must be left untouched (never add/alter design wording)."""
     by_name, findings_local, allowed_diseases = _finalize_tools_and_closure()
@@ -1429,7 +1431,8 @@ async def test_finalize_keeps_observational_when_fact_is_true():
 
     blurbs = msg.artifact["blurbs"]
     assert len(blurbs) == 1
-    assert blurbs[0]["key_risk"] == "Evidence is observational only"
+    # The interpretive writer returned nothing (fixture), so the supervisor's own key_risk is not kept.
+    assert blurbs[0]["key_risk"] == ""
 
 
 async def test_finalize_repairs_false_no_phase3_stage():
@@ -1985,7 +1988,8 @@ async def test_finalize_matches_blurbs_by_internal_id():
     )
 
     assert [b["disease"] for b in msg.artifact["blurbs"]] == ["cardiovascular disorder"]
-    assert msg.artifact["blurbs"][0]["prose"] == "first copy."
+    # Supervisor-written prose is never kept; with no interpretive judgment it is empty.
+    assert msg.artifact["blurbs"][0]["prose"] == ""
     assert msg.artifact["summary"] == (
         "Candidates assessed for testdrug:\n1. cardiovascular disorder — strong"
     )
@@ -2857,3 +2861,48 @@ def test_terminations_text_names_the_stop_category_and_reason(why_stopped, expec
 def test_terminations_text_none_reported_without_a_cause_stop():
     assert _terminations_text(None) == "none reported"
     assert _terminations_text(TrialSignals()) == "none reported"
+
+
+def _watch_ct() -> ClinicalTrialsOutput:
+    return ClinicalTrialsOutput(
+        search=SearchTrialsResult(
+            trials=[
+                Trial(
+                    nct_id="NCT00000001",
+                    phase="Phase 3",
+                    overall_status="RECRUITING",
+                    completion_date="2027-06",
+                ),
+                Trial(
+                    nct_id="NCT00000002", phase="Phase 2", overall_status="COMPLETED"
+                ),
+                Trial(
+                    nct_id="NCT00000003", phase="Phase 2", overall_status="RECRUITING"
+                ),
+            ]
+        ),
+        relevant_nct_ids=["NCT00000001", "NCT00000002"],
+    )
+
+
+@pytest.mark.parametrize(
+    "model_watch, expected",
+    [
+        # Rendered from the record, not from the model's timing claim.
+        (
+            "NCT00000001 readout expected 2025",
+            "NCT00000001 (Phase 3, RECRUITING, expected completion 2027-06)",
+        ),
+        # Completed trial, then an active one: the first valid id wins.
+        (
+            "NCT00000002 or NCT00000001",
+            "NCT00000001 (Phase 3, RECRUITING, expected completion 2027-06)",
+        ),
+        # Active but not relevant to this candidate.
+        ("NCT00000003", ""),
+        # No NCT id at all.
+        ("Phase 3 readout in 2026", ""),
+    ],
+)
+def test_render_watch(model_watch, expected):
+    assert _render_watch(model_watch, _watch_ct()) == expected

@@ -38,6 +38,12 @@ from pathlib import Path
 from indication_scout.config import get_settings
 from indication_scout.constants import JUDGMENT_CACHE_TTL
 from indication_scout.models.model_evidence_summary import EvidenceSummary
+from indication_scout.services.citation_guard import (
+    extract_nct_ids,
+    extract_pmids,
+    strip_sentences_with_unknown_nct_ids,
+    strip_sentences_with_unknown_pmids,
+)
 from indication_scout.services.llm import (
     parse_last_json_object,
     prompt_fingerprint,
@@ -282,10 +288,14 @@ async def judge_interpretive(
     }
     cached = cache_get("interpretive", cache_params, cache_dir)
     if isinstance(cached, dict):
-        return InterpretiveJudgment(
-            blocker=cached.get("blocker", ""),
-            key_risk=cached.get("key_risk", ""),
-            prose=cached.get("prose", ""),
+        return _drop_unknown_ids(
+            InterpretiveJudgment(
+                blocker=cached.get("blocker", ""),
+                key_risk=cached.get("key_risk", ""),
+                prose=cached.get("prose", ""),
+            ),
+            prompt,
+            context=f"{drug} x {indication}",
         )
 
     response = await query_llm(prompt, model=_settings.interpretive_llm_model)
@@ -311,4 +321,22 @@ async def judge_interpretive(
         cache_dir,
         ttl=JUDGMENT_CACHE_TTL,
     )
-    return judgment
+    return _drop_unknown_ids(judgment, prompt, context=f"{drug} x {indication}")
+
+
+def _drop_unknown_ids(
+    judgment: InterpretiveJudgment, prompt: str, *, context: str
+) -> InterpretiveJudgment:
+    """The judgment with every sentence citing a PMID or NCT id that the prompt did not contain removed."""
+    pmids = set(extract_pmids(prompt))
+    nct_ids = set(extract_nct_ids(prompt))
+
+    def _clean(text: str) -> str:
+        text = strip_sentences_with_unknown_pmids(text, pmids, context=context)
+        return strip_sentences_with_unknown_nct_ids(text, nct_ids, context=context)
+
+    return InterpretiveJudgment(
+        blocker=_clean(judgment.blocker),
+        key_risk=_clean(judgment.key_risk),
+        prose=_clean(judgment.prose),
+    )

@@ -23,6 +23,7 @@ from indication_scout.agents._trial_formatting import (
     _phase_distribution,
 )
 from indication_scout.agents._trial_signals import (
+    _is_active,
     format_derived_signals,
 )
 from indication_scout.agents.clinical_trials.clinical_trials_agent import (
@@ -69,6 +70,7 @@ from indication_scout.services.approval_check import (
     get_combination_only_indications,
     get_fda_approved_disease_mapping,
 )
+from indication_scout.services.citation_guard import extract_nct_ids
 from indication_scout.services.cost_tracking import candidate_cost_scope
 from indication_scout.services.dev_stage import DEV_STAGE_PHRASE, dev_stage_phrase
 from indication_scout.services.disease_helper import resolve_mesh_id
@@ -368,6 +370,37 @@ def _terminations_text(sig: TrialSignals | None) -> str:
             f'{nct} was TERMINATED (stop category: {category}; registry reason: "{reason}")'
         )
     return "; ".join(stops)
+
+
+def _render_watch(model_watch: str, ct: "ClinicalTrialsOutput | None") -> str:
+    """Render the watch line from the trial record of the first NCT id the model named that is one of this
+    candidate's relevant active trials; "" when there is none."""
+    if ct is None:
+        return ""
+    relevant = set(ct.relevant_nct_ids)
+    active_by_id = {
+        t.nct_id: t
+        for t in (
+            (ct.completed.trials if ct.completed else [])
+            + (ct.terminated.trials if ct.terminated else [])
+            + (ct.search.trials if ct.search else [])
+        )
+        if t.nct_id in relevant and _is_active(t)
+    }
+    for nct in extract_nct_ids(model_watch):
+        trial = active_by_id.get(nct)
+        if trial is None:
+            logger.warning(
+                "[TOOL] finalize_supervisor ignoring watch NCT id %s (not a relevant active trial)",
+                nct,
+            )
+            continue
+        parts = [trial.phase, trial.overall_status]
+        if trial.completion_date:
+            parts.append(f"expected completion {trial.completion_date}")
+        details = ", ".join(p for p in parts if p)
+        return f"{nct} ({details})" if details else nct
+    return ""
 
 
 def _trial_evidence_text(coverage: TrialRelevanceCoverage | None) -> str:
@@ -1919,8 +1952,8 @@ def build_supervisor_tools(
               if nothing is
             - active_programs: short summary of what is still moving
             - key_risk: the single biggest risk to the hypothesis
-            - watch: next concrete data readout or trial worth watching
-              (NCT id and/or expected timing); empty if none on record
+            - watch: the NCT id of the next trial worth watching, from this candidate's
+              active trials; empty if none. Phase, status and completion come from the record
             - prose: exactly 2 sentences of interpretive synthesis
           Each blurb must synthesize ONLY the literature and clinical_trials
           sub-agent summaries you saw for that disease this run — do not
@@ -2042,7 +2075,7 @@ def build_supervisor_tools(
             # Deterministic STAGE override: the development stage is a fact the LLM must not author. Render the
             # clinical-trials sub-agent's authoritative dev_stage phrase verbatim over the LLM's `stage`, so the blurb
             # cannot contradict the trial section. An unresolved query has its own availability phrase; other
-            # missing-signal cases keep the LLM's stage.
+            # missing-signal cases leave the stage empty.
             sig = ct.signals if ct else None
             stage_phrase = _dev_stage_phrase(sig)
             trial_query_unresolved = _trial_query_unresolved(ct)
@@ -2057,42 +2090,22 @@ def build_supervisor_tools(
                     )
                 fields["stage"] = stage_phrase
                 fields["active_programs"] = _UNRESOLVED_ACTIVE_PROGRAMS
-                fields["blocker"] = ""
-                fields["key_risk"] = ""
                 fields["watch"] = ""
-                prose = ""
-            elif (
-                sig is not None
-                and stage_phrase is not None
-                and stage_phrase != fields["stage"]
-            ):
-                logger.warning(
-                    "[TOOL] finalize_supervisor set stage from dev_stage=%s for disease=%r; "
-                    "was: %r",
-                    sig.dev_stage,
-                    disease,
-                    fields["stage"],
-                )
-                fields["stage"] = stage_phrase
-            # active_programs ("what is still moving") is also authoritative from the stage judgment (services/dev_stage);
-            # the blurb LLM mis-filled it (e.g. a COMPLETED trial as active). Render it verbatim.
-            if not trial_query_unresolved and sig is not None and sig.active_programs:
-                if sig.active_programs != fields["active_programs"]:
-                    logger.warning(
-                        "[TOOL] finalize_supervisor set active_programs from signal for "
-                        "disease=%r; was: %r",
-                        disease,
-                        fields["active_programs"],
-                    )
-                fields["active_programs"] = sig.active_programs
-            # literature: overwrite with the deterministic one-liner from the typed EvidenceSummary (strength + direction +
-            # design), the single source for the design word.
+            else:
+                # Stage, active programs, literature and watch come only from the typed signals; with no signal the
+                # field stays empty rather than keeping the supervisor's own text.
+                fields["stage"] = stage_phrase or ""
+                fields["active_programs"] = sig.active_programs if sig else ""
+                fields["watch"] = _render_watch(fields["watch"], ct)
             es = lit.evidence_summary if lit else None
-            if es is not None:
-                fields["literature"] = _literature_oneliner(es)
+            fields["literature"] = _literature_oneliner(es) if es is not None else ""
+            # The interpretive fields are written only by judge_interpretive below; the supervisor's drafts are dropped.
+            fields["blocker"] = ""
+            fields["key_risk"] = ""
+            prose = ""
             # Stash the RESOLVED facts for the interpretive enrich pass. The interpretive fields (blocker/key_risk/
             # prose) are authored only by the isolated judge_interpretive call fed these facts. Unresolved queries
-            # get explicit unavailable-search facts; other entries without a stage phrase keep the LLM blurb text.
+            # get explicit unavailable-search facts; other entries without a stage phrase leave them empty.
             approved_ind = (
                 ct.approval.matched_indication
                 if (ct is not None and ct.approval is not None)
@@ -2141,7 +2154,7 @@ def build_supervisor_tools(
 
         # Enrich pass: judge_interpretive is the single author of blocker/key_risk/prose, fed the resolved
         # stage/active_programs/literature/approval so it cannot contradict them. Entries without resolved facts
-        # (_interp_facts is None) keep their LLM blurb text.
+        # (_interp_facts is None), or whose judgment fails to parse, keep these fields empty.
         _to_interp = [e for e in validated if e.get("_interp_facts")]
         if _to_interp:
             # drug name is for cache-readability/logging only (not part of the cache identity); a run is for one drug, so

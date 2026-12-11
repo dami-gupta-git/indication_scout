@@ -266,3 +266,24 @@ def test_format_safety_findings_lists_outcome_quote_and_pmid():
     )
     assert format_safety_findings(EvidenceSummary()) == "none"
     assert format_safety_findings(None) == "none"
+
+
+async def test_judge_drops_sentences_citing_ids_not_in_prompt(tmp_path):
+    """A PMID or NCT id the prompt never contained is dropped with its sentence; ids from the facts are kept."""
+    response = (
+        '{"constraint": "Awaiting NCT99999999.", '
+        '"key_risk": "Pooled benefit (PMID 39222642) may not replicate.", '
+        '"prose": "The pooled analysis supports benefit (PMID 39222642). A 2019 trial failed (PMID 11111111)."}'
+    )
+    with patch(
+        "indication_scout.services.judge_interpretive.query_llm",
+        new=AsyncMock(return_value=response),
+    ):
+        j = await judge_interpretive(
+            **_FACTS, cache_dir=tmp_path, drug="d", indication="i"
+        )
+    assert j == InterpretiveJudgment(
+        blocker="",
+        key_risk="Pooled benefit (PMID 39222642) may not replicate.",
+        prose="The pooled analysis supports benefit (PMID 39222642).",
+    )

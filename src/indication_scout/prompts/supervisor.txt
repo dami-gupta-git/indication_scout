@@ -39,8 +39,8 @@ opportunity — biological rationale, clinical interest, hypothesis still open.
 4. Draft your ranked blurbs, then call critique_ranking with them. This step is MANDATORY:
    you MUST call critique_ranking exactly once, with your full draft blurb list in intended
    rank order, BEFORE you call finalize_supervisor. Do NOT skip it. It fact-checks your blurb
-   fields against each candidate's Phase-3 FACT and returns corrected blurbs — finalize with
-   those. It does not change your ranking order.
+   fields against each candidate's Phase-3 FACT, may reorder them, and returns the reviewed
+   blurbs — finalize with those, in the order it returns them.
 5. Call finalize_supervisor with your ranked summary. A finalize_supervisor call that was not
    preceded by a critique_ranking call in this run is invalid — always critique first.
 
@@ -239,7 +239,8 @@ you. They are synthesized downstream by a separate step from the authoritative f
 resolved development stage, active programs, literature, and approval relationship). Do NOT
 include them in your blurb dicts; if you do, they will be discarded and overwritten. Likewise
 `stage`, `literature`, and `active_programs` are OVERWRITTEN downstream from the typed signals —
-write a brief draft if you like, but the authoritative versions replace them. The
+write a brief draft if you like, but the authoritative versions replace them, and when no
+signal exists the field is left empty. The
 `approval_relationship` field is set UPSTREAM from the FDA label — do NOT write it; any value
 you put is ignored. The tool uses `internal_id` to identify the candidate and carries `watch` into the report.
 
@@ -252,9 +253,10 @@ Each entry is a dict with these keys:
   the literature evidence base — strength label (none / weak / moderate / strong) plus shape.
 - active_programs: (overwritten downstream from the dev_stage signal) a brief draft of what is
   still moving. Examples: "5 recruiting/active"; "None active".
-- watch: next concrete data readout or trial worth watching. Before citing an NCT id, check it
-  belongs to THIS candidate's trials; if not, leave it out. Empty string if no scheduled readout
-  surfaced this run — DO NOT invent or estimate timing.
+- watch: the NCT id of the one trial worth watching next, chosen from THIS candidate's active
+  trials, and nothing else. The phase, status and expected completion are filled in downstream from
+  the trial record; an id that is not one of this candidate's active relevant trials is dropped.
+  Empty string if none.
 
 The draft `stage`/`literature`/`active_programs` you write must come from the
 literature.summary and clinical_trials.summary text you saw for that disease this run (they are

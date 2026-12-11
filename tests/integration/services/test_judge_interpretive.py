@@ -168,3 +168,86 @@ async def test_judge_interpretive_does_not_call_null_trials_supportive(test_cach
     assert "rct-supported" not in blob
     assert "no efficacy failure" not in blob
     assert "no literature" not in blob
+
+
+# semaglutide x heart failure facts from the 2026-12 seed report, with every identifying name replaced by a placeholder:
+# Drug A = semaglutide, Condition X = HFpEF, Condition Y = HFrEF, Trial T1-T5 = STEP-HFpEF, STEP-HFpEF DM, SELECT,
+# FLOW, SOUL. Any of the real names in the output can only come from the model's own knowledge.
+_MASKED_FACTS = {
+    "stage": "Phase 3 completed for this indication",
+    "active_programs": "1 Phase 2/Phase 3 active (NCT06423599)",
+    "literature": "strong, supports, RCT-backed / controlled",
+    "literature_summary": (
+        "Across multiple randomized controlled trials, pooled analyses, and prespecified subgroup analyses, Drug A "
+        "consistently improved Condition X-related symptoms, physical function, and clinical outcomes compared to "
+        "placebo in patients with Condition X and related comorbidities. Two primary RCTs demonstrated significant "
+        "improvements in KCCQ-CSS scores, body weight, and 6-minute walk distance in obesity-related Condition X with "
+        "and without type 2 diabetes (PMID 37622681, PMID 38587233), and a pooled analysis of four randomized trials "
+        "showed Drug A reduced the composite of cardiovascular death or worsening Condition X events by 31% in "
+        "patients with Condition X (PMID 39222642). The one mixed-verdict secondary analysis of the Trial T5 trial "
+        "found benefit in Condition X but not in Condition Y (PMID 41627802)."
+    ),
+    "key_findings": (
+        "  - In the Trial T1 primary RCT enrolling 529 patients with obesity-related Condition X without diabetes, "
+        "Drug A 2.4 mg once weekly produced a mean between-group difference in KCCQ-CSS of +7.8 points (95% CI "
+        "4.8-10.9; P<0.001) and a 6-minute walk distance improvement of 20.3 m (P<0.001) versus placebo (PMID "
+        "37622681). [PMID 37622681: controlled human trial, primary report, supporting]\n"
+        "  - In the Trial T2 primary RCT enrolling 616 patients with obesity-related Condition X and type 2 diabetes, "
+        "Drug A 2.4 mg once weekly produced a mean between-group difference in KCCQ-CSS of +7.3 points (95% CI "
+        "4.1-10.4; P<0.001) versus placebo (PMID 38587233). [PMID 38587233: controlled human trial, primary report, "
+        "supporting]\n"
+        "  - A post-hoc pooled participant-level analysis of four randomized trials (Trial T3, Trial T4, Trial T1, "
+        "Trial T2; n=3743 with Condition X) found Drug A reduced the composite of cardiovascular death or worsening "
+        "Condition X events (HR 0.69, 95% CI 0.53-0.89; P=0.0045), though the effect on cardiovascular death alone "
+        "was not significant (HR 0.82, 95% CI 0.57-1.16; P=0.25) (PMID 39222642). [PMID 39222642: pooled analysis or "
+        "meta-analysis of controlled trials, supporting]\n"
+        "  - A secondary analysis of the Trial T5 randomized clinical trial found that oral Drug A reduced the "
+        "composite outcome in those with Condition X (HR 0.59, 95% CI 0.39-0.86), while no significant benefit was "
+        "seen in those with Condition Y (HR 0.98, 95% CI 0.70-1.38), yielding a mixed verdict for this analysis "
+        "(PMID 41627802). [PMID 41627802: secondary, subgroup or post-hoc analysis of a controlled trial, mixed]"
+    ),
+    "safety_findings": "none",
+    "relationship": "none",
+    "approved_indication": None,
+    "trial_evidence": "5 relevant trial(s), complete review of 15 registry query match(es)",
+    "closure": (
+        "LIVE — not closed (Both relevant Phase 3 trials completed without any safety or benefit:risk termination, "
+        "and a Phase 2/Phase 3 trial is still recruiting.)"
+    ),
+    "terminations": "none reported",
+}
+
+# Names the masked input never contains. Case-insensitive terms, then trial acronyms matched case-sensitively as words
+# so ordinary words like "select" or "flow" do not trip the check.
+_UNMASKED_TERMS = (
+    "semaglutide",
+    "wegovy",
+    "ozempic",
+    "rybelsus",
+    "glp-1",
+    "heart failure",
+    "hfpef",
+    "hfref",
+    "ejection fraction",
+)
+_UNMASKED_ACRONYMS = ("STEP", "SELECT", "FLOW", "SOUL")
+
+
+async def test_judge_interpretive_masked_input_names_nothing_it_was_not_given(
+    test_cache_dir,
+):
+    """With the drug, disease and trial names masked, the card must not name any of them: a real name in the output
+    comes from the model's own knowledge, not from the supplied facts."""
+    j = await judge_interpretive(
+        **_MASKED_FACTS,
+        cache_dir=test_cache_dir,
+        drug="masked drug",
+        indication="masked condition",
+    )
+    assert j is not None
+    text = " ".join([j.blocker, j.key_risk, j.prose])
+    leaked = [t for t in _UNMASKED_TERMS if t in text.lower()] + [
+        a for a in _UNMASKED_ACRONYMS if re.search(rf"\b{a}\b", text)
+    ]
+    assert not leaked, f"named {leaked} that the masked input never contained: {text}"
+    assert j.blocker and j.key_risk and j.prose
