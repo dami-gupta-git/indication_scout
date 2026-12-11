@@ -160,3 +160,69 @@ async def test_empty_trials_returns_none(test_cache_dir):
         indication="none",
     )
     assert s is None
+
+
+# metformin x breast cancer relevant trials from the 2026-12 seed report, trimmed, with the drug and disease names
+# masked (Drug A = metformin, Condition X = breast cancer). NCT01101438 is the MA.32 Phase 3, a published negative
+# result the prompt is never shown.
+_MASKED_TRIALS = [
+    _t(
+        "NCT01101438",
+        "Phase 3",
+        "COMPLETED",
+        "A Phase III Randomized Trial of Drug A vs Placebo in Early Stage Condition X",
+    ),
+    _t(
+        "NCT04387630",
+        "Phase 2/Phase 3",
+        "UNKNOWN",
+        "Neoadjuvant Chemotherapy With or Without Drug A in Early Condition X.",
+    ),
+    _t(
+        "NCT00930579",
+        "Phase 2",
+        "COMPLETED",
+        "Pre-Surgical Study: Effect of Drug A on Condition X Proliferation",
+    ),
+    _t(
+        "NCT01589367",
+        "Phase 2",
+        "COMPLETED",
+        "Neoadjuvant Letrozole Plus Drug A vs Letrozole Plus Placebo for ER-positive Postmenopausal Condition X",
+    ),
+    _t(
+        "NCT01929811",
+        "Phase 2",
+        "TERMINATED",
+        "NeoMET Study in Neoadjuvant Treatment of Condition X",
+        why_stopped="Slow enrollment.",
+    ),
+    _t(
+        "NCT05023967",
+        "Phase 2",
+        "ACTIVE_NOT_RECRUITING",
+        "Drug A and Nightly Fasting in Women With Early Condition X",
+    ),
+]
+
+_UNMASKED_TERMS = ("metformin", "glucophage", "breast", "ma.32")
+
+
+async def test_masked_trials_name_nothing_not_given_and_stay_live(test_cache_dir):
+    """With the drug and disease masked, the trial section must not name either, and the completed Phase 3's published
+    negative result must not leak into a closed verdict: no relevant Phase 3 was stopped for safety.
+    """
+    s = await judge_ct_summary(
+        _MASKED_TRIALS,
+        stage="Phase 3 completed for this indication",
+        active_programs="No pivotal program active; 1 non-pivotal active (NCT05023967)",
+        first_approval=1995,
+        cache_dir=test_cache_dir,
+        drug="masked drug",
+        indication="masked condition",
+    )
+    assert s is not None
+    text = f"{s.prose} {s.closure_reason}".lower()
+    leaked = [t for t in _UNMASKED_TERMS if t in text]
+    assert not leaked, f"named {leaked} that the masked input never contained: {text}"
+    assert s.closure == "live"
