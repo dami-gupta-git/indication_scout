@@ -1,6 +1,7 @@
 """Unit tests for OpenTargetsClient."""
 
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -299,6 +300,85 @@ async def test_get_drug_competitors_retains_source_only_disease(tmp_path):
         result = await client.get_drug_competitors("CHEMBL1")
 
     assert result["diseases"] == {"source-only disease": set()}
+
+
+@pytest.mark.parametrize(
+    "drug_stage, own_row_stage, date_before, expected_diseases, expected_own",
+    [
+        # Unapproved drug below the rival bar: its own trial disease is kept and leads the order.
+        (
+            "PHASE_2",
+            "PHASE_2",
+            None,
+            [("own disease", set()), ("rival disease", {"rival_a"})],
+            {"own disease"},
+        ),
+        # Approved drug: own-only disease is kept but ranks by rival count, as before.
+        (
+            "APPROVAL",
+            "APPROVAL",
+            None,
+            [("rival disease", {"rival_a"}), ("own disease", set())],
+            set(),
+        ),
+        # Holdout: the own row gets no pass and nothing leads.
+        (
+            "PHASE_2",
+            "PHASE_2",
+            date(2010, 1, 1),
+            [("rival disease", {"rival_a"})],
+            set(),
+        ),
+    ],
+)
+async def test_get_drug_competitors_own_trial_diseases(
+    tmp_path, drug_stage, own_row_stage, date_before, expected_diseases, expected_own
+):
+    drug = DrugData(
+        chembl_id="CHEMBL1",
+        maximum_clinical_stage=drug_stage,
+        targets=[DrugTarget(target_id="ENSG001", target_symbol="TGT1")],
+    )
+    summaries = [
+        DrugSummary(
+            drug_id="CHEMBL1",
+            drug_name="testdrug",
+            max_clinical_stage=own_row_stage,
+            diseases=[ClinicalDisease(disease_id="EFO_1", disease_name="Own Disease")],
+        ),
+        DrugSummary(
+            drug_id="CHEMBL2",
+            drug_name="rival_a",
+            max_clinical_stage="PHASE_3",
+            diseases=[
+                ClinicalDisease(disease_id="EFO_2", disease_name="Rival Disease")
+            ],
+        ),
+        DrugSummary(
+            drug_id="CHEMBL3",
+            drug_name="rival_b",
+            max_clinical_stage="PHASE_2",
+            diseases=[
+                ClinicalDisease(disease_id="EFO_3", disease_name="Low Stage Disease")
+            ],
+        ),
+    ]
+
+    client = OpenTargetsClient(cache_dir=tmp_path)
+    with (
+        patch.object(client, "get_drug", new=AsyncMock(return_value=drug)),
+        patch.object(
+            client,
+            "get_target_data_drug_summaries",
+            new=AsyncMock(return_value=summaries),
+        ),
+    ):
+        result = await client.get_drug_competitors("CHEMBL1", date_before=date_before)
+
+    assert list(result["diseases"].items()) == expected_diseases
+    assert result["own_trial_diseases"] == expected_own
+    ids = {"own disease": "EFO_1", "rival disease": "EFO_2"}
+    assert result["disease_efo_ids"] == {name: ids[name] for name, _ in expected_diseases}
 
 
 async def test_get_drug_competitors_excludes_source_by_id_and_keeps_rival(tmp_path):

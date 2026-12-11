@@ -297,7 +297,7 @@ CLINICAL_STAGE_RANK: dict[str, int] = {
 }
 # Cache-key version for the Open Targets competitor lists (raw, and the merged lists built from them). Bump when the
 # competitor selection logic changes, e.g. CLINICAL_STAGE_RANK, so cached lists built under the old rule are not reused.
-OPEN_TARGETS_COMPETITOR_LOGIC_VERSION: str = "withdrawal_as_approval_v2"
+OPEN_TARGETS_COMPETITOR_LOGIC_VERSION: str = "own_trial_diseases_v3"
 
 # Cache of "same disease" decisions: per Open Targets disease ID, the IDs the merge model has put in one group with it.
 # Only "same" is stored; two diseases never grouped are undecided, not different.

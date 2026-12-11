@@ -3468,6 +3468,7 @@ async def test_get_drug_competitors_ignores_pair_naming_a_disease_not_on_the_lis
             "arthralgia": "HP_0002829",
             "psoriasis": "MONDO_0005083",
         },
+        "own_trial_diseases": set(),
     }
     merge_result = [("pain", "myalgia")]
     mock_client = _make_open_targets_mock(raw)
@@ -3504,6 +3505,7 @@ async def test_get_drug_competitors_merge_retains_empty_competitor_set(tmp_path)
             "sleep disorder alpha": "MONDO_0000001",
             "sleep disorder beta": "MONDO_0000002",
         },
+        "own_trial_diseases": set(),
     }
     merge_result = [("sleep disorder beta", "sleep disorder alpha")]
     mock_client = _make_open_targets_mock(raw)
@@ -3982,6 +3984,7 @@ async def test_get_drug_competitors_carries_ids_through_merge(tmp_path):
             "plasma cell myeloma": "MONDO_0009693",
             "vitiligo": "MONDO_0008661",
         },
+        "own_trial_diseases": set(),
     }
     merge_result = [("multiple myeloma", "plasma cell myeloma")]
     mock_client = _make_open_targets_mock(raw)
@@ -4042,6 +4045,7 @@ async def test_get_drug_competitors_merges_on_recorded_pairs_only_when_every_pai
             "plasma cell myeloma": "MONDO_0009693",
             "plasmacytoma": "MONDO_0002271",
         },
+        "own_trial_diseases": set(),
     }
     save_same_disease_pair("HP_0006775", "MONDO_0009693", tmp_path)
     save_same_disease_pair("MONDO_0009693", "MONDO_0002271", tmp_path)
@@ -4077,6 +4081,42 @@ async def test_get_drug_competitors_merges_on_recorded_pairs_only_when_every_pai
     ]
 
 
+async def test_get_drug_competitors_own_trial_disease_ranks_first(tmp_path):
+    """An unapproved drug's own trial disease leads the list despite having no rival drugs."""
+    raw = {
+        "diseases": {
+            "breast cancer": {"rival_a", "rival_b"},
+            "gastric cancer": {"rival_a"},
+            "osteoarthritis, knee": set(),
+        },
+        "disease_efo_ids": {
+            "breast cancer": "MONDO_0007254",
+            "gastric cancer": "MONDO_0001056",
+            "osteoarthritis, knee": "MONDO_0005416",
+        },
+        "own_trial_diseases": {"osteoarthritis, knee"},
+    }
+    mock_client = _make_open_targets_mock(raw)
+
+    with (
+        patch(
+            "indication_scout.services.retrieval.OpenTargetsClient",
+            return_value=mock_client,
+        ),
+        patch(
+            "indication_scout.services.retrieval.merge_duplicate_diseases",
+            new=AsyncMock(return_value=[]),
+        ),
+    ):
+        result = await RetrievalService(tmp_path).get_drug_competitors("CHEMBL1")
+
+    assert [(d.name, d.ot_ids) for d in result] == [
+        ("osteoarthritis, knee", ["MONDO_0005416"]),
+        ("breast cancer", ["MONDO_0007254"]),
+        ("gastric cancer", ["MONDO_0001056"]),
+    ]
+
+
 async def test_get_drug_competitors_records_model_pairs(tmp_path):
     """Each pair the model returns is recorded as the same disease, by Open Targets ID, under both IDs."""
     from indication_scout.services.disease_helper import load_same_diseases
@@ -4090,6 +4130,7 @@ async def test_get_drug_competitors_records_model_pairs(tmp_path):
             "narcolepsy": "MONDO_0021107",
             "narcolepsy-cataplexy syndrome": "MONDO_0016158",
         },
+        "own_trial_diseases": set(),
     }
     mock_client = _make_open_targets_mock(raw)
 

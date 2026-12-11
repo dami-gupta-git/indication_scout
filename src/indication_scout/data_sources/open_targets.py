@@ -155,6 +155,8 @@ def _save_target_evidences(
 class CompetitorRawData(TypedDict):
     diseases: dict[str, set[str]]
     disease_efo_ids: dict[str, str]
+    # Diseases the drug itself is in trials for, when the drug has no approval anywhere; they lead the order.
+    own_trial_diseases: set[str]
 
 
 class CompetitorRanking(TypedDict):
@@ -162,10 +164,12 @@ class CompetitorRanking(TypedDict):
 
     `siblings` is ordered by competitor count, descending, with the drug's own approved indications (none under a
     holdout cutoff) already removed. `disease_efo_ids` maps each surviving disease name to its EFO id.
+    `own_trial_diseases` names the siblings an unapproved drug is itself in trials for; they sort ahead of the rest.
     """
 
     siblings: dict[str, set[str]]
     disease_efo_ids: dict[str, str]
+    own_trial_diseases: set[str]
 
 
 class OpenTargetsClient(BaseClient):
@@ -267,6 +271,16 @@ class OpenTargetsClient(BaseClient):
         else:
             approved_indications = set()
 
+        # A drug with no approval anywhere has its own trial diseases kept ahead of the rival-ranked ones. Not under
+        # date_before: Open Targets holds today's trial record, which would leak past the cutoff.
+        drug_stage = drug.maximum_clinical_stage
+        lead_with_own_trials = (
+            date_before is None
+            and drug_stage in CLINICAL_STAGE_RANK
+            and CLINICAL_STAGE_RANK[drug_stage] < CLINICAL_STAGE_RANK["APPROVAL"]
+        )
+        own_trial_diseases: set[str] = set()
+
         siblings_with_stage: dict[str, dict[str, int]] = {}
         id_to_canonical: dict[str, str] = {}
         source_drug_ids = await self._drug_family_ids(chembl_id)
@@ -286,7 +300,9 @@ class OpenTargetsClient(BaseClient):
                         t.target_id,
                     )
                 stage_rank = CLINICAL_STAGE_RANK.get(stage, 0)
-                if stage_rank >= min_rank:
+                # min_stage is the bar for rival drugs; the drug's own row passes at any stage (outside a holdout).
+                is_own_row = bool(summary.drug_id) and summary.drug_id in source_drug_ids
+                if stage_rank >= min_rank or (is_own_row and date_before is None):
                     competitor_name: str | None = None
                     if not summary.drug_id:
                         logger.warning(
@@ -312,6 +328,8 @@ class OpenTargetsClient(BaseClient):
                                 id_to_canonical[cd.disease_id] = disease
                         if disease not in siblings_with_stage:
                             siblings_with_stage[disease] = {}
+                        if is_own_row and lead_with_own_trials:
+                            own_trial_diseases.add(disease)
                         if competitor_name is not None:
                             existing = siblings_with_stage[disease].get(
                                 competitor_name, 0
@@ -335,8 +353,13 @@ class OpenTargetsClient(BaseClient):
             if words <= BROADENING_BLOCKLIST:
                 del siblings[key]
 
+        own_trial_diseases &= set(siblings)
         sorted_siblings = dict(
-            sorted(siblings.items(), key=lambda item: len(item[1]), reverse=True)
+            sorted(
+                siblings.items(),
+                key=lambda item: (item[0] in own_trial_diseases, len(item[1])),
+                reverse=True,
+            )
         )
 
         return CompetitorRanking(
@@ -344,6 +367,7 @@ class OpenTargetsClient(BaseClient):
             disease_efo_ids={
                 canonical: efo_id for efo_id, canonical in id_to_canonical.items()
             },
+            own_trial_diseases=own_trial_diseases,
         )
 
     async def get_drug_competitors(
@@ -372,6 +396,7 @@ class OpenTargetsClient(BaseClient):
                     disease: set(drugs) for disease, drugs in cached["diseases"].items()
                 },
                 disease_efo_ids=dict(cached.get("disease_efo_ids") or {}),
+                own_trial_diseases=set(cached["own_trial_diseases"]),
             )
             return x
 
@@ -392,9 +417,12 @@ class OpenTargetsClient(BaseClient):
             if canonical in top_40
         }
 
+        own_trial_diseases = ranking["own_trial_diseases"] & set(top_40)
+
         result = CompetitorRawData(
             diseases=top_40,
             disease_efo_ids=disease_efo_ids,
+            own_trial_diseases=own_trial_diseases,
         )
 
         cache_set(
@@ -403,6 +431,7 @@ class OpenTargetsClient(BaseClient):
             {
                 "diseases": {d: list(drugs) for d, drugs in top_40.items()},
                 "disease_efo_ids": disease_efo_ids,
+                "own_trial_diseases": sorted(own_trial_diseases),
             },
             self.cache_dir,
             ttl=CACHE_TTL,

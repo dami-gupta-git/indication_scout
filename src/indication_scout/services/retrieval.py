@@ -1009,6 +1009,7 @@ class RetrievalService:
         self, chembl_id: str, date_before: date | None = None
     ) -> list[Disease]:
         """Return the drug's competitor diseases as Disease objects, merged, ranked by rival-drug count and capped.
+        An unapproved drug's own trial diseases come first.
 
         Internal IDs are "C0001", … in creation order. `date_before` is forwarded to the Open Targets client.
         """
@@ -1092,9 +1093,18 @@ class RetrievalService:
                 )
                 target.absorb(disease)
 
+        # An unapproved drug's own trial diseases stay ahead of the rival-ranked ones, so the caps below keep them.
+        own_trial_ids = {
+            raw["disease_efo_ids"][name]
+            for name in raw["own_trial_diseases"]
+            if raw["disease_efo_ids"].get(name)
+        }
         ranked = sorted(
             (d for d in merged if not _is_overly_broad(d.name)),
-            key=lambda d: len(rival_drugs(d, raw)),
+            key=lambda d: (
+                any(i in own_trial_ids for i in d.ot_ids),
+                len(rival_drugs(d, raw)),
+            ),
             reverse=True,
         )[: _settings.competitor_candidate_cap]
         for disease in ranked:
