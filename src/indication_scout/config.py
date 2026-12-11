@@ -166,6 +166,11 @@ class Settings(BaseSettings):
     # Intended for smoke testing.
     supervisor_fanout: bool
 
+    # API rate limits on live (non-seed-report) analyses: how many may run at once in this process, and how many the API
+    # may start in any rolling 24 hours.
+    live_runs_max_concurrent: int = Field(gt=0)
+    live_runs_max_per_day: int = Field(gt=0)
+
     # Mechanism
     mechanism_signal_threshold: float
     mechanism_associations_cap: int

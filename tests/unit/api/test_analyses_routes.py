@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -12,6 +13,7 @@ from indication_scout.agents.supervisor.supervisor_output import (
     SupervisorOutput,
 )
 from indication_scout.api.routes.analyses import _execute
+from indication_scout.config import get_settings
 from indication_scout.services.job_store import JobStore
 
 
@@ -48,6 +50,7 @@ class FakeRunRepository:
             integrity_status=None,
             cancellation_requested_at=None,
         )
+        run.created_at = datetime.now(UTC)
         self.runs[resolved_id] = run
         self.attempts[resolved_id] = []
         self.events[resolved_id] = []
@@ -55,6 +58,18 @@ class FakeRunRepository:
 
     def get_run(self, run_id):
         return self.runs.get(run_id)
+
+    def count_live_runs(self, run_ids):
+        return sum(1 for r in run_ids if self.runs[r].execution_mode == "live")
+
+    def count_api_live_runs_since(self, since):
+        return sum(
+            1
+            for r in self.runs.values()
+            if r.submission_source == "api"
+            and r.execution_mode == "live"
+            and r.created_at >= since
+        )
 
     def list_attempts(self, run_id):
         return self.attempts[run_id]
@@ -328,6 +343,85 @@ def test_post_unknown_drug_returns_422_without_creating_job(
     assert list(fresh_store.all()) == []
     assert run_ledger.runs == {}
     run.assert_not_awaited()
+
+
+class _UnfinishedTask:
+    """Stand-in for an analysis task still running in this process."""
+
+    def done(self):
+        return False
+
+
+def _start_unfinished_jobs(store, ledger, mode, count):
+    for _ in range(count):
+        create_persisted_job(store, ledger, mode=mode).task = _UnfinishedTask()
+
+
+def test_post_live_run_refused_at_concurrent_limit(client, fresh_store, run_ledger):
+    limit = get_settings().live_runs_max_concurrent
+    _start_unfinished_jobs(fresh_store, run_ledger, "live", limit)
+    run = AsyncMock()
+
+    with patch("indication_scout.api.routes.analyses.run_analysis", new=run):
+        resp = client.post("/api/analyses", json={"drug_name": "metformin"})
+
+    assert resp.status_code == 429
+    assert resp.json()["detail"] == (
+        f"{limit} analyses are already running. Please try again in a few minutes."
+    )
+    assert len(run_ledger.runs) == limit
+    run.assert_not_awaited()
+
+
+def test_post_running_seed_jobs_do_not_count_toward_concurrent_limit(
+    client, fresh_store, run_ledger
+):
+    limit = get_settings().live_runs_max_concurrent
+    _start_unfinished_jobs(fresh_store, run_ledger, "seed", limit)
+
+    with patch(
+        "indication_scout.api.routes.analyses.run_analysis",
+        new=AsyncMock(return_value=(SupervisorOutput(), "report")),
+    ):
+        resp = client.post("/api/analyses", json={"drug_name": "metformin"})
+
+    assert resp.status_code == 202
+    assert run_ledger.runs[resp.json()["job_id"]].execution_mode == "live"
+
+
+def test_post_live_run_refused_at_daily_limit(client, fresh_store, run_ledger):
+    limit = get_settings().live_runs_max_per_day
+    for _ in range(limit):
+        create_persisted_job(fresh_store, run_ledger, mode="live")
+    run = AsyncMock()
+
+    with patch("indication_scout.api.routes.analyses.run_analysis", new=run):
+        resp = client.post("/api/analyses", json={"drug_name": "metformin"})
+
+    assert resp.status_code == 429
+    assert resp.json()["detail"] == (
+        f"The limit of {limit} new analyses per day has been reached. "
+        "Please try again later, or open one of the example drugs."
+    )
+    assert len(run_ledger.runs) == limit
+    run.assert_not_awaited()
+
+
+def test_post_seed_report_drug_ignores_limits(client, fresh_store, run_ledger):
+    settings = get_settings()
+    _start_unfinished_jobs(
+        fresh_store, run_ledger, "live", settings.live_runs_max_per_day
+    )
+    assert settings.live_runs_max_per_day >= settings.live_runs_max_concurrent
+
+    with patch(
+        "indication_scout.api.routes.analyses.load_fresh_seed_report",
+        return_value=SupervisorOutput(),
+    ):
+        resp = client.post("/api/analyses", json={"drug_name": "metformin"})
+
+    assert resp.status_code == 202
+    assert run_ledger.runs[resp.json()["job_id"]].execution_mode == "seed"
 
 
 def test_get_unknown_job_returns_404(client, fresh_store):

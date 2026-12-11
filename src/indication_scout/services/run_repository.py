@@ -136,6 +136,24 @@ class AnalysisRunRepository:
         )
         return list(self._db.scalars(statement))
 
+    def count_live_runs(self, run_ids: list[str]) -> int:
+        """Return how many of `run_ids` are live (not seed-report) runs."""
+        if not run_ids:
+            return 0
+        statement = select(func.count()).where(
+            AnalysisRun.run_id.in_(run_ids), AnalysisRun.execution_mode == "live"
+        )
+        return self._db.scalar(statement) or 0
+
+    def count_api_live_runs_since(self, since: datetime) -> int:
+        """Return how many live runs the API created at or after `since`."""
+        statement = select(func.count()).where(
+            AnalysisRun.submission_source == "api",
+            AnalysisRun.execution_mode == "live",
+            AnalysisRun.created_at >= since,
+        )
+        return self._db.scalar(statement) or 0
+
     def start_attempt(
         self,
         run_id: str,

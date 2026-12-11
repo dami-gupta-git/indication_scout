@@ -406,3 +406,33 @@ def test_pending_run_can_be_cancelled_before_attempt_starts(run_db_session):
         "analysis.cancellation_requested",
         "analysis.cancelled",
     ]
+
+
+def test_live_run_counts_filter_by_mode_source_ids_and_time(run_db_session):
+    since = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+    repository = AnalysisRunRepository(run_db_session)
+    # (run_id char, execution_mode, submission_source, created_at)
+    rows = [
+        ("a", "live", "api", since),
+        ("b", "live", "api", since + timedelta(hours=1)),
+        ("c", "live", "api", since - timedelta(seconds=1)),
+        ("d", "seed", "api", since + timedelta(hours=1)),
+        ("e", "live", "cli", since + timedelta(hours=1)),
+    ]
+    for char, mode, source, created_at in rows:
+        with patch(
+            "indication_scout.services.run_repository._utcnow", return_value=created_at
+        ):
+            repository.create_run(
+                "metformin",
+                mode,
+                submission_source=source,
+                analysis_kind="find",
+                disease_name=None,
+                date_before=None,
+                run_id=char * 32,
+            )
+
+    assert repository.count_api_live_runs_since(since) == 2
+    assert repository.count_live_runs(["a" * 32, "c" * 32, "d" * 32, "e" * 32]) == 3
+    assert repository.count_live_runs([]) == 0

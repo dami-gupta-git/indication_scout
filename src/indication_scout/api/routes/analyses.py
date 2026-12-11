@@ -8,6 +8,7 @@ import os
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 
 from fastapi import APIRouter, HTTPException, Response, status
@@ -21,6 +22,7 @@ from indication_scout.api.schemas.analyses import (
     AnalysisStatusResponse,
 )
 from indication_scout.api.schemas.progress import ProgressEvent
+from indication_scout.config import get_settings
 from indication_scout.constants import DEFAULT_CACHE_DIR, SEED_REPORT_SPINNER_SECONDS
 from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.data_sources.chembl import resolve_drug_name
@@ -237,6 +239,34 @@ async def _execute(job: Job) -> None:
         reset_log_context(log_token)
 
 
+def _enforce_live_run_limits(repository: AnalysisRunRepository) -> None:
+    """Raise 429 when a new live run would exceed the concurrent or rolling-24-hour limit."""
+    settings = get_settings()
+    # Runs execute as tasks in this process, so its unfinished tasks are exactly the runs in progress.
+    active_ids = [
+        job.job_id
+        for job in job_store.all()
+        if job.task is not None and not job.task.done()
+    ]
+    if repository.count_live_runs(active_ids) >= settings.live_runs_max_concurrent:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"{settings.live_runs_max_concurrent} analyses are already running. "
+                "Please try again in a few minutes."
+            ),
+        )
+    since = datetime.now(UTC) - timedelta(hours=24)
+    if repository.count_api_live_runs_since(since) >= settings.live_runs_max_per_day:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"The limit of {settings.live_runs_max_per_day} new analyses per day has been reached. "
+                "Please try again later, or open one of the example drugs."
+            ),
+        )
+
+
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
 async def create_analysis(req: AnalysisRequest) -> AnalysisCreatedResponse:
     """Launch a background analysis; return its job id immediately."""
@@ -251,7 +281,10 @@ async def create_analysis(req: AnalysisRequest) -> AnalysisCreatedResponse:
                 status_code=422,
                 detail=f"No drug found matching '{req.drug_name}'.",
             ) from e
+    # No await between the limit check and create_run, so concurrent requests cannot both pass the same check.
     with _repository_scope() as repository:
+        if seed is None:
+            _enforce_live_run_limits(repository)
         run = repository.create_run(
             drug,
             "seed" if seed is not None else "live",
