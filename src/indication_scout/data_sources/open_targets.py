@@ -301,7 +301,9 @@ class OpenTargetsClient(BaseClient):
                     )
                 stage_rank = CLINICAL_STAGE_RANK.get(stage, 0)
                 # min_stage is the bar for rival drugs; the drug's own row passes at any stage (outside a holdout).
-                is_own_row = bool(summary.drug_id) and summary.drug_id in source_drug_ids
+                is_own_row = (
+                    bool(summary.drug_id) and summary.drug_id in source_drug_ids
+                )
                 if stage_rank >= min_rank or (is_own_row and date_before is None):
                     competitor_name: str | None = None
                     if not summary.drug_id:

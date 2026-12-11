@@ -378,7 +378,9 @@ async def test_get_drug_competitors_own_trial_diseases(
     assert list(result["diseases"].items()) == expected_diseases
     assert result["own_trial_diseases"] == expected_own
     ids = {"own disease": "EFO_1", "rival disease": "EFO_2"}
-    assert result["disease_efo_ids"] == {name: ids[name] for name, _ in expected_diseases}
+    assert result["disease_efo_ids"] == {
+        name: ids[name] for name, _ in expected_diseases
+    }
 
 
 async def test_get_drug_competitors_excludes_source_by_id_and_keeps_rival(tmp_path):
