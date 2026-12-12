@@ -155,6 +155,11 @@ CHEMBL_BASE_URL: str = "https://www.ebi.ac.uk/chembl/api/data"
 # A ChEMBL research code is sent to the trial registry only with a letter and at least this many digits; shorter codes
 # match unrelated trials (tofacitinib "550", adalimumab "sb-5").
 DRUG_RESEARCH_CODE_MIN_DIGITS: int = 3
+# ChEMBL's molecule_type for a small molecule, and the registry intervention types a small molecule is not.
+CHEMBL_SMALL_MOLECULE: str = "Small molecule"
+REGISTRY_NON_SMALL_MOLECULE_TYPES: frozenset[str] = frozenset({"Biological", "Genetic"})
+# A drug name shorter than this, letters and digits only, is not used to decide whether a trial names the drug.
+DRUG_NAME_MATCH_MIN_CHARS: int = 5
 
 # -- ClinicalTrials.gov -----------------------------------------------------
 CLINICAL_TRIALS_BASE_URL: str = "https://clinicaltrials.gov/api/v2/studies"

@@ -8,12 +8,16 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from indication_scout.data_sources.base_client import DataSourceError
-from indication_scout.models.model_clinical_trials import Trial
+from indication_scout.models.model_clinical_trials import Intervention, Trial
 from indication_scout.services.trial_approved_subtype import (
     judge_trials_approved_subtype,
 )
 from indication_scout.services.trial_drug_role import judge_trial_drug_roles
-from indication_scout.services.trial_relevance import TrialRelevance, classify_trials
+from indication_scout.services.trial_relevance import (
+    TrialRelevance,
+    classify_trials,
+    is_different_product,
+)
 
 TRIAL = Trial(nct_id="NCT00000001", title="Metformin in prediabetes")
 
@@ -327,3 +331,71 @@ async def test_classify_trials_excludes_on_an_unusable_check(
         verdicts={"NCT00000001": "excluded"},
         excluded_by={"NCT00000001": failed_reason},
     )
+
+
+def _coded_trial(
+    kind: str, name: str, title: str = "A study in basal cell carcinoma"
+) -> Trial:
+    return Trial(
+        nct_id="NCT03208296",
+        title=title,
+        interventions=[Intervention(intervention_type=kind, intervention_name=name)],
+    )
+
+
+@pytest.mark.parametrize(
+    "trial, molecule_type, expected",
+    [
+        # Ascend's ASN-002 gene therapy under gusacitinib's code: named only by code, registered as a biological.
+        (_coded_trial("Biological", "ASN-002"), "Small molecule", True),
+        # The drug's own trial registered under its code as a drug (brepocitinib as PF-06700841) is kept.
+        (_coded_trial("Drug", "ASN002"), "Small molecule", False),
+        # A sponsor mislabelling the drug itself as a biological: the trial names the drug, so it is kept.
+        (_coded_trial("Biological", "ASN002 (gusacitinib)"), "Small molecule", False),
+        (
+            _coded_trial("Biological", "ASN-002", title="Gusacitinib in hand eczema"),
+            "Small molecule",
+            False,
+        ),
+        # Registry types do not separate products for an antibody or protein drug.
+        (_coded_trial("Biological", "ASN-002"), "Antibody", False),
+    ],
+)
+def test_is_different_product(trial, molecule_type, expected):
+    assert (
+        is_different_product(
+            trial, molecule_type, ["gusacitinib"], ["asn-002", "asn002"]
+        )
+        is expected
+    )
+
+
+async def test_classify_trials_excludes_a_different_product_before_any_model_check(
+    tmp_path,
+):
+    trial = _coded_trial("Biological", "ASN-002")
+    patches, mocks = _patch_checks("studied", True, False, False)
+    for p in patches:
+        p.start()
+    try:
+        result = await classify_trials(
+            "gusacitinib",
+            "basal cell carcinoma",
+            [trial],
+            [],
+            tmp_path,
+            molecule_type="Small molecule",
+            drug_names=["gusacitinib"],
+            research_codes=["asn-002", "asn002"],
+        )
+    finally:
+        for p in patches:
+            p.stop()
+
+    assert result == TrialRelevance(
+        verdicts={"NCT03208296": "excluded"},
+        excluded_by={
+            "NCT03208296": "a different product registered under the drug's research code"
+        },
+    )
+    mocks["role"].assert_awaited_once_with("gusacitinib", [], tmp_path)

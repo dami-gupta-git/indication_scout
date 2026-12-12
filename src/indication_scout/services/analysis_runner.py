@@ -210,6 +210,9 @@ async def run_pair_analysis(
                 disease_name,
                 first_approval=intake.first_approval,
                 approved_indications=list(intake.approved_indications),
+                molecule_type=intake.molecule_type,
+                drug_names=intake.names_without_codes,
+                research_codes=intake.research_codes,
             )
 
     async def _run_mechanism() -> MechanismOutput:

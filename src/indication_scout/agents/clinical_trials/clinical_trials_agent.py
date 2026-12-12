@@ -135,12 +135,16 @@ async def run_clinical_trials_agent(
     first_approval: int | None = None,
     approved_indications: list[str] | None = None,
     cache_dir: Path = DEFAULT_CACHE_DIR,
+    *,
+    molecule_type: str = "",
+    drug_names: Sequence[str] = (),
+    research_codes: Sequence[str] = (),
 ) -> ClinicalTrialsOutput:
     """Invoke the agent and assemble a ClinicalTrialsOutput from the run.
 
     `first_approval` (ChEMBL) lets the closure judgment tell an old generic from a genuine negative; None renders
     "unknown", never a default year. `approved_indications` feeds the per-trial approved-subtype check; empty
-    disables it.
+    disables it. `molecule_type`, `drug_names` and `research_codes` feed the different-product check.
     """
     approval_line = (
         f"first_approval (year first approved anywhere): {first_approval}"
@@ -262,7 +266,14 @@ async def run_clinical_trials_agent(
         # Every shown trial is classified by four isolated, cached per-trial checks (services.trial_relevance), not by
         # the agent: a batch verdict depended on the other trials in the batch and moved between runs.
         relevance = await classify_trials(
-            drug_name, disease_name, all_trials, approved_indications or [], cache_dir
+            drug_name,
+            disease_name,
+            all_trials,
+            approved_indications or [],
+            cache_dir,
+            molecule_type=molecule_type,
+            drug_names=drug_names,
+            research_codes=research_codes,
         )
         output.relevant_nct_ids = relevance.ncts("relevant")
         excluded = relevance.ncts("excluded")

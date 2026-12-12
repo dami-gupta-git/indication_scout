@@ -238,13 +238,14 @@ def _set_relevance(
 
     calls: list[dict] = []
 
-    async def _classify(drug, disease, trials, approved, cache_dir):
+    async def _classify(drug, disease, trials, approved, cache_dir, **identity):
         calls.append(
             {
                 "drug": drug,
                 "disease": disease,
                 "trials": [t.nct_id for t in trials],
                 "approved": approved,
+                **identity,
             }
         )
         return TrialRelevance(verdicts=verdicts, excluded_by=excluded_by or {})
@@ -767,7 +768,13 @@ async def test_relevance_fields_and_filtered_signals_assembled(monkeypatch):
     agent = _make_agent(messages)
 
     output = await run_clinical_trials_agent(
-        agent, "somedrug", "somedisease", approved_indications=["approved disease"]
+        agent,
+        "somedrug",
+        "somedisease",
+        approved_indications=["approved disease"],
+        molecule_type="Small molecule",
+        drug_names=["somedrug"],
+        research_codes=["sd-1234"],
     )
 
     assert calls == [
@@ -776,6 +783,9 @@ async def test_relevance_fields_and_filtered_signals_assembled(monkeypatch):
             "disease": "somedisease",
             "trials": ["NCT_REL", "NCT_CONTAM", *failed_trials],
             "approved": ["approved disease"],
+            "molecule_type": "Small molecule",
+            "drug_names": ["somedrug"],
+            "research_codes": ["sd-1234"],
         }
     ]
     assert output.relevant_nct_ids == ["NCT_REL"]

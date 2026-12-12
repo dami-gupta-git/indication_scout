@@ -59,12 +59,16 @@ def test_drug_intake_populated_fields():
         chembl_id="CHEMBL1431",
         aliases=["metformin", "glucophage"],
         research_codes=["la-6023"],
+        molecule_type="Small molecule",
+        names_without_codes=["metformin"],
         first_approval=1995,
         approved_indications=["type 2 diabetes mellitus"],
     )
     assert intake.chembl_id == "CHEMBL1431"
     assert intake.aliases == ["metformin", "glucophage"]
     assert intake.research_codes == ["la-6023"]
+    assert intake.molecule_type == "Small molecule"
+    assert intake.names_without_codes == ["metformin"]
     assert intake.first_approval == 1995
     assert intake.approved_indications == ["type 2 diabetes mellitus"]
 
@@ -74,6 +78,8 @@ def test_drug_intake_defaults_when_empty():
     assert intake.chembl_id == "CHEMBL25"
     assert intake.aliases == []
     assert intake.research_codes == []
+    assert intake.molecule_type == ""
+    assert intake.names_without_codes == []
     assert intake.first_approval is None
     assert intake.approved_indications == []
 
@@ -85,12 +91,16 @@ def test_drug_intake_coerces_none_to_defaults():
         chembl_id="CHEMBL1431",
         aliases=None,
         research_codes=None,
+        molecule_type=None,
+        names_without_codes=None,
         first_approval=None,
         approved_indications=None,
     )
     assert intake.chembl_id == "CHEMBL1431"
     assert intake.aliases == []
     assert intake.research_codes == []
+    assert intake.molecule_type == ""
+    assert intake.names_without_codes == []
     assert intake.first_approval is None
     assert intake.approved_indications == []
 
@@ -100,6 +110,7 @@ async def test_seed_drug_intake_research_codes(tmp_path):
     molecule = MoleculeData(
         molecule_chembl_id="CHEMBL4297477",
         pref_name="brepocitinib",
+        molecule_type="Small molecule",
         first_approval=2026,
         molecule_synonyms=[
             MoleculeSynonym(molecule_synonym="brepocitinib", syn_type="INN"),
@@ -126,5 +137,7 @@ async def test_seed_drug_intake_research_codes(tmp_path):
     assert intake.chembl_id == "CHEMBL4297477"
     assert intake.aliases == ["brepocitinib", "pf-06700841"]
     assert intake.research_codes == ["pf-06700841"]
+    assert intake.molecule_type == "Small molecule"
+    assert intake.names_without_codes == ["brepocitinib"]
     assert intake.first_approval == 2026
     assert intake.approved_indications == []

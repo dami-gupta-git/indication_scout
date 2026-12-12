@@ -189,6 +189,8 @@ async def test_shared_drug_intake_runs_seed_once_for_concurrent_callers(
         "chembl_id": "CHEMBL1431",
         "aliases": ["metformin", "Glucophage"],
         "research_codes": [],
+        "molecule_type": "",
+        "names_without_codes": [],
         "first_approval": 1957,
         "approved_indications": ["type 2 diabetes mellitus"],
     }
@@ -2334,6 +2336,8 @@ async def test_mesh_resolved_once_per_candidate(mesh_result):
     entry["chembl_id"] = "CHEMBL1201585"
     entry["drug_profile"] = DrugProfile(chembl_id=entry["chembl_id"])
     entry["research_codes"] = ["ro-452317"]
+    entry["molecule_type"] = "Antibody"
+    entry["names_without_codes"] = ["trastuzumab", "herceptin"]
 
     resolve = AsyncMock(return_value=mesh_result)
 
@@ -2366,7 +2370,7 @@ async def test_mesh_resolved_once_per_candidate(mesh_result):
         patch(
             "indication_scout.agents.supervisor.supervisor_tools.run_clinical_trials_agent",
             new=AsyncMock(return_value=ClinicalTrialsOutput()),
-        ),
+        ) as run_ct,
     ):
         _, artifacts = await tool.coroutine("trastuzumab")
 
@@ -2377,6 +2381,9 @@ async def test_mesh_resolved_once_per_candidate(mesh_result):
         assert build.call_args.kwargs["assigned_indication"] == card.name
         assert build.call_args.kwargs["mesh_result"] == mesh_result
     assert build_ct.call_args.kwargs["drug_research_codes"] == ["ro-452317"]
+    assert run_ct.await_args.kwargs["molecule_type"] == "Antibody"
+    assert run_ct.await_args.kwargs["drug_names"] == ["trastuzumab", "herceptin"]
+    assert run_ct.await_args.kwargs["research_codes"] == ["ro-452317"]
 
 
 @pytest.mark.parametrize(

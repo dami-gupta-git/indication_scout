@@ -52,6 +52,10 @@ class DrugIntake(BaseModel):
     aliases: list[str] = []
     # ChEMBL research codes the trial registry is searched with, beside the drug name.
     research_codes: list[str] = []
+    # ChEMBL molecule type and the drug's own names without research codes; they tell a trial of this drug from a trial
+    # of another product registered under the same code.
+    molecule_type: str = ""
+    names_without_codes: list[str] = []
     first_approval: int | None = (
         None  # year first approved anywhere; None if unresolved
     )
@@ -87,6 +91,7 @@ async def seed_drug_intake(
     from indication_scout.data_sources.chembl import (
         ChEMBLClient,
         get_all_drug_names,
+        names_without_codes,
         research_codes,
         resolve_drug_name,
     )
@@ -121,14 +126,18 @@ async def seed_drug_intake(
 
     first_approval: int | None = None
     codes: list[str] = []
+    molecule_type = ""
+    own_names: list[str] = []
     try:
         async with ChEMBLClient(cache_dir=cache_dir) as chembl_client:
             molecule = await chembl_client.get_molecule(chembl_id)
         first_approval = molecule.first_approval
         codes = research_codes(molecule)
+        molecule_type = molecule.molecule_type
+        own_names = names_without_codes(molecule)
     except Exception as e:
         logger.warning(
-            "seed_drug_intake: get_molecule(first_approval, research codes) failed for %s: %s",
+            "seed_drug_intake: get_molecule(first_approval, research codes, identity) failed for %s: %s",
             chembl_id,
             e,
         )
@@ -161,6 +170,8 @@ async def seed_drug_intake(
         chembl_id=chembl_id,
         aliases=aliases,
         research_codes=codes,
+        molecule_type=molecule_type,
+        names_without_codes=own_names,
         first_approval=first_approval,
         approved_indications=approved_indications,
     )

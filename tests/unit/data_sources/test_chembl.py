@@ -14,6 +14,7 @@ from indication_scout.data_sources.chembl import (
     _lookup_chembl_id_by_name,
     get_all_drug_names,
     get_drug_family_chembl_ids,
+    names_without_codes,
     research_codes,
     resolve_drug_name,
 )
@@ -922,3 +923,20 @@ def test_research_codes(synonyms, expected):
         ],
     )
     assert research_codes(molecule) == expected
+
+
+def test_names_without_codes():
+    """The preferred name leads, a repeat is dropped, and a name ChEMBL also lists as a research code is left out."""
+    molecule = MoleculeData(
+        molecule_chembl_id="CHEMBL4594275",
+        pref_name="gusacitinib",
+        molecule_synonyms=[
+            MoleculeSynonym(molecule_synonym="gusacitinib", syn_type="INN"),
+            MoleculeSynonym(molecule_synonym="asn002", syn_type="RESEARCH_CODE"),
+            MoleculeSynonym(molecule_synonym="asn002", syn_type="OTHER"),
+            MoleculeSynonym(
+                molecule_synonym="gusacitinib hydrochloride", syn_type="USAN"
+            ),
+        ],
+    )
+    assert names_without_codes(molecule) == ["gusacitinib", "gusacitinib hydrochloride"]

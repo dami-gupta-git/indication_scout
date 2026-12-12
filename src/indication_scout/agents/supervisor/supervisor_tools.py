@@ -574,6 +574,8 @@ def build_supervisor_tools(
                 "drug_profile": None,
                 "drug_aliases": [],  # ChEMBL trade/generic names
                 "research_codes": [],  # ChEMBL research codes, searched in the trial registry beside the name
+                "molecule_type": "",  # ChEMBL molecule type
+                "names_without_codes": [],  # the drug's own names, research codes left out
                 "approved_indications": [],  # list of indication strings
                 # The label's own approved indications, before candidate names judged approved are added to the list above.
                 "label_approved_indications": [],
@@ -597,6 +599,8 @@ def build_supervisor_tools(
         entry["chembl_id"] = intake.chembl_id
         entry["drug_aliases"] = list(intake.aliases)
         entry["research_codes"] = list(intake.research_codes)
+        entry["molecule_type"] = intake.molecule_type
+        entry["names_without_codes"] = list(intake.names_without_codes)
         entry["first_approval"] = intake.first_approval
         entry["label_approved_indications"] = list(intake.approved_indications)
         existing = {ind.lower().strip() for ind in entry["approved_indications"]}
@@ -1166,6 +1170,9 @@ def build_supervisor_tools(
                 disease_name,
                 first_approval=first_approval,
                 approved_indications=ct_approved,
+                molecule_type=seed_entry["molecule_type"] if seed_entry else "",
+                drug_names=seed_entry["names_without_codes"] if seed_entry else [],
+                research_codes=seed_entry["research_codes"] if seed_entry else [],
             )
         logger.debug(
             "[TIMING] clinical_trials %s: %.1fs",

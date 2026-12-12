@@ -154,6 +154,7 @@ export interface IndicationLandscape {
 // Why the relevance checks excluded a trial; mirrors TrialExclusionReason in models/model_clinical_trials.py.
 export const TRIAL_EXCLUSION_REASONS = [
   "not an interventional trial",
+  "a different product registered under the drug's research code",
   "drug not given",
   "drug only the comparator",
   "drug only background treatment",

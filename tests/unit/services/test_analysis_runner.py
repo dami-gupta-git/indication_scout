@@ -95,9 +95,12 @@ async def test_pair_analysis_resolves_the_approval_verdict_before_the_sub_agents
         events.append(f"mesh:{indication}")
         return mesh_result
 
+    run_kwargs: dict[str, dict] = {}
+
     def agent_runner(name: str):
         async def run(*args, **kwargs):
             events.append(name)
+            run_kwargs[name] = kwargs
             return None
 
         return run
@@ -106,6 +109,8 @@ async def test_pair_analysis_resolves_the_approval_verdict_before_the_sub_agents
         chembl_id="CHEMBL1",
         aliases=["drugx"],
         research_codes=["dx-1234"],
+        molecule_type="Small molecule",
+        names_without_codes=["drugx"],
         approved_indications=["disease x"],
     )
     session_factory = MagicMock()
@@ -171,4 +176,7 @@ async def test_pair_analysis_resolves_the_approval_verdict_before_the_sub_agents
     assert build_ct.call_args.kwargs["date_before"] is None
     assert build_ct.call_args.kwargs["mesh_result"] == mesh_result
     assert build_ct.call_args.kwargs["drug_research_codes"] == ["dx-1234"]
+    assert run_kwargs["trials"]["molecule_type"] == "Small molecule"
+    assert run_kwargs["trials"]["drug_names"] == ["drugx"]
+    assert run_kwargs["trials"]["research_codes"] == ["dx-1234"]
     assert build_lit.call_args.kwargs["mesh_result"] == mesh_result

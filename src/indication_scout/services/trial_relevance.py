@@ -3,7 +3,8 @@
 Replaces the clinical-trials agent's single batch classification, whose per-trial verdicts depended on the rest of the
 batch and moved between runs (PLAN_per_trial_relevance). A trial is relevant when, in this order:
 
-0. the registry records it as an interventional study (a plain field check, no model call);
+0. the registry records it as an interventional study, and it is not another product registered under the drug's
+   research code (plain field checks, no model call);
 1. drug role is "studied" (services.trial_drug_role);
 2. the trial set out to treat the candidate disease (services.trial_target);
 3. its evidence for the candidate is distinct from approved-use evidence (services.trial_approved_subtype);
@@ -17,12 +18,19 @@ models disagree or a call fails.
 from __future__ import annotations
 
 import logging
+import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
 
-from indication_scout.constants import DEFAULT_CACHE_DIR
+from indication_scout.constants import (
+    CHEMBL_SMALL_MOLECULE,
+    DEFAULT_CACHE_DIR,
+    DRUG_NAME_MATCH_MIN_CHARS,
+    REGISTRY_NON_SMALL_MOLECULE_TYPES,
+)
 from indication_scout.models.model_clinical_trials import (
     Trial,
     TrialCheck,
@@ -65,14 +73,53 @@ class TrialRelevance(BaseModel):
         return sorted(n for n, v in self.verdicts.items() if v == verdict)
 
 
+def _alnum(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def is_different_product(
+    trial: Trial,
+    molecule_type: str,
+    drug_names: Sequence[str],
+    research_codes: Sequence[str],
+) -> bool:
+    """True when a small-molecule drug's trial names it only by research code, on a biological or gene-therapy product."""
+    # Research codes are not unique across companies: gusacitinib is Asana's ASN002, and Ascend's ASN-002 is an
+    # adenoviral gene therapy. A sponsor can mislabel the drug itself as "Biological", so a trial that names the drug
+    # is never excluded here.
+    names = [n for n in map(_alnum, drug_names) if len(n) >= DRUG_NAME_MATCH_MIN_CHARS]
+    if molecule_type != CHEMBL_SMALL_MOLECULE or not names:
+        return False
+    products = [
+        (i.intervention_type, _alnum(" ".join([i.intervention_name, *i.other_names])))
+        for i in trial.interventions
+    ]
+    title = _alnum(trial.title)
+    if any(n in text for n in names for text in [title, *(p[1] for p in products)]):
+        return False
+    codes = [_alnum(c) for c in research_codes]
+    coded_types = [kind for kind, text in products if any(c in text for c in codes)]
+    return bool(coded_types) and all(
+        kind in REGISTRY_NON_SMALL_MOLECULE_TYPES for kind in coded_types
+    )
+
+
 async def classify_trials(
     drug: str,
     disease: str,
     trials: list[Trial],
     approved_indications: list[str],
     cache_dir: Path = DEFAULT_CACHE_DIR,
+    *,
+    molecule_type: str = "",
+    drug_names: Sequence[str] = (),
+    research_codes: Sequence[str] = (),
 ) -> TrialRelevance:
-    """Classify each trial for this drug x disease pair. Every input trial gets exactly one verdict."""
+    """Classify each trial for this drug x disease pair. Every input trial gets exactly one verdict.
+
+    `molecule_type`, `drug_names` and `research_codes` are the drug's ChEMBL type, its names without codes and its
+    research codes; they exclude a trial of another product registered under one of the codes.
+    """
     unique = list({t.nct_id: t for t in trials if t.nct_id}.values())
     result = TrialRelevance()
 
@@ -87,6 +134,15 @@ async def classify_trials(
     exclude(
         [t.nct_id for t in unique if t.study_type and t.study_type != "INTERVENTIONAL"],
         "not an interventional trial",
+    )
+    exclude(
+        [
+            t.nct_id
+            for t in unique
+            if t.nct_id not in result.verdicts
+            and is_different_product(t, molecule_type, drug_names, research_codes)
+        ],
+        "a different product registered under the drug's research code",
     )
     unique_interventional = [t for t in unique if t.nct_id not in result.verdicts]
 

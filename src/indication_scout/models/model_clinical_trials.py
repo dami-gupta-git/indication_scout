@@ -13,6 +13,7 @@ TrialCheck = Literal["drug role", "disease treatment", "approved subtype"]
 # Why a trial was excluded from the evidence for a drug x disease pair, as shown in the report.
 TrialExclusionReason = Literal[
     "not an interventional trial",
+    "a different product registered under the drug's research code",
     "drug not given",
     "drug only the comparator",
     "drug only background treatment",

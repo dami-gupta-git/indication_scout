@@ -392,6 +392,20 @@ def research_codes(molecule: MoleculeData) -> list[str]:
     return list(dict.fromkeys(codes))
 
 
+def names_without_codes(molecule: MoleculeData) -> list[str]:
+    """Return the molecule's own names, preferred name first, leaving out every research code."""
+    codes = {
+        s.molecule_synonym
+        for s in molecule.molecule_synonyms
+        if s.syn_type == "RESEARCH_CODE"
+    }
+    names = [
+        molecule.pref_name,
+        *(s.molecule_synonym for s in molecule.molecule_synonyms),
+    ]
+    return list(dict.fromkeys(n for n in names if n and n not in codes))
+
+
 async def get_drug_family_chembl_ids(
     chembl_id: str, cache_dir: Path = DEFAULT_CACHE_DIR
 ) -> set[str]:
