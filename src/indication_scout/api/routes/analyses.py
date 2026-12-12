@@ -23,7 +23,7 @@ from indication_scout.api.schemas.analyses import (
 )
 from indication_scout.api.schemas.progress import ProgressEvent
 from indication_scout.config import get_settings
-from indication_scout.constants import DEFAULT_CACHE_DIR, SEED_REPORT_SPINNER_SECONDS
+from indication_scout.constants import DEFAULT_CACHE_DIR
 from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.data_sources.chembl import resolve_drug_name
 from indication_scout.db.session import make_session_factory
@@ -160,11 +160,10 @@ async def _execute(job: Job) -> None:
     try:
         seed = load_fresh_seed_report(job.drug_name)
         if seed is not None:
-            # Fresh seed report: skip the agents, hold the spinner briefly, then serve it.
+            # Fresh seed report: skip the agents and serve it.
             logger.info(
                 "Job %s served from seed report for %s", job.job_id, job.drug_name
             )
-            await asyncio.sleep(SEED_REPORT_SPINNER_SECONDS)
             with _repository_scope() as repository:
                 repository.record_attempt_cost(
                     job.job_id, attempt.attempt_id, cost_tracker.snapshot()

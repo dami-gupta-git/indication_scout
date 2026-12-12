@@ -259,7 +259,6 @@ async def test_execute_serves_seed_report_without_running(fresh_store, run_ledge
             return_value=seed,
         ),
         patch("indication_scout.api.routes.analyses.run_analysis", new=run),
-        patch("indication_scout.api.routes.analyses.asyncio.sleep", new=AsyncMock()),
     ):
         await _execute(job)
 
