@@ -10,6 +10,7 @@ from indication_scout.constants import (
     CHEMBL_BASE_URL,
     CHEMBL_RETRY_BACKOFF_SCHEDULE,
     DEFAULT_CACHE_DIR,
+    DRUG_RESEARCH_CODE_MIN_DIGITS,
     OPEN_TARGETS_BASE_URL,
 )
 from indication_scout.data_sources.base_client import BaseClient, DataSourceError
@@ -376,6 +377,19 @@ async def get_all_drug_names(
     _save_chembl_names(chembl_id, result, cache_dir, ttl=CACHE_TTL)
 
     return result
+
+
+def research_codes(molecule: MoleculeData) -> list[str]:
+    """Return the molecule's own research codes that are specific enough to search the trial registry with."""
+    codes = [
+        s.molecule_synonym
+        for s in molecule.molecule_synonyms
+        if s.syn_type == "RESEARCH_CODE"
+        and any(c.isalpha() for c in s.molecule_synonym)
+        and sum(c.isdigit() for c in s.molecule_synonym)
+        >= DRUG_RESEARCH_CODE_MIN_DIGITS
+    ]
+    return list(dict.fromkeys(codes))
 
 
 async def get_drug_family_chembl_ids(

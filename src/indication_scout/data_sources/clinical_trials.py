@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from typing import Any, cast
@@ -48,6 +49,15 @@ logger = logging.getLogger(__name__)
 
 
 _settings = get_settings()
+
+
+def intervention_query(drug: str, research_codes: Sequence[str]) -> str:
+    """Return the registry intervention term for a drug: its name, or the name and each research code as OR-ed phrases."""
+    # A trial registered before the drug was named lists only the company code (brepocitinib as PF-06700841), and the
+    # registry does not link the two.
+    if not research_codes:
+        return drug
+    return " OR ".join(f'"{term}"' for term in (drug, *research_codes))
 
 
 def _mesh_cond(mesh_term: str) -> str:

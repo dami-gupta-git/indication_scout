@@ -14,11 +14,13 @@ from indication_scout.data_sources.chembl import (
     _lookup_chembl_id_by_name,
     get_all_drug_names,
     get_drug_family_chembl_ids,
+    research_codes,
     resolve_drug_name,
 )
 from indication_scout.models.model_chembl import (
     ATCDescription,
     MoleculeData,
+    MoleculeSynonym,
 )
 
 CHEMBL894_FIXTURE = {
@@ -888,3 +890,35 @@ async def test_resolve_drug_name_reverse_index_populates_primary_cache(tmp_path)
     # Primary cache now contains the mapping so subsequent lookups skip the reverse index
     cached = cache_get("resolve_drug_name", {"drug_name": "glucophage"}, tmp_path)
     assert cached == "CHEMBL1431"
+
+
+@pytest.mark.parametrize(
+    "synonyms, expected",
+    [
+        # A research code with a letter and three or more digits is kept; a repeat is dropped.
+        (
+            [
+                ("pf-06700841", "RESEARCH_CODE"),
+                ("pf-06700841", "RESEARCH_CODE"),
+                ("as902330", "RESEARCH_CODE"),
+            ],
+            ["pf-06700841", "as902330"],
+        ),
+        # Digits only (tofacitinib "550") matches unrelated trials.
+        ([("550", "RESEARCH_CODE"), ("cp-690550", "RESEARCH_CODE")], ["cp-690550"]),
+        # Fewer than three digits (adalimumab "sb-5") matches unrelated trials.
+        ([("sb-5", "RESEARCH_CODE"), ("d2e7", "RESEARCH_CODE")], []),
+        # Other synonym types are not research codes, whatever their shape.
+        ([("lisraya", "TRADE_NAME"), ("abc-1234", "OTHER")], []),
+        ([], []),
+    ],
+)
+def test_research_codes(synonyms, expected):
+    molecule = MoleculeData(
+        molecule_chembl_id="CHEMBL4297477",
+        molecule_synonyms=[
+            MoleculeSynonym(molecule_synonym=name, syn_type=syn_type)
+            for name, syn_type in synonyms
+        ],
+    )
+    assert research_codes(molecule) == expected

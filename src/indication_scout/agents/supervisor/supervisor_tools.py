@@ -573,6 +573,7 @@ def build_supervisor_tools(
                 "chembl_id": None,
                 "drug_profile": None,
                 "drug_aliases": [],  # ChEMBL trade/generic names
+                "research_codes": [],  # ChEMBL research codes, searched in the trial registry beside the name
                 "approved_indications": [],  # list of indication strings
                 # The label's own approved indications, before candidate names judged approved are added to the list above.
                 "label_approved_indications": [],
@@ -595,6 +596,7 @@ def build_supervisor_tools(
         entry = _ensure_drug_entry(normalized)
         entry["chembl_id"] = intake.chembl_id
         entry["drug_aliases"] = list(intake.aliases)
+        entry["research_codes"] = list(intake.research_codes)
         entry["first_approval"] = intake.first_approval
         entry["label_approved_indications"] = list(intake.approved_indications)
         existing = {ind.lower().strip() for ind in entry["approved_indications"]}
@@ -1150,6 +1152,7 @@ def build_supervisor_tools(
             cache_dir=svc.cache_dir,
             approval_label=ct_approval_label,
             mesh_result=mesh_result,
+            drug_research_codes=seed_entry["research_codes"] if seed_entry else [],
         )
         # The label's own wording, not the merged list: a candidate name the approval mapping matched to a risk-reduction
         # claim ("stroke disorder" for "reduce the risk of major adverse cardiovascular events") loses the risk-reduction

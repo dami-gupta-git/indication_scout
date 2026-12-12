@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
@@ -16,7 +17,10 @@ from indication_scout.agents.clinical_trials.clinical_trials_output import (
 from indication_scout.config import get_settings
 from indication_scout.constants import DEFAULT_CACHE_DIR
 from indication_scout.data_sources.base_client import DataSourceError
-from indication_scout.data_sources.clinical_trials import ClinicalTrialsClient
+from indication_scout.data_sources.clinical_trials import (
+    ClinicalTrialsClient,
+    intervention_query,
+)
 from indication_scout.models.model_clinical_trials import (
     ApprovalCheck,
     CompletedTrialsResult,
@@ -86,11 +90,13 @@ def build_clinical_trials_tools(
     approval_label: ApprovalLabel | None = None,
     *,
     mesh_result: MeshLookupInput = MeshLookup.NOT_REQUESTED,
+    drug_research_codes: Sequence[str] = (),
 ) -> list:
     """Build the trials tools for one drug × indication pair.
 
     `approval_label` is the candidate step's FDA verdict for the pair (get_fda_approved_disease_mapping). check_fda_approval
     reports it as-is in a live run and raises if it is missing; holdout runs (`date_before` set) ignore it.
+    `drug_research_codes` are the drug's ChEMBL research codes; the registry is searched for the drug name or any of them.
     """
 
     # The indication this agent was launched to investigate. Calls for any OTHER indication are rejected so a
@@ -172,7 +178,7 @@ def build_clinical_trials_tools(
 
         async with ClinicalTrialsClient(cache_dir=cache_dir) as client:
             result = await client.search_trials(
-                drug,
+                intervention_query(drug, drug_research_codes),
                 mesh_term,
                 indication,
                 date_before=date_before,
@@ -273,7 +279,7 @@ def build_clinical_trials_tools(
 
         async with ClinicalTrialsClient(cache_dir=cache_dir) as client:
             result = await client.get_completed_trials(
-                drug,
+                intervention_query(drug, drug_research_codes),
                 mesh_term,
                 indication,
                 date_before=date_before,
@@ -363,7 +369,7 @@ def build_clinical_trials_tools(
 
         async with ClinicalTrialsClient(cache_dir=cache_dir) as client:
             result = await client.get_terminated_trials(
-                drug,
+                intervention_query(drug, drug_research_codes),
                 mesh_term,
                 indication,
                 date_before=date_before,

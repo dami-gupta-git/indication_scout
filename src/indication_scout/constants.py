@@ -152,6 +152,9 @@ OT_LEAKY_DATASOURCES: set[str] = {"clinical_precedence"}
 
 # -- ChEMBL -----------------------------------------------------------------
 CHEMBL_BASE_URL: str = "https://www.ebi.ac.uk/chembl/api/data"
+# A ChEMBL research code is sent to the trial registry only with a letter and at least this many digits; shorter codes
+# match unrelated trials (tofacitinib "550", adalimumab "sb-5").
+DRUG_RESEARCH_CODE_MIN_DIGITS: int = 3
 
 # -- ClinicalTrials.gov -----------------------------------------------------
 CLINICAL_TRIALS_BASE_URL: str = "https://clinicaltrials.gov/api/v2/studies"

@@ -103,7 +103,10 @@ async def test_pair_analysis_resolves_the_approval_verdict_before_the_sub_agents
         return run
 
     intake = DrugIntake(
-        chembl_id="CHEMBL1", aliases=["drugx"], approved_indications=["disease x"]
+        chembl_id="CHEMBL1",
+        aliases=["drugx"],
+        research_codes=["dx-1234"],
+        approved_indications=["disease x"],
     )
     session_factory = MagicMock()
     with (
@@ -167,4 +170,5 @@ async def test_pair_analysis_resolves_the_approval_verdict_before_the_sub_agents
     assert build_ct.call_args.kwargs["approval_label"] == "approved"
     assert build_ct.call_args.kwargs["date_before"] is None
     assert build_ct.call_args.kwargs["mesh_result"] == mesh_result
+    assert build_ct.call_args.kwargs["drug_research_codes"] == ["dx-1234"]
     assert build_lit.call_args.kwargs["mesh_result"] == mesh_result

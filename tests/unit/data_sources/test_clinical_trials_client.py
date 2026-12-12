@@ -8,6 +8,7 @@ from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.data_sources.clinical_trials import (
     ClinicalTrialsClient,
     _pair_cond,
+    intervention_query,
 )
 from indication_scout.models.model_clinical_trials import (
     Intervention,
@@ -670,3 +671,20 @@ async def test_get_trial_does_not_cache_missing_trial(tmp_path):
 
     assert mock_get.await_count == 2
     assert not (tmp_path / "ct_trial").exists()
+
+
+@pytest.mark.parametrize(
+    "drug, codes, expected",
+    [
+        # No research codes: the bare name, as sent before codes were searched.
+        ("metformin", [], "metformin"),
+        ("brepocitinib", ["pf-06700841"], '"brepocitinib" OR "pf-06700841"'),
+        (
+            "sprifermin",
+            ["as-902330", "as902330"],
+            '"sprifermin" OR "as-902330" OR "as902330"',
+        ),
+    ],
+)
+def test_intervention_query(drug, codes, expected):
+    assert intervention_query(drug, codes) == expected

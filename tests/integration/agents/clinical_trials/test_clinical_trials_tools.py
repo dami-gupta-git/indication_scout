@@ -469,3 +469,35 @@ async def test_get_landscape_tool_gastroparesis():
     assert tradipitant_comp.statuses == {"COMPLETED", "RECRUITING"}
     assert tradipitant_comp.total_enrollment == 1092
     assert tradipitant_comp.most_recent_start == "2024-01-09"
+
+
+async def test_search_trials_finds_code_registered_trial():
+    """search_trials retrieves a trial registered only under the drug's research code.
+
+    NCT02974868 lists its intervention as PF-06700841 and does not name brepocitinib. Verified live on 2026-12-12:
+    a name-only search for brepocitinib x alopecia areata returns NCT05076006 alone.
+    """
+    tools = build_clinical_trials_tools(
+        date_before=None, drug_research_codes=["pf-06700841"]
+    )
+    search_trials = next(t for t in tools if t.name == "search_trials")
+
+    msg = await search_trials.ainvoke(
+        {
+            "name": "search_trials",
+            "args": {"drug": "brepocitinib", "indication": "alopecia areata"},
+            "id": "test-research-code-1",
+            "type": "tool_call",
+        }
+    )
+
+    result = msg.artifact
+    assert isinstance(result, SearchTrialsResult)
+    assert result.resolution_status == "resolved"
+    assert result.resolution_term == "Alopecia Areata"
+    assert result.total_count == 2
+    assert sorted(t.nct_id for t in result.trials) == ["NCT02974868", "NCT05076006"]
+    [code_trial] = [t for t in result.trials if t.nct_id == "NCT02974868"]
+    assert code_trial.phase == "Phase 2"
+    assert code_trial.overall_status == "COMPLETED"
+    assert "PF-06700841" in [i.intervention_name for i in code_trial.interventions]

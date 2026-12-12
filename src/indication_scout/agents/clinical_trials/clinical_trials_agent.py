@@ -6,6 +6,7 @@ the run, pulls typed artifacts off the ToolMessages into a ClinicalTrialsOutput.
 
 import logging
 import time
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from typing import cast
@@ -69,11 +70,13 @@ def build_clinical_trials_agent(
     approval_label: ApprovalLabel | None = None,
     *,
     mesh_result: MeshLookupInput = MeshLookup.NOT_REQUESTED,
+    drug_research_codes: Sequence[str] = (),
 ) -> CompiledStateGraph:
     """Return a compiled ReAct agent.
 
     `assigned_indication` pins the tools to one indication; calls for any other are soft-rejected.
     `approval_label` is the candidate step's FDA verdict for the pair; required in a live run (see check_fda_approval).
+    `drug_research_codes` are the drug's ChEMBL research codes, searched beside its name.
     """
     tools = build_clinical_trials_tools(
         date_before=date_before,
@@ -81,6 +84,7 @@ def build_clinical_trials_agent(
         cache_dir=cache_dir,
         approval_label=approval_label,
         mesh_result=mesh_result,
+        drug_research_codes=drug_research_codes,
     )
     return build_gated_react_loop(llm, tools, SYSTEM_PROMPT, _finalize_done)
 

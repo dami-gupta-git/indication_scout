@@ -188,6 +188,7 @@ async def test_shared_drug_intake_runs_seed_once_for_concurrent_callers(
     assert first.model_dump() == {
         "chembl_id": "CHEMBL1431",
         "aliases": ["metformin", "Glucophage"],
+        "research_codes": [],
         "first_approval": 1957,
         "approved_indications": ["type 2 diabetes mellitus"],
     }
@@ -2332,6 +2333,7 @@ async def test_mesh_resolved_once_per_candidate(mesh_result):
     entry = closure["_ensure_drug_entry"].cell_contents("trastuzumab")
     entry["chembl_id"] = "CHEMBL1201585"
     entry["drug_profile"] = DrugProfile(chembl_id=entry["chembl_id"])
+    entry["research_codes"] = ["ro-452317"]
 
     resolve = AsyncMock(return_value=mesh_result)
 
@@ -2374,6 +2376,7 @@ async def test_mesh_resolved_once_per_candidate(mesh_result):
         assert build.call_count == 1
         assert build.call_args.kwargs["assigned_indication"] == card.name
         assert build.call_args.kwargs["mesh_result"] == mesh_result
+    assert build_ct.call_args.kwargs["drug_research_codes"] == ["ro-452317"]
 
 
 @pytest.mark.parametrize(

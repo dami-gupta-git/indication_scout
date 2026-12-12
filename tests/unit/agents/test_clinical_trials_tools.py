@@ -1464,3 +1464,47 @@ async def test_no_assigned_indication_disables_the_check():
 
     assert "REJECTED" not in msg.content
     mock_client.search_trials.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    "tool_name, client_method, empty_result",
+    [
+        ("search_trials", "search_trials", SearchTrialsResult()),
+        ("get_completed", "get_completed_trials", CompletedTrialsResult()),
+        ("get_terminated", "get_terminated_trials", TerminatedTrialsResult()),
+    ],
+)
+async def test_trial_tools_search_by_research_code(
+    tmp_path, tool_name, client_method, empty_result
+):
+    """Each pair-scoped tool searches the registry for the drug name or any of its research codes."""
+    mock_client = _mock_client(**{client_method: empty_result})
+    tools = build_clinical_trials_tools(
+        date_before=None, cache_dir=tmp_path, drug_research_codes=["pf-06700841"]
+    )
+
+    with (
+        patch(
+            "indication_scout.agents.clinical_trials.clinical_trials_tools.resolve_mesh_id",
+            new=AsyncMock(return_value=("D000506", "Alopecia Areata", "label")),
+        ),
+        patch(
+            "indication_scout.agents.clinical_trials.clinical_trials_tools.ClinicalTrialsClient",
+            return_value=mock_client,
+        ),
+    ):
+        await _get_tool(tools, tool_name).ainvoke(
+            LCToolCall(
+                name=tool_name,
+                args={"drug": "brepocitinib", "indication": "alopecia areata"},
+                id="tc_codes",
+                type="tool_call",
+            )
+        )
+
+    getattr(mock_client, client_method).assert_awaited_once_with(
+        '"brepocitinib" OR "pf-06700841"',
+        "Alopecia Areata",
+        "alopecia areata",
+        date_before=None,
+    )

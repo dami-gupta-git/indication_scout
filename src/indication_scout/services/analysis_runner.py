@@ -201,6 +201,7 @@ async def run_pair_analysis(
             cache_dir=svc.cache_dir,
             approval_label=approval_label,
             mesh_result=mesh_result,
+            drug_research_codes=intake.research_codes,
         )
         with candidate_cost_scope(disease_name):
             return await run_clinical_trials_agent(

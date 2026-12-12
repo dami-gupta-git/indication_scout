@@ -43,13 +43,15 @@ class DrugIntake(BaseModel):
     """Drug-level facts seeded before the per-pair sub-agents run.
 
     Shared by find_candidates (supervisor path) and run_pair_analysis (CLI pair path). Holds the
-    ChEMBL id plus the facts the clinical-trials / literature sub-agents read: aliases,
+    ChEMBL id plus the facts the clinical-trials / literature sub-agents read: aliases, research codes,
     first_approval, and the drug's own FDA-approved indications. No competitor diseases, no
     approved-DROP — that stays in find_candidates.
     """
 
     chembl_id: str = ""
     aliases: list[str] = []
+    # ChEMBL research codes the trial registry is searched with, beside the drug name.
+    research_codes: list[str] = []
     first_approval: int | None = (
         None  # year first approved anywhere; None if unresolved
     )
@@ -71,7 +73,7 @@ async def seed_drug_intake(
     *,
     archive: "OpenTargetsArchive | None" = None,
 ) -> DrugIntake:
-    """Resolve a drug and gather its drug-level facts (aliases, first_approval, approved indications).
+    """Resolve a drug and gather its drug-level facts (aliases, research codes, first_approval, approved indications).
 
     Closure-free extraction of the drug-level seeding formerly inlined in find_candidates. Resolves the ChEMBL id itself.
     Each external call is guarded — a failure logs and leaves the corresponding field at its empty/None default (no
@@ -85,6 +87,7 @@ async def seed_drug_intake(
     from indication_scout.data_sources.chembl import (
         ChEMBLClient,
         get_all_drug_names,
+        research_codes,
         resolve_drug_name,
     )
     from indication_scout.data_sources.fda import FDAClient
@@ -117,13 +120,15 @@ async def seed_drug_intake(
         )
 
     first_approval: int | None = None
+    codes: list[str] = []
     try:
         async with ChEMBLClient(cache_dir=cache_dir) as chembl_client:
             molecule = await chembl_client.get_molecule(chembl_id)
         first_approval = molecule.first_approval
+        codes = research_codes(molecule)
     except Exception as e:
         logger.warning(
-            "seed_drug_intake: get_molecule(first_approval) failed for %s: %s",
+            "seed_drug_intake: get_molecule(first_approval, research codes) failed for %s: %s",
             chembl_id,
             e,
         )
@@ -155,6 +160,7 @@ async def seed_drug_intake(
     return DrugIntake(
         chembl_id=chembl_id,
         aliases=aliases,
+        research_codes=codes,
         first_approval=first_approval,
         approved_indications=approved_indications,
     )
