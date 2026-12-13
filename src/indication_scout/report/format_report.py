@@ -537,7 +537,7 @@ def format_report(output: SupervisorOutput) -> str:
             "**_Candidates surfaced will be new repurposing opportunities from a specific algorithm; "
             "approved uses and out-of-scope indications will likely not appear._**",
             "",
-            "**_Combination drugs and related broader/narrower diseases are a work in progress._**",
+            "**_Work in progress: combination drugs and related broader/narrower diseases._**",
             "",
         ]
     lines += [
