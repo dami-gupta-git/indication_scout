@@ -534,7 +534,7 @@ def format_report(output: SupervisorOutput) -> str:
     ]
     if not output.is_investigate:
         lines += [
-            "**_Candidates surfaced will be new repurposing opportunities from a specific algorithm; "
+            "**_Candidates selected will be new repurposing opportunities from a specific algorithm; "
             "approved uses and out-of-scope indications will likely not appear._**",
             "",
             "**_Work in progress: combination drugs and related broader/narrower diseases._**",

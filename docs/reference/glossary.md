@@ -24,7 +24,7 @@ Candidate diseases are seeded **only from OpenTargets target–disease associati
 the drug's molecular target(s), then pulls the diseases those targets are associated with. This is why
 the banner reads:
 
-> Candidates surfaced will be new repurposing opportunities from a specific algorithm; approved uses and
+> Candidates selected will be new repurposing opportunities from a specific algorithm; approved uses and
 > out-of-scope indications will likely not appear.
 >
 > Work in progress: combination drugs and related broader/narrower diseases.
