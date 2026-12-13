@@ -894,6 +894,10 @@ body {
   font-weight: 500;
 }
 
+.scope-note-error {
+  color: #b23a48;
+}
+
 @media (max-width: 768px) {
   .hero-steps {
     grid-template-columns: 1fr;

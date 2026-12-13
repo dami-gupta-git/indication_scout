@@ -273,9 +273,14 @@ function StatusBanner({ status, error }: { status: string; error: string | null 
   if (status === "pending" || status === "running") return null; // LoadingState covers it
   if (status === "error")
     return (
-      <p className="banner error" role="alert">
-        Analysis failed: {error ?? "unknown error"}
-      </p>
+      <>
+        <p className="banner error" role="alert">
+          Analysis failed: {error ?? "unknown error"}
+        </p>
+        <p className="caption scope-note-error" style={{ fontStyle: "italic", fontWeight: "bold" }}>
+          {SCOPE_NOTE}
+        </p>
+      </>
     );
   if (status === "cancelled")
     return <p className="banner cancelled">Analysis cancelled.</p>;
