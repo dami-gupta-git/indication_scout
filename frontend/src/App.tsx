@@ -22,7 +22,7 @@ const SCOPE_NOTE = (
     Candidates surfaced will be new repurposing opportunities from a specific algorithm; approved uses and
     out-of-scope indications will likely not appear.
     <br />
-    Combination drugs and related broader/narrower diseases are not well handled.
+    Combination drugs and related broader/narrower diseases are a work in progress.
   </>
 );
 
