@@ -25,8 +25,9 @@ the drug's molecular target(s), then pulls the diseases those targets are associ
 the banner reads:
 
 > Candidates surfaced will be new repurposing opportunities from a specific algorithm; approved uses and
-> out-of-scope indications will likely not appear. (Combination drugs and related broader/narrower diseases are
-> not well handled.)
+> out-of-scope indications will likely not appear.
+>
+> Combination drugs and related broader/narrower diseases are not well handled.
 
 An indication that isn't mediated by the drug's known target(s) — an "off-target" effect — never enters
 the candidate list. That is a deliberate scope limit, not a bug: the tool errs toward omission over

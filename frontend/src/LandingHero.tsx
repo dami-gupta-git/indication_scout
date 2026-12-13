@@ -42,8 +42,9 @@ export function LandingHero() {
 
       <p className="caption hero-scope-note" style={{ fontStyle: "italic", fontWeight: "bold" }}>
         Candidates surfaced will be new repurposing opportunities from a specific algorithm;
-        approved uses and out-of-scope indications will likely not appear. (Combination drugs and
-        related broader/narrower diseases are not well handled.)
+        approved uses and out-of-scope indications will likely not appear.
+        <br />
+        Combination drugs and related broader/narrower diseases are not well handled.
       </p>
     </div>
   );

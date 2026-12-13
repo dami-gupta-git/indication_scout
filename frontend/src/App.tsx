@@ -17,10 +17,14 @@ const TABS = ["Overview", "Mechanism", "Clinical Trials", "Literature"] as const
 type Tab = (typeof TABS)[number];
 
 // Surfacing-scope disclaimer shown under the drug title (desktop + mobile).
-const SCOPE_NOTE =
-  "Candidates surfaced will be new repurposing opportunities from a specific algorithm; " +
-  "approved uses and out-of-scope indications will likely not appear. " +
-  "(Combination drugs and related broader/narrower diseases are not well handled.)";
+const SCOPE_NOTE = (
+  <>
+    Candidates surfaced will be new repurposing opportunities from a specific algorithm; approved uses and
+    out-of-scope indications will likely not appear.
+    <br />
+    Combination drugs and related broader/narrower diseases are not well handled.
+  </>
+);
 
 export function App() {
   const { state, run, stop, loadSample, reset } = useAnalysis();
