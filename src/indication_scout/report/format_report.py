@@ -534,8 +534,10 @@ def format_report(output: SupervisorOutput) -> str:
     ]
     if not output.is_investigate:
         lines += [
-            "_Candidates come from OpenTargets target–disease associations only; "
-            "off-target indications (e.g. duloxetine for pain) won't appear._",
+            "**_Candidates are new repurposing opportunities surfaced by a specific algorithm; "
+            "approved uses and indications outside its scope will likely not appear. "
+            "(Combination drugs, and diseases related up or down the disease hierarchy, "
+            "are not well handled.)_**",
             "",
         ]
     lines += [

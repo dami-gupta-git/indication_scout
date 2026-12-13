@@ -18,8 +18,9 @@ type Tab = (typeof TABS)[number];
 
 // Surfacing-scope disclaimer shown under the drug title (desktop + mobile).
 const SCOPE_NOTE =
-  "Candidates come from OpenTargets target–disease associations only; " +
-  "off-target indications (e.g. duloxetine for pain) won't appear.";
+  "Candidates are new repurposing opportunities surfaced by a specific algorithm; " +
+  "approved uses and indications outside its scope will likely not appear. " +
+  "(Combination drugs, and diseases related up or down the disease hierarchy, are not well handled.)";
 
 export function App() {
   const { state, run, stop, loadSample, reset } = useAnalysis();
@@ -147,7 +148,7 @@ export function App() {
             <h1 className="drug-title drug-title-mobile">
               {(state.data?.drug_name ?? "").toUpperCase()}
             </h1>
-            <p className="caption drug-title-mobile" style={{ fontStyle: "italic" }}>
+            <p className="caption drug-title-mobile" style={{ fontStyle: "italic", fontWeight: "bold" }}>
               {SCOPE_NOTE}
             </p>
           </>
@@ -211,7 +212,7 @@ export function App() {
             <h1 className="drug-title">
               {(state.data?.drug_name ?? "").toUpperCase()}
             </h1>
-            <p className="caption scope-note-main" style={{ fontStyle: "italic" }}>
+            <p className="caption scope-note-main" style={{ fontStyle: "italic", fontWeight: "bold" }}>
               {SCOPE_NOTE}
             </p>
             <KpiBand result={result} />
