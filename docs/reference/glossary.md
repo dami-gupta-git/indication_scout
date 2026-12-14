@@ -24,10 +24,9 @@ Candidate diseases are seeded **only from OpenTargets target–disease associati
 the drug's molecular target(s), then pulls the diseases those targets are associated with. This is why
 the banner reads:
 
-> Candidates selected are new repurposing opportunities from a specific algorithm; approved uses and
-> out-of-scope indications will likely not appear.
+> Candidates shown are new repurposing opportunities surfaced by a specific algorithm.
 >
-> Work in progress: combination drugs and related broader/narrower diseases.
+> This is a proof of concept; results are representative.
 
 An indication that isn't mediated by the drug's known target(s) — an "off-target" effect — never enters
 the candidate list. That is a deliberate scope limit, not a bug: the tool errs toward omission over

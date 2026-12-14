@@ -19,10 +19,9 @@ type Tab = (typeof TABS)[number];
 // Surfacing-scope disclaimer shown under the drug title (desktop + mobile).
 const SCOPE_NOTE = (
   <>
-    Candidates selected are new repurposing opportunities from a specific algorithm; approved uses and
-    out-of-scope indications will likely not appear.
+    Candidates shown are new repurposing opportunities surfaced by a specific algorithm.
     <br />
-    Work in progress: combination drugs and related broader/narrower diseases.
+    This is a proof of concept; results are representative.
   </>
 );
 
