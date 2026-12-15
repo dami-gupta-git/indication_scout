@@ -19,8 +19,9 @@ type Tab = (typeof TABS)[number];
 // Surfacing-scope disclaimer shown under the drug title (desktop + mobile).
 const SCOPE_NOTE = (
   <>
-    Candidates are new repurposing opportunities found through the drug's known molecular targets. Approved uses and
-    off-target indications are out of scope. This is a proof of concept; results are illustrative.
+    Candidates are new repurposing opportunities found through the drug's known molecular targets.
+    <br />
+    Approved uses and off-target indications are out of scope. This is a proof of concept; results are illustrative.
   </>
 );
 
