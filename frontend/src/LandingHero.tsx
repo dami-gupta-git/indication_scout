@@ -41,9 +41,8 @@ export function LandingHero() {
       </div>
 
       <p className="caption hero-scope-note" style={{ fontStyle: "italic", fontWeight: "bold" }}>
-        Candidates are new repurposing opportunities found through the drug's known molecular targets. Approved uses and off-target indications are out of scope.
-        <br />
-        This is a proof of concept; results are illustrative.
+        Candidates are new repurposing opportunities found through the drug's known molecular targets. Approved uses
+        and off-target indications are out of scope. This is a proof of concept; results are illustrative.
       </p>
     </div>
   );

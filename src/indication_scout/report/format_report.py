@@ -534,9 +534,9 @@ def format_report(output: SupervisorOutput) -> str:
     ]
     if not output.is_investigate:
         lines += [
-            "**_Candidates are new repurposing opportunities found through the drug's known molecular targets. Approved uses and off-target indications are out of scope._**",
-            "",
-            "**_This is a proof of concept; results are illustrative._**",
+            "**_Candidates are new repurposing opportunities found through the drug's known molecular targets. "
+            "Approved uses and off-target indications are out of scope. "
+            "This is a proof of concept; results are illustrative._**",
             "",
         ]
     lines += [
