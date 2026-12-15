@@ -41,7 +41,7 @@ export function LandingHero() {
       </div>
 
       <p className="caption hero-scope-note" style={{ fontStyle: "italic", fontWeight: "bold" }}>
-        Candidates shown are new repurposing opportunities surfaced by a specific algorithm; indications outside its scope, including approved uses, will likely not appear.
+        Candidates shown are new repurposing opportunities surfaced by a specific algorithm. Indications outside its scope, including approved uses, will likely not appear.
         <br />
         This is a proof of concept; results are illustrative.
       </p>
