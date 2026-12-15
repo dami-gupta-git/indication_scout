@@ -534,9 +534,9 @@ def format_report(output: SupervisorOutput) -> str:
     ]
     if not output.is_investigate:
         lines += [
-            "**_Candidates shown are new repurposing opportunities surfaced by a specific algorithm._**",
+            "**_Candidates shown are new repurposing opportunities surfaced by a specific algorithm; indications outside its scope, including approved uses, will likely not appear._**",
             "",
-            "**_This is a proof of concept; results are representative._**",
+            "**_This is a proof of concept; results are illustrative._**",
             "",
         ]
     lines += [
