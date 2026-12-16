@@ -27,6 +27,8 @@ _EXTRA_FIELDS = (
     "outcome",
     "retry_count",
     "dependency",
+    "page_view",
+    "visit_report",
 )
 
 

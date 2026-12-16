@@ -825,6 +825,24 @@ BOT_USER_AGENT_MARKERS: list[str] = [
 # ip-api.com response fields requested for visitor geolocation. `hosting` and `proxy`
 # flag data-center / VPN IPs, which mark automated (non-human) traffic.
 GEO_API_FIELDS: str = "status,city,regionName,country,proxy,hosting"
+# Request headers logged on each page (document) load. Sec-Fetch-User is "?1" only for a user-initiated
+# navigation (click / typed URL); link scanners and preview fetchers usually omit it.
+PAGE_VIEW_HEADERS: list[str] = [
+    "user-agent",
+    "referer",
+    "accept-language",
+    "sec-fetch-user",
+    "sec-fetch-mode",
+    "sec-fetch-dest",
+    "sec-fetch-site",
+    "sec-ch-ua",
+    "sec-ch-ua-platform",
+    "sec-ch-ua-mobile",
+    "sec-purpose",
+    "purpose",
+]
+# Max length of any string field in a browser-sent visit report.
+VISIT_REPORT_MAX_STR_LEN: int = 200
 
 # Per-attempt backoff (seconds) for timeout / connection-error retries in BaseClient.
 # Attempts beyond the list reuse the last (largest) value.

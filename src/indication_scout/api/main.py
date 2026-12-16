@@ -16,12 +16,14 @@ from indication_scout.api.routes.analyses import router as analyses_router
 from indication_scout.api.routes.drilldown import router as drilldown_router
 from indication_scout.api.routes.examples import router as examples_router
 from indication_scout.api.routes.examples import seed_example_cache
+from indication_scout.api.routes.visits import router as visits_router
 from indication_scout.config import get_settings
 from indication_scout.constants import (
     BOT_USER_AGENT_MARKERS,
     CORS_ALLOW_ORIGINS,
     FRONTEND_DIST_DIR,
     GEO_API_FIELDS,
+    PAGE_VIEW_HEADERS,
 )
 from indication_scout.metrics import record_http_request
 from indication_scout.observability import (
@@ -149,12 +151,35 @@ async def _log_client_ip(
                     "outcome": "success" if status_code < 500 else "error",
                 },
             )
+        if _is_page_load(request):
+            logger.info(
+                "Page view",
+                extra={
+                    "event_name": "http.page_view",
+                    "page_view": _page_view_fields(request),
+                },
+            )
         reset_log_context(token)
+
+
+def _is_page_load(request: Request) -> bool:
+    """True for a GET of the HTML page itself (not assets, API calls or health checks)."""
+    if request.method != "GET":
+        return False
+    return request.url.path in {"/", "/index.html"} or (
+        request.headers.get("sec-fetch-dest") == "document"
+    )
+
+
+def _page_view_fields(request: Request) -> dict[str, str | None]:
+    """Headers that distinguish a person's click from a scanner or preview fetch."""
+    return {name: request.headers.get(name) for name in PAGE_VIEW_HEADERS}
 
 
 app.include_router(analyses_router)
 app.include_router(drilldown_router)
 app.include_router(examples_router)
+app.include_router(visits_router)
 app.mount("/metrics", make_asgi_app(), name="metrics")
 
 
