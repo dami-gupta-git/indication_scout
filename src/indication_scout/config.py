@@ -100,6 +100,9 @@ class Settings(BaseSettings):
     # SEED_REPORTS_ENABLED=false to force every request through the live pipeline.
     seed_reports_enabled: bool = True
 
+    # Master switch for the demo version of the app. Off by default; set DEMO_MODE=true to enable.
+    demo_mode: bool = False
+
     # Tracing (OpenTelemetry -> Langfuse). Opt-in; all optional so absence never
     # breaks startup. tracing_enabled is the master switch; the langfuse_* values
     # come from .env. See tracing.py.

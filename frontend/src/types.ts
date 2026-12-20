@@ -261,6 +261,11 @@ export interface SupervisorOutput {
   mechanism_graph?: MechanismGraph | null;
 }
 
+export interface AppConfig {
+  demo_mode: boolean;
+  demo_drugs: string[];
+}
+
 export interface AnalysisCreated {
   job_id: string;
   status: JobStatus;

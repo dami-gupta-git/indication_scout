@@ -181,6 +181,27 @@ body {
   color: #2d6cdf;
 }
 
+.demo-picker-note {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.8rem;
+}
+
+.sidebar select.demo-drug-select {
+  padding: 0.5rem;
+  border: 1px solid #cfd2d8;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f2937;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.sidebar select.demo-drug-select:focus {
+  outline: none;
+  border-color: #2d6cdf;
+}
+
 .focus {
   margin-top: 1.5rem;
   border: 1px solid #e2e4e8;

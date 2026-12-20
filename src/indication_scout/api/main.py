@@ -13,6 +13,7 @@ from prometheus_client import make_asgi_app
 
 from indication_scout import __version__
 from indication_scout.api.routes.analyses import router as analyses_router
+from indication_scout.api.routes.app_config import router as app_config_router
 from indication_scout.api.routes.drilldown import router as drilldown_router
 from indication_scout.api.routes.examples import router as examples_router
 from indication_scout.api.routes.examples import seed_example_cache
@@ -177,6 +178,7 @@ def _page_view_fields(request: Request) -> dict[str, str | None]:
 
 
 app.include_router(analyses_router)
+app.include_router(app_config_router)
 app.include_router(drilldown_router)
 app.include_router(examples_router)
 app.include_router(visits_router)

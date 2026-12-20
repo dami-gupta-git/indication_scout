@@ -18,7 +18,7 @@ const STEPS = [
   },
 ];
 
-export function LandingHero() {
+export function LandingHero({ demoMode }: { demoMode: boolean }) {
   return (
     <div className="hero">
       <div className="hero-mark" aria-hidden="true">
@@ -26,7 +26,7 @@ export function LandingHero() {
       </div>
       <h1 className="hero-title">Indication Scout</h1>
       <p className="hero-tagline">
-        Agentic drug repurposing. Enter a drug — coordinated AI agents pull live public
+        Agentic drug repurposing. {demoMode ? "Pick a drug from the sidebar" : "Enter a drug"} — coordinated AI agents pull live public
         evidence from biomedical databases, then <em>synthesize and weigh</em> it for each
         candidate disease.
       </p>
@@ -41,7 +41,7 @@ export function LandingHero() {
       </div>
 
       <p className="caption hero-scope-note" style={{ fontStyle: "italic", fontWeight: "bold" }}>
-        Candidates are new repurposing opportunities found through the drug's known molecular targets.
+        Candidates are new REPURPOSING opportunities found through the drug's known molecular targets.
         <br />
         Approved uses and off-target indications are out of scope. This is a proof of concept; results are illustrative.
       </p>

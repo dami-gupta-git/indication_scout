@@ -560,3 +560,31 @@ def test_structured_result_round_trips_through_post_and_get(client, fresh_store)
         "clinical_trials": None,
         "blurb": None,
     }
+
+
+@pytest.fixture
+def demo_mode_on():
+    settings = get_settings().model_copy(update={"demo_mode": True})
+    with patch("indication_scout.api.routes.analyses.get_settings", return_value=settings):
+        yield
+
+
+@pytest.mark.parametrize(
+    "drug_name, expected_status",
+    [("ibuprofen", 403), ("Metformin", 202)],
+)
+def test_post_in_demo_mode_allows_only_example_drugs(
+    client, fresh_store, run_ledger, demo_mode_on, drug_name, expected_status
+):
+    with patch(
+        "indication_scout.api.routes.analyses.run_analysis",
+        new=AsyncMock(return_value=(SupervisorOutput(), "report")),
+    ):
+        resp = client.post("/api/analyses", json={"drug_name": drug_name})
+
+    assert resp.status_code == expected_status
+    if expected_status == 403:
+        assert resp.json()["detail"] == (
+            "This demo is limited to metformin, semaglutide, bupropion, sildenafil."
+        )
+        assert run_ledger.runs == {}

@@ -23,7 +23,7 @@ from indication_scout.api.schemas.analyses import (
 )
 from indication_scout.api.schemas.progress import ProgressEvent
 from indication_scout.config import get_settings
-from indication_scout.constants import DEFAULT_CACHE_DIR
+from indication_scout.constants import DEFAULT_CACHE_DIR, EXAMPLE_DRUGS
 from indication_scout.data_sources.base_client import DataSourceError
 from indication_scout.data_sources.chembl import resolve_drug_name
 from indication_scout.db.session import make_session_factory
@@ -270,6 +270,11 @@ def _enforce_live_run_limits(repository: AnalysisRunRepository) -> None:
 async def create_analysis(req: AnalysisRequest) -> AnalysisCreatedResponse:
     """Launch a background analysis; return its job id immediately."""
     drug = normalize_drug_name(req.drug_name)
+    if get_settings().demo_mode and drug not in EXAMPLE_DRUGS:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"This demo is limited to {', '.join(EXAMPLE_DRUGS)}.",
+        )
     # Fail fast: a quick Open Targets search confirms the drug exists before starting a job (seed-report drugs skip it).
     seed = load_fresh_seed_report(drug)
     if seed is None:

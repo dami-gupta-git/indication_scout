@@ -1,10 +1,10 @@
 // Layout shell + run flow. Sidebar drives the analysis; the main panel shows
 // progress / error / the result tabs rendered from the final payload.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAnalysis } from "./useAnalysis";
-import { getReportMarkdown, getExampleReportMarkdown, getExample } from "./api";
-import type { SupervisorOutput } from "./types";
+import { getAppConfig, getReportMarkdown, getExampleReportMarkdown, getExample } from "./api";
+import type { AppConfig, SupervisorOutput } from "./types";
 import { OverviewTab } from "./tabs/OverviewTab";
 import { MechanismTab } from "./tabs/MechanismTab";
 import { ClinicalTrialsTab } from "./tabs/ClinicalTrialsTab";
@@ -19,7 +19,7 @@ type Tab = (typeof TABS)[number];
 // Surfacing-scope disclaimer shown under the drug title (desktop + mobile).
 const SCOPE_NOTE = (
   <>
-    Candidates are new repurposing opportunities found through the drug's known molecular targets.
+    Candidates are new REPURPOSING opportunities found through the drug's known molecular targets.
     <br />
     Approved uses and off-target indications are out of scope. This is a proof of concept; results are illustrative.
   </>
@@ -30,6 +30,14 @@ export function App() {
   const [drug, setDrug] = useState("semaglutide");
   const [tab, setTab] = useState<Tab>("Overview");
   const [focusDisease, setFocusDisease] = useState<string | null>(null);
+  // Null until /api/config answers; the drug picker renders only once the mode is known.
+  const [config, setConfig] = useState<AppConfig | null>(null);
+
+  useEffect(() => {
+    getAppConfig()
+      .then(setConfig)
+      .catch(() => setConfig({ demo_mode: false, demo_drugs: [] }));
+  }, []);
 
   const busy = state.status === "pending" || state.status === "running";
   const result = state.data?.result ?? null;
@@ -99,6 +107,35 @@ export function App() {
           Not for clinical use; for research purposes only
         </p>
         <div className="poc-banner poc-banner-side">Proof of Concept</div>
+        {config === null ? null : config.demo_mode ? (
+          <form
+            className="demo-picker"
+            onSubmit={(e) => {
+              e.preventDefault();
+              pickExample(drug);
+            }}
+          >
+            <label htmlFor="demo-drug">Pick a drug</label>
+            <select
+              id="demo-drug"
+              className="demo-drug-select"
+              value={drug}
+              onChange={(e) => setDrug(e.target.value)}
+              disabled={busy}
+            >
+              {config.demo_drugs.map((name) => (
+                <option key={name} value={name}>
+                  {name.charAt(0).toUpperCase() + name.slice(1)}
+                </option>
+              ))}
+            </select>
+            <button type="submit" disabled={busy}>
+              {busy ? "Analyzing…" : "Analyze"}
+            </button>
+            <p className="demo-picker-note">This demo is limited to these drugs.</p>
+          </form>
+        ) : (
+        <>
         <form onSubmit={submit}>
           <label htmlFor="drug">Pick a drug</label>
           <input
@@ -134,6 +171,8 @@ export function App() {
             ))}
           </div>
         </div>
+        </>
+        )}
 
         {import.meta.env.DEV && (
           <button
@@ -207,7 +246,7 @@ export function App() {
 
       <main className="main">
         <div className="poc-banner poc-banner-main">Proof of Concept</div>
-        {state.status === "idle" && <LandingHero />}
+        {state.status === "idle" && <LandingHero demoMode={config?.demo_mode ?? false} />}
         {busy && <LoadingState drug={drug} progress={state.data?.progress ?? []} />}
         <StatusBanner status={state.status} error={state.error} />
         {result && (
