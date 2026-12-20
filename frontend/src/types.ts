@@ -103,6 +103,8 @@ export interface Trial {
   overall_status: string;
   why_stopped: string | null;
   sponsor: string;
+  // Registry class of the lead sponsor (INDUSTRY, NIH, FED, OTHER_GOV, OTHER, ...). Absent in results saved before it was kept.
+  sponsor_class?: string;
   enrollment: number | null;
   start_date: string | null;
   completion_date: string | null;

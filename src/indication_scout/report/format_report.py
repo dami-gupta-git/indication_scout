@@ -16,13 +16,36 @@ from indication_scout.agents.supervisor.supervisor_output import (
     CandidateFindings,
     SupervisorOutput,
 )
-from indication_scout.models.model_clinical_trials import TrialExclusionReason
+from indication_scout.constants import SPONSOR_CLASS_BADGE
+from indication_scout.models.model_clinical_trials import Trial, TrialExclusionReason
 from indication_scout.services.dev_stage import dev_stage_phrase
 
 # Max example trials enumerated per scope (completed / terminated). When the relevant
 # (non-contaminated) list exceeds this, the body shows the first N and discloses the
 # truncation so the rendered count can't read as the full list.
 _TRIAL_RENDER_CAP = 10
+
+
+def _sponsor_badge(trial: Trial) -> str:
+    """Short sponsor label (Industry / Academic / Gov) from the lead-sponsor class; empty when it has none."""
+    return SPONSOR_CLASS_BADGE.get(trial.sponsor_class, "")
+
+
+def _development_context(ct: ClinicalTrialsOutput) -> str:
+    """Industry-sponsorship line over the relevant trials; empty when no relevant trial carries a sponsor class."""
+    relevant = set(ct.relevant_nct_ids)
+    by_id: dict[str, Trial] = {}
+    for result in (ct.search, ct.completed, ct.terminated):
+        for t in result.trials if result else []:
+            if t.nct_id in relevant:
+                by_id.setdefault(t.nct_id, t)
+    trials = list(by_id.values())
+    if not any(t.sponsor_class for t in trials):
+        return ""
+    industry = sum(t.sponsor_class == "INDUSTRY" for t in trials)
+    if industry == 0:
+        return "No industry-sponsored trials identified"
+    return f"Industry-sponsored ({industry} {'trial' if industry == 1 else 'trials'})"
 
 
 def _trial_coverage_text(coverage: TrialRelevanceCoverage | None) -> str:
@@ -306,10 +329,17 @@ def _fmt_clinical_trials(
             f"\n**Completed-trial query:** {_trial_coverage_text(ct.completed_coverage)}"
         )
         for trial in shown[:_TRIAL_RENDER_CAP]:
-            phase = trial.phase or "Unknown phase"
-            status = trial.overall_status or ""
+            details = ", ".join(
+                d
+                for d in (
+                    trial.phase or "Unknown phase",
+                    trial.overall_status,
+                    _sponsor_badge(trial),
+                )
+                if d
+            )
             lines.append(
-                f"- [{trial.nct_id}](https://clinicaltrials.gov/study/{trial.nct_id}) — {trial.title} ({phase}{', ' + status if status else ''})"
+                f"- [{trial.nct_id}](https://clinicaltrials.gov/study/{trial.nct_id}) — {trial.title} ({details})"
             )
         if len(shown) > _TRIAL_RENDER_CAP:
             lines.append(
@@ -336,11 +366,13 @@ def _fmt_clinical_trials(
             for t in shown[:_TRIAL_RENDER_CAP]:
                 reason = f" — *{t.why_stopped}*" if t.why_stopped else ""
                 title = f" {t.title}" if t.title else ""
-                phase = t.phase or "Unknown phase"
+                details = ", ".join(
+                    d for d in (t.phase or "Unknown phase", _sponsor_badge(t)) if d
+                )
                 classified = _classify_stop_reason(t.why_stopped)
                 category = f" [{classified}]" if classified != t.why_stopped else ""
                 lines.append(
-                    f"- [{t.nct_id}](https://clinicaltrials.gov/study/{t.nct_id}){title} ({phase}){category}{reason}"
+                    f"- [{t.nct_id}](https://clinicaltrials.gov/study/{t.nct_id}){title} ({details}){category}{reason}"
                 )
             if len(shown) > _TRIAL_RENDER_CAP:
                 lines.append(
@@ -400,9 +432,9 @@ def _render_blurb(finding: CandidateFindings) -> list[str]:
     """Render a finding's trial and literature status and its CandidateBlurb as markdown lines.
 
     Layout per candidate:
-        1. A 2-column markdown table: Trial status and Literature status, then one row per non-empty structured
-           field (Stage, Literature, Constraint, Active programs, Key risk). The header row is intentionally blank so
-           the table reads as a label/value pair list.
+        1. A 2-column markdown table: Trial status, Literature status and Development context, then one row per
+           non-empty structured field (Stage, Literature, Constraint, Active programs, Key risk). The header row is
+           intentionally blank so the table reads as a label/value pair list.
         2. A single bold-prefix `**Watch:** ...` line, only if `watch` is set.
         3. The 2-sentence italicized prose, only if set.
 
@@ -420,6 +452,11 @@ def _render_blurb(finding: CandidateFindings) -> list[str]:
         table_rows.append(("Trial status", trial_status))
     if literature_status:
         table_rows.append(("Literature status", literature_status))
+    development_context = (
+        _development_context(finding.clinical_trials) if finding.clinical_trials else ""
+    )
+    if development_context:
+        table_rows.append(("Development context", development_context))
     for attr, label in _BLURB_TABLE_FIELDS:
         value = getattr(blurb, attr, "").strip()
         if value:

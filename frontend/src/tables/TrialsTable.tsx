@@ -7,6 +7,7 @@ import { NctLink } from "../components/links";
 import { useSort, type Accessor } from "./useSort";
 import { SortHeader } from "./SortHeader";
 import { FilterChips } from "./FilterChips";
+import { sponsorBadge } from "../tabs/sponsor";
 
 const ROW_LIMIT = 25;
 
@@ -93,6 +94,7 @@ export function TrialsTable({
                 sort={sort}
                 onToggle={toggle}
               />
+              <th>Sponsor</th>
               <th>Why stopped</th>
             </tr>
           </thead>
@@ -105,6 +107,7 @@ export function TrialsTable({
                 <td>{t.title}</td>
                 <td>{t.phase || "Unknown"}</td>
                 <td>{t.overall_status}</td>
+                <td title={t.sponsor}>{sponsorBadge(t)}</td>
                 <td>{t.why_stopped ?? ""}</td>
               </tr>
             ))}

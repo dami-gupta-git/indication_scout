@@ -742,6 +742,7 @@ class ClinicalTrialsClient(BaseClient):
             interventions=interventions,
             arm_groups=arm_groups,
             sponsor=sponsor_mod.get("leadSponsor", {}).get("name", ""),
+            sponsor_class=sponsor_mod.get("leadSponsor", {}).get("class", ""),
             enrollment=enrollment,
             start_date=self._extract_date(status.get("startDateStruct")),
             completion_date=self._extract_date(

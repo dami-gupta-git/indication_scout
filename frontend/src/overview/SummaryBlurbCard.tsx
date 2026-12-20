@@ -21,12 +21,14 @@ export function SummaryBlurbCard({
   blurb,
   trialStatus,
   literatureStatus,
+  developmentContext,
 }: {
   rank: number;
   disease: string;
   blurb: CandidateBlurb;
   trialStatus: string | null;
   literatureStatus: string | null;
+  developmentContext: string | null;
 }) {
   const rows = FIELDS.map(([key, label]) => [label, blurb[key].trim()] as const).filter(
     ([, value]) => value,
@@ -54,6 +56,12 @@ export function SummaryBlurbCard({
             <dd>
               <StatusBadge label={literatureStatus} />
             </dd>
+          </div>
+        )}
+        {developmentContext && (
+          <div className="blurb-row" key="Development context">
+            <dt>Development context</dt>
+            <dd>{developmentContext}</dd>
           </div>
         )}
         {rows.map(([label, value]) => (

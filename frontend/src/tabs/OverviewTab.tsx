@@ -1,12 +1,22 @@
 // Overview tab: narrative summary (per-candidate blurb cards), cross-disease
 // comparison grid, and candidate diseases with investigated markers.
 
-import type { SupervisorOutput } from "../types";
+import type { CandidateFindings, SupervisorOutput } from "../types";
 import { ComparisonGrid } from "../grid/ComparisonGrid";
 import { SummaryBlurbCard } from "../overview/SummaryBlurbCard";
 import { hasStructuredBlurb } from "../overview/blurb";
 import { extractSummaryFooter } from "../overview/summaryFooter";
 import { Markdown } from "../components/Markdown";
+import { mergeTrials, partitionTrials } from "./trialFilter";
+import { developmentContext } from "./sponsor";
+
+// Development context from the relevance-reviewed trials, the same set the Clinical Trials tab shows.
+function relevantDevelopmentContext(finding: CandidateFindings | undefined): string | null {
+  const ct = finding?.clinical_trials;
+  if (!ct) return null;
+  const all = mergeTrials(ct.search?.trials ?? [], ct.completed?.trials ?? [], ct.terminated?.trials ?? []);
+  return developmentContext(partitionTrials(all, ct.relevant_nct_ids ?? [], ct.contaminated_nct_ids ?? []).shown);
+}
 
 export function OverviewTab({
   result,
@@ -34,6 +44,7 @@ export function OverviewTab({
       blurb: x.blurb,
       trialStatus: findingByDisease.get(x.disease)?.clinical_trials?.status || null,
       literatureStatus: findingByDisease.get(x.disease)?.literature?.evidence_summary?.status || null,
+      developmentContext: relevantDevelopmentContext(findingByDisease.get(x.disease)),
     }));
   const footer = extractSummaryFooter(result.summary);
 
@@ -49,7 +60,7 @@ export function OverviewTab({
       {rankedBlurbs.length > 0 ? (
         <>
           <div className="blurb-cards">
-            {rankedBlurbs.map(({ rank, disease, blurb, trialStatus, literatureStatus }) => (
+            {rankedBlurbs.map(({ rank, disease, blurb, trialStatus, literatureStatus, developmentContext }) => (
               <SummaryBlurbCard
                 key={disease}
                 rank={rank}
@@ -57,6 +68,7 @@ export function OverviewTab({
                 blurb={blurb!}
                 trialStatus={trialStatus}
                 literatureStatus={literatureStatus}
+                developmentContext={developmentContext}
               />
             ))}
           </div>

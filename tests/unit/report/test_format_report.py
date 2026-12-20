@@ -32,6 +32,7 @@ from indication_scout.models.model_evidence_summary import (
 from indication_scout.report.format_report import (
     _fmt_clinical_trials,
     _fmt_literature,
+    _render_blurb,
     format_report,
 )
 
@@ -937,3 +938,79 @@ def test_fmt_literature_lists_mixed_papers_once_under_their_own_heading():
         "**Mixed (supporting on some outcomes, contradicting on others) PMIDs:** "
         "[33333333](https://pubmed.ncbi.nlm.nih.gov/33333333/)" in out
     )
+
+
+def test_fmt_clinical_trials_trial_lines_carry_sponsor_badge():
+    completed = Trial(
+        nct_id="NCT04567890",
+        title="Semaglutide in NASH",
+        phase="Phase 3",
+        overall_status="Completed",
+        sponsor_class="INDUSTRY",
+    )
+    terminated = Trial(
+        nct_id="NCT01112233",
+        title="Cardio Trial",
+        phase="Phase 2",
+        sponsor_class="OTHER",
+    )
+    out = ClinicalTrialsOutput(
+        completed=CompletedTrialsResult(total_count=1, trials=[completed]),
+        terminated=TerminatedTrialsResult(total_count=1, trials=[terminated]),
+        relevant_nct_ids=["NCT04567890", "NCT01112233"],
+    )
+    rendered = _fmt_clinical_trials(out)
+    assert (
+        "[NCT04567890](https://clinicaltrials.gov/study/NCT04567890) — Semaglutide in NASH (Phase 3, Completed, Industry)"
+        in rendered
+    )
+    assert (
+        "[NCT01112233](https://clinicaltrials.gov/study/NCT01112233) Cardio Trial (Phase 2, Academic)"
+        in rendered
+    )
+
+
+@pytest.mark.parametrize(
+    "classes, expected_row",
+    [
+        (
+            ["INDUSTRY", "OTHER", "INDUSTRY"],
+            "| **Development context** | Industry-sponsored (2 trials) |",
+        ),
+        (
+            ["OTHER", "NIH"],
+            "| **Development context** | No industry-sponsored trials identified |",
+        ),
+    ],
+)
+def test_render_blurb_development_context_counts_relevant_trials(classes, expected_row):
+    trials = [
+        Trial(nct_id=f"NCT0000000{i}", sponsor_class=c) for i, c in enumerate(classes)
+    ]
+    # An irrelevant industry trial must not be counted.
+    trials.append(Trial(nct_id="NCT09999999", sponsor_class="INDUSTRY"))
+    finding = CandidateFindings(
+        disease="NASH",
+        source="competitor",
+        clinical_trials=ClinicalTrialsOutput(
+            completed=CompletedTrialsResult(total_count=len(trials), trials=trials),
+            relevant_nct_ids=[t.nct_id for t in trials[:-1]],
+        ),
+        blurb=CandidateBlurb(stage="Phase 3"),
+    )
+    assert expected_row in _render_blurb(finding)
+
+
+def test_render_blurb_omits_development_context_without_sponsor_class():
+    finding = CandidateFindings(
+        disease="NASH",
+        source="competitor",
+        clinical_trials=ClinicalTrialsOutput(
+            completed=CompletedTrialsResult(
+                total_count=1, trials=[Trial(nct_id="NCT00000001")]
+            ),
+            relevant_nct_ids=["NCT00000001"],
+        ),
+        blurb=CandidateBlurb(stage="Phase 3"),
+    )
+    assert not any("Development context" in line for line in _render_blurb(finding))

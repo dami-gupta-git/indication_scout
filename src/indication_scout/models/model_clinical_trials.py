@@ -117,6 +117,8 @@ class Trial(BaseModel):
     interventions: list[Intervention] = []
     arm_groups: list[ArmGroup] = []
     sponsor: str = ""
+    # Registry class of the lead sponsor: "INDUSTRY", "NIH", "FED", "OTHER_GOV", "OTHER", "NETWORK", "UNKNOWN"; empty if absent.
+    sponsor_class: str = ""
     enrollment: int | None = None
     start_date: str | None = None
     completion_date: str | None = None

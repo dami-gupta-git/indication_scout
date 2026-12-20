@@ -233,6 +233,27 @@ def test_parse_trial_preserves_primary_outcome_description(tmp_path):
     assert trial.primary_outcomes[0].time_frame == "8 weeks"
 
 
+@pytest.mark.parametrize(
+    "lead_sponsor, expected_class",
+    [
+        ({"name": "Yale University", "class": "OTHER"}, "OTHER"),
+        ({"name": "Novo Nordisk A/S", "class": "INDUSTRY"}, "INDUSTRY"),
+        ({"name": "Sponsor"}, ""),
+    ],
+)
+def test_parse_trial_sponsor_class(tmp_path, lead_sponsor, expected_class):
+    """The lead sponsor's registry class is kept verbatim; empty when the record omits it."""
+    study = _study_with_dates(primary="2030-12", overall=None)
+    study["protocolSection"]["sponsorCollaboratorsModule"] = {
+        "leadSponsor": lead_sponsor
+    }
+
+    trial = ClinicalTrialsClient(cache_dir=tmp_path)._parse_trial(study)
+
+    assert trial.sponsor == lead_sponsor["name"]
+    assert trial.sponsor_class == expected_class
+
+
 def _study_with_dates(
     primary: str | None, overall: str | None, tmp_status: dict | None = None
 ) -> dict:

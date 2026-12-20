@@ -881,3 +881,13 @@ LITERATURE_STATUS_DIRECTION: dict[str, str] = {
     "contradicts": "against",
 }
 LITERATURE_STATUS_ANIMAL_SUFFIX: str = " · animal only"
+
+# Short sponsor badge per ClinicalTrials.gov lead-sponsor class. NETWORK, UNKNOWN and a missing class get no badge.
+# Mirrored in frontend/src/tabs/sponsor.ts.
+SPONSOR_CLASS_BADGE: dict[str, str] = {
+    "INDUSTRY": "Industry",
+    "NIH": "Gov",
+    "FED": "Gov",
+    "OTHER_GOV": "Gov",
+    "OTHER": "Academic",
+}
