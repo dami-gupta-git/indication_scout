@@ -13,6 +13,7 @@ OK = @printf '    %s: PASSED\n'
 
 install:
 	pip install -e ".[dev]"
+	git config core.hooksPath .githooks
 
 lint:
 	$(START) "lint"

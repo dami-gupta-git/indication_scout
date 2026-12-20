@@ -1,0 +1,18 @@
+#!/bin/sh
+# Run CI's black and ruff checks on the staged Python files under src/ and tests/; abort the commit if either fails.
+
+files=$(git diff --cached --name-only --diff-filter=ACMR -- 'src/*.py' 'tests/*.py')
+[ -z "$files" ] && exit 0
+
+# Prefer the project venv so the hook works without an activated shell.
+bin=".venv/bin"
+[ -x "$bin/black" ] || bin=$(dirname "$(command -v black)")
+
+status=0
+echo "$files" | xargs "$bin/black" --check || status=1
+echo "$files" | xargs "$bin/ruff" check --quiet || status=1
+
+if [ $status -ne 0 ]; then
+  echo "pre-commit: formatting or lint failed. Run 'make format' and 'make lint-fix', then re-stage." >&2
+fi
+exit $status
