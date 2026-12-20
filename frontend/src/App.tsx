@@ -21,7 +21,7 @@ const SCOPE_NOTE = (
   <>
     Candidates are new REPURPOSING opportunities found through the drug's known molecular targets.
     <br />
-    Approved uses and off-target indications are out of scope. This is a proof of concept; results are illustrative.
+    Approved uses and off-target indications are out of scope. Combination drugs are not well supported. This is a proof of concept; results are illustrative.
   </>
 );
 
@@ -107,6 +107,7 @@ export function App() {
           Not for clinical use; for research purposes only
         </p>
         <div className="poc-banner poc-banner-side">Proof of Concept</div>
+        {config?.demo_mode && <div className="poc-banner poc-banner-side demo-banner">Demo</div>}
         {config === null ? null : config.demo_mode ? (
           <form
             className="demo-picker"
@@ -246,6 +247,7 @@ export function App() {
 
       <main className="main">
         <div className="poc-banner poc-banner-main">Proof of Concept</div>
+        {config?.demo_mode && <div className="poc-banner poc-banner-main demo-banner">Demo</div>}
         {state.status === "idle" && <LandingHero demoMode={config?.demo_mode ?? false} />}
         {busy && <LoadingState drug={drug} progress={state.data?.progress ?? []} />}
         <StatusBanner status={state.status} error={state.error} />

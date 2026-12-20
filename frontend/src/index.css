@@ -51,6 +51,11 @@ body {
   margin: 0 0 1rem;
 }
 
+/* Demo-mode label shown under the PoC banner. */
+.demo-banner {
+  background: #c99aa8;
+}
+
 /* Desktop: show the main-panel banner, hide the sidebar one. Mobile flips this
    (see the mobile media block). */
 .poc-banner-side {
