@@ -8,7 +8,12 @@
       "Bash(git -C /Users/dgupta/code/portfolio/IndicationScout/indication_scout add -f .claude/)",
       "Bash(*)",
       "Edit(*)",
-      "Write(*)"
+      "Write(*)",
+      "mcp__opentargets__resolve",
+      "mcp__claude_ai_Clinical_Trials__search_trials",
+      "mcp__railway__list_projects",
+      "mcp__railway__get_service_config",
+      "mcp__claude_ai_Gmail__search_threads"
     ],
     "additionalDirectories": [
       "/Users/dgupta/code/portfolio/IndicationScout/indication_scout/.claude/skills"
