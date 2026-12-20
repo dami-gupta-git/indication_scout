@@ -565,7 +565,9 @@ def test_structured_result_round_trips_through_post_and_get(client, fresh_store)
 @pytest.fixture
 def demo_mode_on():
     settings = get_settings().model_copy(update={"demo_mode": True})
-    with patch("indication_scout.api.routes.analyses.get_settings", return_value=settings):
+    with patch(
+        "indication_scout.api.routes.analyses.get_settings", return_value=settings
+    ):
         yield
 
 
