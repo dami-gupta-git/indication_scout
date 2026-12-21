@@ -9,8 +9,16 @@ function send(body: Record<string, unknown>): void {
   void fetch(ENDPOINT, { method: "POST", body: blob, keepalive: true }).catch(() => undefined);
 }
 
+const visitId = crypto.randomUUID();
+
+// Reports which drug report, tab and disease the visitor has open.
+export function reportView(drug: string, tab: string, disease: string | null): void {
+  const blob = new Blob([JSON.stringify({ visit_id: visitId, drug, tab, disease })], { type: "application/json" });
+  if (navigator.sendBeacon && navigator.sendBeacon("/api/views", blob)) return;
+  void fetch("/api/views", { method: "POST", body: blob, keepalive: true }).catch(() => undefined);
+}
+
 export function startVisitReport(): void {
-  const visitId = crypto.randomUUID();
   const startedAt = performance.now();
   let visibleSince: number | null = document.visibilityState === "visible" ? startedAt : null;
   let visibleMs = 0;

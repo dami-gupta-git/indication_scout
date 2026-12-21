@@ -61,6 +61,37 @@ def test_report_visit_rejects_unknown_phase(client):
     assert resp.status_code == 422
 
 
+def test_report_view_logs_drug_tab_and_disease(client, caplog):
+    body = {
+        "visit_id": "v-1",
+        "drug": "metformin",
+        "tab": "Mechanism",
+        "disease": "colorectal cancer",
+    }
+    with caplog.at_level(logging.INFO):
+        resp = client.post("/api/views", json=body)
+
+    assert resp.status_code == 204
+    records = _records(caplog, "http.view_report")
+    assert len(records) == 1
+    assert records[0].view_report == body
+
+
+def test_report_view_without_disease_logs_none(client, caplog):
+    body = {"visit_id": "v-1", "drug": "metformin", "tab": "Overview"}
+    with caplog.at_level(logging.INFO):
+        client.post("/api/views", json=body)
+
+    records = _records(caplog, "http.view_report")
+    assert records[0].view_report == {**body, "disease": None}
+
+
+def test_report_view_rejects_missing_tab(client):
+    resp = client.post("/api/views", json={"visit_id": "v-1", "drug": "metformin"})
+
+    assert resp.status_code == 422
+
+
 def test_page_load_logs_page_view_headers(client, caplog):
     headers = {
         "user-agent": "Mozilla/5.0 Test",

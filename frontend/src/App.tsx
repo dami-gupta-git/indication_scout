@@ -6,6 +6,7 @@ import { useAnalysis } from "./useAnalysis";
 import { getAppConfig, getReportMarkdown, getExampleReportMarkdown, getExample } from "./api";
 import type { AppConfig, SupervisorOutput } from "./types";
 import { OverviewTab } from "./tabs/OverviewTab";
+import { reportView } from "./visitReport";
 import { MechanismTab } from "./tabs/MechanismTab";
 import { ClinicalTrialsTab } from "./tabs/ClinicalTrialsTab";
 import { LiteratureTab } from "./tabs/LiteratureTab";
@@ -38,6 +39,11 @@ export function App() {
       .then(setConfig)
       .catch(() => setConfig({ demo_mode: false, demo_drugs: [] }));
   }, []);
+
+  const viewedDrug = result?.drug_name ?? null;
+  useEffect(() => {
+    if (viewedDrug) reportView(viewedDrug, tab, focusDisease);
+  }, [viewedDrug, tab, focusDisease]);
 
   const busy = state.status === "pending" || state.status === "running";
   const result = state.data?.result ?? null;

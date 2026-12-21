@@ -40,3 +40,22 @@ class VisitReport(BaseModel):
             if values.get(field_name) is None and field_info.default is not None:
                 values[field_name] = field_info.default
         return values
+
+
+class ViewReport(BaseModel):
+    """Which report tab, and which disease within it, a visitor has open."""
+
+    visit_id: str = Field(max_length=VISIT_REPORT_MAX_STR_LEN)
+    drug: str = Field(max_length=VISIT_REPORT_MAX_STR_LEN)
+    tab: str = Field(max_length=VISIT_REPORT_MAX_STR_LEN)
+    disease: str | None = Field(default=None, max_length=VISIT_REPORT_MAX_STR_LEN)
+
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_nones(cls, values: Any) -> Any:
+        if not isinstance(values, dict):
+            return values
+        for field_name, field_info in cls.model_fields.items():
+            if values.get(field_name) is None and field_info.default is not None:
+                values[field_name] = field_info.default
+        return values

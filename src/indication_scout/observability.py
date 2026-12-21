@@ -29,6 +29,7 @@ _EXTRA_FIELDS = (
     "dependency",
     "page_view",
     "visit_report",
+    "view_report",
 )
 
 
