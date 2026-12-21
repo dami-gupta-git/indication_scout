@@ -2386,6 +2386,81 @@ async def test_mesh_resolved_once_per_candidate(mesh_result):
     assert run_ct.await_args.kwargs["research_codes"] == ["ro-452317"]
 
 
+async def test_fanout_writes_trial_summary_after_both_agents_with_literature():
+    """In the fan-out the trial summary is written once per pair, after the literature agent has returned, and is handed
+    that pair's evidence summary."""
+    tool, closure = _tools_and_closure(
+        "investigate_top_candidates", date_before=date(2020, 1, 1)
+    )
+    card = _disease("breast cancer")
+    closure["allowed_diseases"].cell_contents[card.name] = card
+    closure["find_candidates_done"].cell_contents.set()
+    closure["analyze_mechanism_done"].cell_contents.set()
+    entry = closure["_ensure_drug_entry"].cell_contents("metformin")
+    entry["chembl_id"] = "CHEMBL1431"
+    entry["drug_profile"] = DrugProfile(chembl_id=entry["chembl_id"])
+    entry["first_approval"] = 1994
+
+    events: list[str] = []
+    evidence = EvidenceSummary(negative_trial_reports={"NCT01101438": ["35608580"]})
+    trials_output = ClinicalTrialsOutput()
+
+    async def run_literature(*args, **kwargs):
+        # Yield so the trials agent finishes first and has to wait for this leg.
+        for _ in range(5):
+            await asyncio.sleep(0)
+        events.append("literature")
+        return LiteratureOutput(evidence_summary=evidence)
+
+    async def run_trials(*args, **kwargs):
+        events.append("trials")
+        return trials_output
+
+    async def write_summary(*args, **kwargs):
+        events.append("summary")
+
+    write_summary_mock = AsyncMock(side_effect=write_summary)
+    with (
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.resolve_mesh_id",
+            new=AsyncMock(return_value=("D001943", "Breast Neoplasms", "label")),
+        ),
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.random.uniform",
+            return_value=0.0,
+        ),
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.build_literature_agent",
+            return_value=MagicMock(),
+        ),
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.build_clinical_trials_agent",
+            return_value=MagicMock(),
+        ),
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.run_literature_agent",
+            new=run_literature,
+        ),
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.run_clinical_trials_agent",
+            new=run_trials,
+        ),
+        patch(
+            "indication_scout.agents.supervisor.supervisor_tools.write_trial_summary",
+            new=write_summary_mock,
+        ),
+    ):
+        _, artifacts = await tool.coroutine("metformin")
+
+    assert [artifact["internal_id"] for artifact in artifacts] == [card.internal_id]
+    assert events == ["trials", "literature", "summary"]
+    write_summary_mock.assert_awaited_once()
+    assert write_summary_mock.await_args.args == (trials_output, evidence)
+    assert write_summary_mock.await_args.kwargs["drug"] == "metformin"
+    assert write_summary_mock.await_args.kwargs["indication"] == "breast cancer"
+    assert write_summary_mock.await_args.kwargs["first_approval"] == 1994
+
+
 @pytest.mark.parametrize(
     "missing_name", [None, "disease e"], ids=["complete", "missing"]
 )

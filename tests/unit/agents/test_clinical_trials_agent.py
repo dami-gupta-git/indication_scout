@@ -211,21 +211,16 @@ APPROVAL = ApprovalCheck(
 
 @pytest.fixture(autouse=True)
 def _stub_post_loop_judgments(monkeypatch):
-    """Keep these output-assembly unit tests OFFLINE. The post-loop judge_dev_stage /
-    judge_ct_summary calls hit the live LLM whenever a relevant trial exists (a search-set
-    trial counts); stub both to fixed values so no test reaches the network. The dedicated
-    synthesis test overrides these to assert the wiring."""
+    """Keep these output-assembly unit tests OFFLINE. The post-loop judge_dev_stage call hits
+    the live LLM whenever a relevant trial exists (a search-set trial counts); stub it to a
+    fixed value so no test reaches the network."""
     from indication_scout.agents.clinical_trials import clinical_trials_agent as cta
     from indication_scout.services.dev_stage import StageJudgment
 
     async def _stage(trials, cache_dir, **kw):
         return StageJudgment(tier="untested", active_programs="None active")
 
-    async def _summary(trials, **kw):
-        return None
-
     monkeypatch.setattr(cta, "judge_dev_stage", _stage)
-    monkeypatch.setattr(cta, "judge_ct_summary", _summary)
     _set_relevance(monkeypatch, {})
 
 
@@ -263,9 +258,8 @@ def _make_agent(messages: list) -> MagicMock:
 def _tool_msg(name: str, artifact) -> ToolMessage:
     # finalize_analysis returns a FinalizeClinicalTrialsArtifact (relevance split only — no
     # prose). Accept a string call-site arg as the relevance_reasoning so existing call sites
-    # keep working; they no longer carry a summary (the prose is authored post-loop by
-    # judge_ct_summary). With no verdicts the relevant set is empty, so judge_ct_summary is
-    # never reached and output.summary stays "".
+    # keep working; they no longer carry a summary (the prose is written after the agent by
+    # services.clinical_trials_summary.write_trial_summary), so output.summary stays "".
     if name == "finalize_analysis" and isinstance(artifact, str):
         artifact = FinalizeClinicalTrialsArtifact()
     return ToolMessage(
@@ -333,7 +327,7 @@ async def test_run_clinical_trials_agent_whitespace_path():
     assert output.completed is None
     assert output.approval is None
 
-    # summary: no relevant verdicts → judge_ct_summary not reached → prose stays empty
+    # the agent writes no summary
     assert output.summary == ""
 
 
@@ -436,22 +430,21 @@ async def test_run_clinical_trials_agent_active_trials_path():
     assert output.landscape.total_trial_count == 30
 
     assert output.terminated is None
-    # no relevant verdicts → judge_ct_summary not reached → prose stays empty
+    # the agent writes no summary
     assert output.summary == ""
 
 
 # ------------------------------------------------------------------
-# Summary + closure: authored post-loop by judge_ct_summary, fed the resolved dev_stage
+# Stage is resolved by the agent; summary + closure are written afterwards
 # ------------------------------------------------------------------
 
 
-async def test_run_clinical_trials_agent_summary_from_ct_summary_synthesis(monkeypatch):
-    """With a RELEVANT completed trial, the post-loop judge_ct_summary call authors the prose
-    and the typed closure, which flow into output.summary / output.closure. judge_dev_stage and
-    judge_ct_summary are mocked (this is output-assembly wiring, not the LLM judgment).
-    """
+async def test_run_clinical_trials_agent_resolves_stage_and_writes_no_summary(
+    monkeypatch,
+):
+    """With a relevant completed trial the agent resolves the stage and leaves the prose and closure unwritten."""
     from indication_scout.agents.clinical_trials import clinical_trials_agent as cta
-    from indication_scout.services.clinical_trials_summary import CTSummary
+    from indication_scout.services import clinical_trials_summary
     from indication_scout.services.dev_stage import StageJudgment
 
     _set_relevance(monkeypatch, {"NCT04111111": "relevant"})
@@ -464,31 +457,24 @@ async def test_run_clinical_trials_agent_summary_from_ct_summary_synthesis(monke
     ]
     agent = _make_agent(messages)
 
-    captured: dict = {}
-
     async def _fake_dev_stage(trials, cache_dir, **kw):
         return StageJudgment(tier="completed_phase3", active_programs="None active")
 
-    async def _fake_ct_summary(trials, *, stage, active_programs, first_approval, **kw):
-        captured["stage"] = stage
-        captured["trials"] = [t.nct_id for t in trials]
-        return CTSummary(
-            prose="A completed Phase 3 (NCT04111111) is on record.",
-            closure="live",
-            closure_reason="no negative readout",
-        )
+    async def _no_summary(*args, **kw):
+        raise AssertionError("the agent must not write the trial summary")
 
     monkeypatch.setattr(cta, "judge_dev_stage", _fake_dev_stage)
-    monkeypatch.setattr(cta, "judge_ct_summary", _fake_ct_summary)
+    monkeypatch.setattr(clinical_trials_summary, "judge_ct_summary", _no_summary)
 
     output = await run_clinical_trials_agent(agent, "somedrug", "huntingtons")
 
-    # The synthesis call was fed the RESOLVED stage phrase and the relevant trial.
-    assert captured["stage"] == "Phase 3 completed for this indication"
-    assert captured["trials"] == ["NCT04111111"]
-    assert output.summary == "A completed Phase 3 (NCT04111111) is on record."
-    assert output.closure == "live"
-    assert output.closure_reason == "no negative readout"
+    assert output.relevant_nct_ids == ["NCT04111111"]
+    assert output.signals.dev_stage == "completed_phase3"
+    assert output.signals.active_programs == "None active"
+    assert output.summary == ""
+    assert output.closure == "unknown"
+    assert output.closure_reason == ""
+    assert output.literature_links is None
 
 
 async def test_run_clinical_trials_agent_keeps_combination_only_trials_apart(
@@ -564,7 +550,7 @@ async def test_run_clinical_trials_agent_approval_path():
         "wegovy",
         "rybelsus",
     ]
-    # no relevant verdicts → judge_ct_summary not reached → prose stays empty
+    # the agent writes no summary
     assert output.summary == ""
 
 

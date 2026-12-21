@@ -166,6 +166,16 @@ export const TRIAL_EXCLUSION_REASONS = [
 ] as const;
 export type TrialExclusionReason = (typeof TRIAL_EXCLUSION_REASONS)[number];
 
+// Matches between a pair's graded papers and its trials, each keyed by NCT number with the PMIDs behind it.
+export interface TrialLiteratureLinks {
+  // Relevant trials whose own primary paper reports a negative result for this drug in this indication.
+  negative_results: Record<string, string[]>;
+  // Trials the relevance checks excluded although a relevant graded paper reports them.
+  excluded_with_paper: Record<string, string[]>;
+  // Trials a relevant graded paper names that the registry search never returned.
+  not_returned: Record<string, string[]>;
+}
+
 export interface ClinicalTrialsOutput {
   search: SearchTrialsResult | null;
   completed: CompletedTrialsResult | null;
@@ -183,6 +193,8 @@ export interface ClinicalTrialsOutput {
   // Rule-built trial-status label from the development stage and closure (e.g. "Phase 3 active"); "" when there is
   // no trial signal. Absent on results saved before the label existed.
   status?: string;
+  // Null when the trial summary was written without the literature result; absent on results saved before the field.
+  literature_links?: TrialLiteratureLinks | null;
 }
 
 // ----- Literature -----

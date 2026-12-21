@@ -17,6 +17,7 @@ from indication_scout.models.model_clinical_trials import (
     TerminatedTrialsResult,
     TrialCheck,
     TrialExclusionReason,
+    TrialLiteratureLinks,
 )
 
 
@@ -201,6 +202,14 @@ class ClinicalTrialsOutput(BaseModel):
         description=(
             "Deterministic trial facts (highest phase, completed Phase 3, relevant "
             "Phase 3 terminated for cause) computed from RELEVANT trials only."
+        ),
+    )
+
+    literature_links: TrialLiteratureLinks | None = Field(
+        default=None,
+        description=(
+            "Matches between the pair's graded papers and its trials. None when the trial summary was written "
+            "without the literature result."
         ),
     )
 

@@ -30,6 +30,7 @@ from indication_scout.constants import DEFAULT_CACHE_DIR
 from indication_scout.db.session import make_session_factory
 from indication_scout.helpers.drug_helpers import normalize_drug_name
 from indication_scout.report.format_report import format_report
+from indication_scout.services.clinical_trials_summary import write_trial_summary
 from indication_scout.services.cost_tracking import (
     CostTrackingCallback,
     candidate_cost_scope,
@@ -280,6 +281,17 @@ async def run_pair_analysis(
         mechanism, literature, clinical_trials = await asyncio.gather(
             _run_mechanism(), _run_literature(), _run_clinical_trials(ct_approval_label)
         )
+        # Written after both agents so the trial summary can state a trial's reported negative result.
+        if clinical_trials is not None:
+            with candidate_cost_scope(disease_name):
+                await write_trial_summary(
+                    clinical_trials,
+                    literature.evidence_summary if literature else None,
+                    drug=intake.aliases[0] if intake.aliases else drug,
+                    indication=disease_name,
+                    first_approval=intake.first_approval,
+                    cache_dir=svc.cache_dir,
+                )
 
         # Build the per-candidate blurb the report card renders. Replicates finalize_supervisor's enrich pass for a single
         # pair: the deterministic fields (stage / active_programs / literature) come straight from the trial signals and the

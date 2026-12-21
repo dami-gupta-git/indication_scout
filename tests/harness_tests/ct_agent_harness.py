@@ -19,6 +19,8 @@ from indication_scout.agents.clinical_trials.clinical_trials_agent import (
     run_clinical_trials_agent,
 )
 from indication_scout.config import get_settings
+from indication_scout.constants import DEFAULT_CACHE_DIR
+from indication_scout.services.clinical_trials_summary import write_trial_summary
 
 logger = logging.getLogger("ct_agent_harness")
 
@@ -118,6 +120,15 @@ async def _run_one(drug: str, disease: str, first_approval: int | None) -> None:
     agent2 = build_clinical_trials_agent(llm=llm)
     output = await run_clinical_trials_agent(
         agent2, drug, disease, first_approval=first_approval
+    )
+    # No literature run here, so the summary is written without reported results.
+    await write_trial_summary(
+        output,
+        None,
+        drug=drug,
+        indication=disease,
+        first_approval=first_approval,
+        cache_dir=DEFAULT_CACHE_DIR,
     )
     _dump_decision(output)
 

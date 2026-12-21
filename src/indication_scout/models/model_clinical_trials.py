@@ -324,3 +324,23 @@ class ApprovalCheck(BaseModel):
                 "ApprovalCheck: is_approved requires label_found, not inconclusive, and a matched_indication"
             )
         return self
+
+
+class TrialLiteratureLinks(BaseModel):
+    """Matches between a pair's graded papers and its registry trials, each map keyed by NCT number with the PMIDs behind
+    it. Built in code by services.trial_literature_links."""
+
+    # Relevant trials whose own primary paper reports a negative result for this drug in this indication.
+    negative_results: dict[str, list[str]] = {}
+    # Trials the relevance checks excluded although a relevant graded paper reports them.
+    excluded_with_paper: dict[str, list[str]] = {}
+    # Trials a relevant graded paper names that the registry search never returned.
+    not_returned: dict[str, list[str]] = {}
+
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_nones(cls, values: dict) -> dict:
+        for field_name, field_info in cls.model_fields.items():
+            if values.get(field_name) is None and field_info.default is not None:
+                values[field_name] = field_info.default
+        return values

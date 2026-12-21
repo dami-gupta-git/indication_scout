@@ -7,7 +7,7 @@ import type {
   SupervisorOutput,
 } from "../types";
 import { TRIAL_EXCLUSION_REASONS } from "../types";
-import { NctLink } from "../components/links";
+import { NctLink, PmidLink } from "../components/links";
 import { TrialsTable } from "../tables/TrialsTable";
 import { CompetitorsTable } from "../tables/CompetitorsTable";
 import { StatusDonut } from "../charts/StatusDonut";
@@ -16,6 +16,7 @@ import { Markdown } from "../components/Markdown";
 import { StatusBadge } from "../components/Badge";
 import { phaseSlices, statusSlices } from "../charts/chartData";
 import { mergeTrials, partitionTrials } from "./trialFilter";
+import { linkEntries } from "./trialResults";
 
 export function ClinicalTrialsTab({
   result,
@@ -129,6 +130,7 @@ function TrialsBody({ finding }: { finding: CandidateFindings }) {
               />
               <TrialsTable
                 trials={split.shown}
+                negativeResults={ct.literature_links?.negative_results}
                 phase={phaseFilter}
                 onPhaseChange={setPhaseFilter}
               />
@@ -141,6 +143,15 @@ function TrialsBody({ finding }: { finding: CandidateFindings }) {
               <CompetitorsTable competitors={ct.landscape.competitors} />
             </>
           )}
+
+          <TrialPaperList
+            title="A paper was counted as evidence but its trial was excluded"
+            rows={linkEntries(ct.literature_links?.excluded_with_paper)}
+          />
+          <TrialPaperList
+            title="A paper names a trial the registry search did not return"
+            rows={linkEntries(ct.literature_links?.not_returned)}
+          />
 
           {failedChecks.length > 0 && (
             <details className="excluded-trials section-divider">
@@ -172,6 +183,31 @@ function TrialsBody({ finding }: { finding: CandidateFindings }) {
         </>
       )}
     </div>
+  );
+}
+
+// One disagreement between the literature and the trial records: each trial with the papers matched to it.
+function TrialPaperList({ title, rows }: { title: string; rows: [string, string[]][] }) {
+  if (rows.length === 0) return null;
+  return (
+    <details className="excluded-trials section-divider">
+      <summary>
+        {title} ({rows.length})
+      </summary>
+      <ul>
+        {rows.map(([nctId, pmids]) => (
+          <li key={nctId}>
+            <NctLink nctId={nctId} /> —{" "}
+            {pmids.map((pmid, i) => (
+              <span key={pmid}>
+                {i > 0 && ", "}
+                <PmidLink pmid={pmid} />
+              </span>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

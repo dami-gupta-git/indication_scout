@@ -3,7 +3,12 @@
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from indication_scout.agents.clinical_trials.clinical_trials_output import (
+    ClinicalTrialsOutput,
+)
+from indication_scout.agents.literature.literature_output import LiteratureOutput
 from indication_scout.config import get_settings
+from indication_scout.models.model_evidence_summary import EvidenceSummary
 from indication_scout.services import analysis_runner
 
 
@@ -97,13 +102,26 @@ async def test_pair_analysis_resolves_the_approval_verdict_before_the_sub_agents
 
     run_kwargs: dict[str, dict] = {}
 
+    trials_output = ClinicalTrialsOutput()
+    evidence = EvidenceSummary(negative_trial_reports={"NCT00000001": ["11111111"]})
+    agent_outputs = {
+        "mechanism": None,
+        "literature": LiteratureOutput(evidence_summary=evidence),
+        "trials": trials_output,
+    }
+
     def agent_runner(name: str):
         async def run(*args, **kwargs):
             events.append(name)
             run_kwargs[name] = kwargs
-            return None
+            return agent_outputs[name]
 
         return run
+
+    async def write_summary(*args, **kwargs):
+        events.append("summary")
+
+    write_summary_mock = AsyncMock(side_effect=write_summary)
 
     intake = DrugIntake(
         chembl_id="CHEMBL1",
@@ -163,11 +181,19 @@ async def test_pair_analysis_resolves_the_approval_verdict_before_the_sub_agents
             analysis_runner, "attach_mechanism_graph", new=AsyncMock(return_value=None)
         ),
         patch.object(analysis_runner, "format_report", return_value="report"),
+        patch.object(analysis_runner, "write_trial_summary", new=write_summary_mock),
     ):
         output, report = await analysis_runner.run_pair_analysis("drugx", "disease x")
 
     assert events[:2] == ["mapping", "mesh:disease x"]
-    assert set(events[2:]) == {"mechanism", "literature", "trials"}
+    assert set(events[2:5]) == {"mechanism", "literature", "trials"}
+    # The trial summary is written once, after both agents, with the literature result.
+    assert events[5:] == ["summary"]
+    write_summary_mock.assert_awaited_once()
+    assert write_summary_mock.await_args.args == (trials_output, evidence)
+    assert write_summary_mock.await_args.kwargs["drug"] == "drugx"
+    assert write_summary_mock.await_args.kwargs["indication"] == "disease x"
+    assert write_summary_mock.await_args.kwargs["first_approval"] is None
     assert output.disease_findings[0].approval_relationship == "none"
     assert report == "report"
     # The trials tool receives the pair's verdict from the same mapping call.

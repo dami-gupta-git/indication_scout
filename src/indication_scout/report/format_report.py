@@ -24,6 +24,7 @@ from indication_scout.services.dev_stage import dev_stage_phrase
 # (non-contaminated) list exceeds this, the body shows the first N and discloses the
 # truncation so the rendered count can't read as the full list.
 _TRIAL_RENDER_CAP = 10
+_NEGATIVE_RESULT_LABEL = "negative result reported for this drug"
 
 
 def _sponsor_badge(trial: Trial) -> str:
@@ -181,6 +182,18 @@ def _fmt_literature(lit: LiteratureOutput) -> str:
     return "\n".join(lines)
 
 
+def _pmid_links(pmids: list[str]) -> str:
+    return ", ".join(f"[{p}](https://pubmed.ncbi.nlm.nih.gov/{p}/)" for p in pmids)
+
+
+def _trial_paper_lines(links: dict[str, list[str]]) -> list[str]:
+    """One bullet per trial: its linked NCT number and the linked PMIDs matched to it."""
+    return [
+        f"- [{nct}](https://clinicaltrials.gov/study/{nct}) — PMID {_pmid_links(pmids)}"
+        for nct, pmids in sorted(links.items())
+    ]
+
+
 def _fmt_clinical_trials(
     ct: ClinicalTrialsOutput,
     indication: str = "",
@@ -201,7 +214,12 @@ def _fmt_clinical_trials(
         lines.append(f"**Development stage:** {stage_line}")
 
     if ct.summary:
-        lines.append(ct.summary)
+        lines.append(_linkify_pmids(ct.summary))
+
+    # One list for every labelled trial: the rows below show only completed and terminated trials, up to a cap.
+    if ct.literature_links is not None and ct.literature_links.negative_results:
+        lines.append(f"\n**{_NEGATIVE_RESULT_LABEL.capitalize()}:**")
+        lines.extend(_trial_paper_lines(ct.literature_links.negative_results))
 
     # Excluded trials grouped by the check that excluded them, in TrialExclusionReason order. A payload saved before the
     # reasons were recorded has none; its excluded trials are listed as such, not given a reason.
@@ -380,6 +398,19 @@ def _fmt_clinical_trials(
                     f"trial(s) not listed (showing first {_TRIAL_RENDER_CAP} of "
                     f"{len(shown)})._"
                 )
+
+    if ct.literature_links is not None and (
+        ct.literature_links.excluded_with_paper or ct.literature_links.not_returned
+    ):
+        lines.append("\n**Where the literature and the trial records disagree:**")
+        if ct.literature_links.excluded_with_paper:
+            lines.append(
+                "_A paper was counted as evidence but its trial was excluded:_"
+            )
+            lines.extend(_trial_paper_lines(ct.literature_links.excluded_with_paper))
+        if ct.literature_links.not_returned:
+            lines.append("_A paper names a trial the registry search did not return:_")
+            lines.extend(_trial_paper_lines(ct.literature_links.not_returned))
 
     if not lines:
         lines.append("_No clinical trials data available._")

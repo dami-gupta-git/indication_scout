@@ -19,6 +19,8 @@ from indication_scout.agents.clinical_trials.clinical_trials_agent import (
 from indication_scout.agents.clinical_trials.clinical_trials_output import (
     ClinicalTrialsOutput,
 )
+from indication_scout.constants import DEFAULT_CACHE_DIR
+from indication_scout.services.clinical_trials_summary import write_trial_summary
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +82,15 @@ async def test_riluzole_als_clinical_trials_agent(clinical_trials_agent):
     - summary: non-empty and contains expected content
     """
     output = await run_clinical_trials_agent(clinical_trials_agent, "riluzole", "ALS")
+    # The agent no longer writes the trial summary; no literature run here, so it carries no reported results.
+    await write_trial_summary(
+        output,
+        None,
+        drug="riluzole",
+        indication="ALS",
+        first_approval=None,
+        cache_dir=DEFAULT_CACHE_DIR,
+    )
 
     assert isinstance(output, ClinicalTrialsOutput)
 
@@ -94,10 +105,12 @@ async def test_riluzole_als_clinical_trials_agent(clinical_trials_agent):
     assert by_status.get("ACTIVE_NOT_RECRUITING", 0) >= 0
     assert by_status.get("WITHDRAWN", 0) >= 1
     assert by_status.get("UNKNOWN", 0) >= 1
-    # Top-50 cap not hit (38 < 50), so all 38 are shown.
-    assert len(output.search.trials) == 38
+    # Top-50 cap not hit (38 < 50). The fetch drops NCT00560287, whose only interventions are devices (non-invasive
+    # ventilation), so 37 of the 38 registry matches are shown.
+    assert len(output.search.trials) == 37
     found_nct_ids = {t.nct_id for t in output.search.trials}
     assert _EXPECTED_NCT_IDS.issubset(found_nct_ids)
+    assert "NCT00560287" not in found_nct_ids
 
     # Spot-check the highest-enrollment trial in detail.
     ck_trial = next(t for t in output.search.trials if t.nct_id == "NCT01709149")

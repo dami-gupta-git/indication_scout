@@ -21,8 +21,10 @@ from indication_scout.agents.clinical_trials.clinical_trials_agent import (
 from indication_scout.agents.clinical_trials.clinical_trials_output import (
     ClinicalTrialsOutput,
 )
+from indication_scout.constants import DEFAULT_CACHE_DIR
 from indication_scout.helpers.drug_helpers import seed_drug_intake
 from indication_scout.services.approval_check import get_fda_approved_disease_mapping
+from indication_scout.services.clinical_trials_summary import write_trial_summary
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +83,15 @@ async def test_approved_pair_semaglutide_t2dm(clinical_trials_agent):
     output = await run_clinical_trials_agent(
         clinical_trials_agent, "semaglutide", "type 2 diabetes mellitus"
     )
+    # The agent no longer writes the trial summary; no literature run here, so it carries no reported results.
+    await write_trial_summary(
+        output,
+        None,
+        drug="semaglutide",
+        indication="type 2 diabetes mellitus",
+        first_approval=None,
+        cache_dir=DEFAULT_CACHE_DIR,
+    )
 
     assert isinstance(output, ClinicalTrialsOutput)
 
@@ -125,6 +136,15 @@ async def test_no_label_atabecestat_alzheimer(clinical_trials_agent_live):
     output = await run_clinical_trials_agent(
         clinical_trials_agent_live, "atabecestat", "Alzheimer Disease"
     )
+    # The agent no longer writes the trial summary; no literature run here, so it carries no reported results.
+    await write_trial_summary(
+        output,
+        None,
+        drug="atabecestat",
+        indication="Alzheimer Disease",
+        first_approval=None,
+        cache_dir=DEFAULT_CACHE_DIR,
+    )
 
     assert isinstance(output, ClinicalTrialsOutput)
 
@@ -166,6 +186,15 @@ async def test_confirmed_failure_count_scaled_atorvastatin_alzheimer(
     """
     output = await run_clinical_trials_agent(
         clinical_trials_agent, "atorvastatin", "Alzheimer Disease"
+    )
+    # The agent no longer writes the trial summary; no literature run here, so it carries no reported results.
+    await write_trial_summary(
+        output,
+        None,
+        drug="atorvastatin",
+        indication="Alzheimer Disease",
+        first_approval=None,
+        cache_dir=DEFAULT_CACHE_DIR,
     )
 
     assert isinstance(output, ClinicalTrialsOutput)

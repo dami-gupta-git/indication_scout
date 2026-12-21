@@ -246,6 +246,17 @@ def nct_ids(result: "AbstractResult") -> frozenset[str]:
     )
 
 
+def graded_nct_ids(grade: PmidJudgment) -> list[str]:
+    """ClinicalTrials.gov numbers a paper's grade names, normalized to NCT plus eight digits, in order, deduplicated."""
+    found: list[str] = []
+    for trial in grade.trials:
+        for registry_id in trial.registry_ids:
+            match = _NCT_PATTERN.fullmatch(registry_id.strip().upper())
+            if match and f"NCT{match.group(1)}" not in found:
+                found.append(f"NCT{match.group(1)}")
+    return found
+
+
 def _graded_rank_key(
     result: "AbstractResult", grades: dict[str, PmidJudgment]
 ) -> tuple[int, float, bool, int, str]:
@@ -2223,6 +2234,20 @@ class RetrievalService:
             and pmid_grades[p].is_interventional
             and not pmid_grades[p].is_pilot
         ]
+        # Relevant paper -> the registered trials its grade names, and trial -> the contradicting trial papers that are its
+        # primary report. A secondary or pooled paper is left out of the second map: a negative subgroup analysis would
+        # otherwise mark a trial whose primary result was positive.
+        pmid_registry_ids = {
+            p: graded_nct_ids(pmid_grades[p])
+            for p in relevant_pmids
+            if graded_nct_ids(pmid_grades[p])
+        }
+        negative_trial_reports: dict[str, list[str]] = {}
+        for p in contradicting_trial_pmids:
+            if pmid_grades[p].report_type != "primary":
+                continue
+            for nct_id in pmid_registry_ids.get(p, []):
+                negative_trial_reports.setdefault(nct_id, []).append(p)
 
         data["relevant_pmids"] = relevant_pmids
         data["contaminated_pmids"] = contaminated_pmids
@@ -2231,6 +2256,8 @@ class RetrievalService:
         data["contradicting_pmids"] = contradicting_pmids
         data["neutral_pmids"] = neutral_pmids
         data["contradicting_trial_pmids"] = contradicting_trial_pmids
+        data["pmid_registry_ids"] = pmid_registry_ids
+        data["negative_trial_reports"] = negative_trial_reports
         data["secondary_report_pmids"] = secondary_reports
         data["screened_not_selected_pmids"] = screened_not_selected
         data["pmid_designs"] = {

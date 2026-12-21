@@ -21,20 +21,26 @@ from pathlib import Path
 from typing import Literal, cast
 
 from indication_scout.agents.clinical_trials.clinical_trials_output import (
+    ClinicalTrialsOutput,
     TrialRelevanceCoverage,
 )
 from indication_scout.config import get_settings
 from indication_scout.constants import JUDGMENT_CACHE_TTL
 from indication_scout.models.model_clinical_trials import Trial
+from indication_scout.models.model_evidence_summary import EvidenceSummary
 from indication_scout.services.citation_guard import (
     strip_sentences_with_unknown_nct_ids,
+    strip_sentences_with_unknown_pmids,
     unknown_nct_ids,
+    unknown_pmids,
 )
+from indication_scout.services.dev_stage import dev_stage_phrase
 from indication_scout.services.llm import (
     parse_last_json_object,
     prompt_fingerprint,
     query_llm,
 )
+from indication_scout.services.trial_literature_links import link_trials_to_literature
 from indication_scout.utils.cache import cache_get, cache_set
 
 logger = logging.getLogger(__name__)
@@ -42,11 +48,12 @@ _settings = get_settings()
 
 _CLOSURE_VALUES = ("live", "closed", "unknown")
 
-# Appended on the retry after the prose cited an NCT id that was not in the supplied trial list.
-_NCT_RETRY_NOTE = """
+# Appended on the retry after the prose cited an NCT id or PMID that was not in the supplied trial list.
+_CITATION_RETRY_NOTE = """
 
-CORRECTION: your previous answer cited an NCT id that is not in the trial list above. Every NCT id
-you write must be copied character by character from that list. Do not cite any other trial.
+CORRECTION: your previous answer cited an NCT id or PMID that is not in the trial list above. Every
+NCT id and PMID you write must be copied character by character from that list. Do not cite any
+other trial or paper.
 """
 
 _CT_SUMMARY_PROMPT = """You are a clinical development analyst writing the Clinical Trials \
@@ -71,14 +78,20 @@ Hard rules on the prose:
   on record, describe it as such; never write that "no completed Phase 3 exists".
 - Describe the trials by name with phase + status + title; note completed/terminated/active
   facts. Leave the "what stage has this reached" conclusion to the given stage.
-- Use plain English. Never use internal field names (by_status, total_count, etc).
+- A trial line may carry reported_result. It means the trial's own published primary report found
+  no efficacy for THIS drug in THIS indication; another arm of the same trial may still have
+  succeeded. For such a trial, write that a negative result was reported for this drug and cite the
+  PMID(s) exactly as given, e.g. "(PMID 12345678)". Do not write that the trial failed. Cite no
+  other PMID, and state no published result for a trial whose line carries no reported_result.
+- Use plain English. Never use internal field names (by_status, total_count, reported_result, etc).
 
-CLOSURE (live vs closed) — judge from the RELEVANT trials only. You are not shown the published
-literature, so the closure_reason must describe only the trials and say nothing about the literature:
+CLOSURE (live vs closed) — judge from the RELEVANT trials only. The reported_result notes are the
+only published results you are shown; say nothing else about the literature:
 - Call the pair CLOSED only on a real negative: a relevant Phase 3 terminated for SAFETY or
   benefit:risk. Operational stops (low enrollment, funding, sponsor decision) are NOT closure.
 - An old/off-patent drug (first_approval many years before now) with NO approval for this
   indication is NOT closure — it reflects no commercial NDA filing, not efficacy failure.
+- A reported_result note does NOT close the pair. Closure follows the rules above only.
 - If neither holds, the pair is live (or unknown if you genuinely cannot tell).
 - Say NOTHING about approval status in the prose.
 
@@ -91,7 +104,7 @@ the object:
 "closure_reason": "<one short sentence>"}}"""
 
 
-def _format_trials(trials: list[Trial]) -> str:
+def _format_trials(trials: list[Trial], negative_results: dict[str, list[str]]) -> str:
     lines = []
     for t in trials:
         line = (
@@ -100,6 +113,13 @@ def _format_trials(trials: list[Trial]) -> str:
         )
         if t.why_stopped:
             line += f", why_stopped={t.why_stopped}"
+        pmids = negative_results.get(t.nct_id, [])
+        if pmids:
+            line += (
+                ", reported_result=negative for this drug in this indication ("
+                + ", ".join(f"PMID {pmid}" for pmid in pmids)
+                + ")"
+            )
         lines.append(line)
     return "\n".join(lines)
 
@@ -161,12 +181,14 @@ async def judge_ct_summary(
     cache_dir: Path,
     drug: str = "",
     indication: str = "",
+    negative_results: dict[str, list[str]] | None = None,
 ) -> CTSummary | None:
     """Author the trial-section prose + typed closure for the RELEVANT trial set, fed the
     resolved development `stage` so the prose cannot contradict it.
 
     `relevant_trials` must already be relevance-filtered and contamination-excluded upstream.
     `stage` is the authoritative dev_stage phrase (services.dev_stage.dev_stage_phrase).
+    `negative_results` maps a relevant trial's NCT id to the PMIDs of its negative primary report.
     Returns None when there are no trials, or on a parse failure (the caller leaves the summary
     empty — never fabricates prose). Cached per the fingerprint of the rendered prompt, so a pair is
     summarized once within the TTL window and any change to the prompt or its inputs asks again.
@@ -174,6 +196,7 @@ async def judge_ct_summary(
     if not relevant_trials:
         return None
 
+    negative_results = negative_results or {}
     first_approval_str = (
         str(first_approval) if first_approval is not None else "unknown"
     )
@@ -183,7 +206,9 @@ async def judge_ct_summary(
         coverage=_format_coverage(coverage),
         first_approval=first_approval_str,
         # Sorted so two orderings of the same trial set render the same prompt and share one cache entry.
-        trials=_format_trials(sorted(relevant_trials, key=lambda t: t.nct_id or "")),
+        trials=_format_trials(
+            sorted(relevant_trials, key=lambda t: t.nct_id or ""), negative_results
+        ),
     )
     cache_params = {
         "drug": drug,
@@ -201,11 +226,17 @@ async def judge_ct_summary(
         )
 
     allowed_ncts = {t.nct_id for t in relevant_trials if t.nct_id}
+    allowed_pmids = {
+        pmid
+        for nct_id, pmids in negative_results.items()
+        if nct_id in allowed_ncts
+        for pmid in pmids
+    }
     context = f"{drug} x {indication} trial prose"
     summary: CTSummary | None = None
     for attempt in (1, 2):
         response = await query_llm(
-            prompt if attempt == 1 else prompt + _NCT_RETRY_NOTE,
+            prompt if attempt == 1 else prompt + _CITATION_RETRY_NOTE,
             model=_settings.ct_summary_llm_model,
         )
         summary = _parse_summary(response)
@@ -218,13 +249,16 @@ async def judge_ct_summary(
                 response,
             )
             return None
-        bad = unknown_nct_ids(summary.prose, allowed_ncts) + unknown_nct_ids(
-            summary.closure_reason, allowed_ncts
+        bad = (
+            unknown_nct_ids(summary.prose, allowed_ncts)
+            + unknown_nct_ids(summary.closure_reason, allowed_ncts)
+            + unknown_pmids(summary.prose, allowed_pmids)
+            + unknown_pmids(summary.closure_reason, allowed_pmids)
         )
         if not bad:
             break
         logger.error(
-            "judge_ct_summary: prose cited NCT id(s) %s not among the trials supplied for %s "
+            "judge_ct_summary: prose cited NCT id(s) or PMID(s) %s not among those supplied for %s "
             "(attempt %d)",
             ", ".join(bad),
             context,
@@ -234,17 +268,25 @@ async def judge_ct_summary(
         # Both attempts parsed (the None path returns above), so summary is set here.
         summary = cast(CTSummary, summary)
         summary = CTSummary(
-            prose=strip_sentences_with_unknown_nct_ids(
-                summary.prose, allowed_ncts, context=context
+            prose=strip_sentences_with_unknown_pmids(
+                strip_sentences_with_unknown_nct_ids(
+                    summary.prose, allowed_ncts, context=context
+                ),
+                allowed_pmids,
+                context=context,
             ),
             closure=summary.closure,
-            closure_reason=strip_sentences_with_unknown_nct_ids(
-                summary.closure_reason, allowed_ncts, context=context
+            closure_reason=strip_sentences_with_unknown_pmids(
+                strip_sentences_with_unknown_nct_ids(
+                    summary.closure_reason, allowed_ncts, context=context
+                ),
+                allowed_pmids,
+                context=context,
             ),
         )
         if not summary.prose:
             logger.error(
-                "judge_ct_summary: every sentence of the prose for %s cited an unknown NCT id; "
+                "judge_ct_summary: every sentence of the prose for %s cited an unknown NCT id or PMID; "
                 "leaving the summary empty",
                 context,
             )
@@ -262,3 +304,61 @@ async def judge_ct_summary(
         ttl=JUDGMENT_CACHE_TTL,
     )
     return summary
+
+
+def relevant_trials(output: ClinicalTrialsOutput) -> list[Trial]:
+    """The pair's relevant trials across the completed, terminated and all-status result sets, deduplicated."""
+    relevant_set = set(output.relevant_nct_ids)
+    seen: set[str] = set()
+    trials: list[Trial] = []
+    for t in (
+        (output.completed.trials if output.completed else [])
+        + (output.terminated.trials if output.terminated else [])
+        + (output.search.trials if output.search else [])
+    ):
+        if t.nct_id and t.nct_id in relevant_set and t.nct_id not in seen:
+            seen.add(t.nct_id)
+            trials.append(t)
+    return trials
+
+
+async def write_trial_summary(
+    output: ClinicalTrialsOutput,
+    evidence: EvidenceSummary | None,
+    *,
+    drug: str,
+    indication: str,
+    first_approval: int | None,
+    cache_dir: Path,
+) -> None:
+    """Link the literature result to the pair's trials, then write the trial prose and closure onto `output`.
+
+    With `evidence` None the summary is written without reported results and `literature_links` stays None.
+    """
+    if evidence is not None:
+        output.literature_links = link_trials_to_literature(evidence, output)
+    trials = relevant_trials(output)
+    if not trials or output.signals is None:
+        return
+    stage_phrase = dev_stage_phrase(output.signals)
+    if not stage_phrase:
+        return
+    ct_summary = await judge_ct_summary(
+        trials,
+        stage=stage_phrase,
+        active_programs=output.signals.active_programs,
+        coverage=output.search_coverage,
+        first_approval=first_approval,
+        cache_dir=cache_dir,
+        drug=drug,
+        indication=indication,
+        negative_results=(
+            output.literature_links.negative_results
+            if output.literature_links is not None
+            else None
+        ),
+    )
+    if ct_summary is not None:
+        output.summary = ct_summary.prose
+        output.closure = ct_summary.closure
+        output.closure_reason = ct_summary.closure_reason

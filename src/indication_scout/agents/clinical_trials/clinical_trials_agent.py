@@ -40,8 +40,8 @@ from indication_scout.models.model_clinical_trials import (
 )
 from indication_scout.models.model_disease import MeshLookup, MeshLookupInput
 from indication_scout.services.approval_check import ApprovalLabel
-from indication_scout.services.clinical_trials_summary import judge_ct_summary
-from indication_scout.services.dev_stage import dev_stage_phrase, judge_dev_stage
+from indication_scout.services.clinical_trials_summary import relevant_trials
+from indication_scout.services.dev_stage import judge_dev_stage
 from indication_scout.services.trial_relevance import (
     FAILED_TRIAL_CHECKS,
     classify_trials,
@@ -351,43 +351,14 @@ async def run_clinical_trials_agent(
         # dev_stage is an LLM judgment over nct/phase/status, cached per trial set; the deterministic dev_stage is
         # the fallback when the relevant set is empty. Completed, terminated and search trials are all filtered by
         # relevant_nct_ids.
-        relevant_set = set(output.relevant_nct_ids)
-        seen: set[str] = set()
-        relevant_trials = []
-        for t in (
-            (output.completed.trials if output.completed else [])
-            + (output.terminated.trials if output.terminated else [])
-            + (output.search.trials if output.search else [])
-        ):
-            if t.nct_id and t.nct_id in relevant_set and t.nct_id not in seen:
-                seen.add(t.nct_id)
-                relevant_trials.append(t)
-
-        if relevant_trials:
+        pair_trials = relevant_trials(output)
+        if pair_trials:
             judgment = await judge_dev_stage(
-                relevant_trials,
+                pair_trials,
                 cache_dir,
                 drug=drug_name,
                 indication=disease_name,
             )
             output.signals.dev_stage = judgment.tier
             output.signals.active_programs = judgment.active_programs
-
-            # Order matters: judge_dev_stage must run before judge_ct_summary, which is fed the resolved stage.
-            stage_phrase = dev_stage_phrase(output.signals)
-            if stage_phrase:
-                ct_summary = await judge_ct_summary(
-                    relevant_trials,
-                    stage=stage_phrase,
-                    active_programs=judgment.active_programs,
-                    coverage=output.search_coverage,
-                    first_approval=first_approval,
-                    cache_dir=cache_dir,
-                    drug=drug_name,
-                    indication=disease_name,
-                )
-                if ct_summary is not None:
-                    output.summary = ct_summary.prose
-                    output.closure = ct_summary.closure
-                    output.closure_reason = ct_summary.closure_reason
     return output

@@ -24,6 +24,7 @@ from indication_scout.models.model_clinical_trials import (
     SearchTrialsResult,
     TerminatedTrialsResult,
     Trial,
+    TrialLiteratureLinks,
 )
 from indication_scout.models.model_evidence_summary import (
     EvidenceSummary,
@@ -173,6 +174,67 @@ def test_fmt_literature_class_level_basis_renders_class_status():
     assert "**Literature status:** Drug class only" in out
     # the prose still renders, but the line must not read as direct drug strength
     assert "**Literature status:** None" not in out
+
+
+def test_fmt_clinical_trials_labels_negative_results_and_lists_disagreements():
+    """Every labelled trial is listed once under the summary with a PubMed link, trial rows carry no label, and each
+    disagreement is listed with linked NCT numbers and PMIDs."""
+    ct = ClinicalTrialsOutput(
+        completed=CompletedTrialsResult(
+            total_count=2,
+            trials=[
+                Trial(
+                    nct_id="NCT01101438",
+                    title="Metformin vs placebo",
+                    phase="Phase 3",
+                    overall_status="COMPLETED",
+                ),
+                Trial(
+                    nct_id="NCT00000002",
+                    title="Other trial",
+                    phase="Phase 2",
+                    overall_status="COMPLETED",
+                ),
+            ],
+        ),
+        relevant_nct_ids=["NCT01101438", "NCT00000002"],
+        literature_links=TrialLiteratureLinks(
+            negative_results={"NCT01101438": ["35608580"]},
+            excluded_with_paper={"NCT00000003": ["11111111", "22222222"]},
+            not_returned={"NCT00000004": ["33333333"]},
+        ),
+    )
+
+    assert _fmt_clinical_trials(ct).strip().splitlines() == [
+        "**Negative result reported for this drug:**",
+        "- [NCT01101438](https://clinicaltrials.gov/study/NCT01101438) — PMID "
+        "[35608580](https://pubmed.ncbi.nlm.nih.gov/35608580/)",
+        "",
+        "**Completed-trial query:** Relevance coverage unavailable",
+        "- [NCT01101438](https://clinicaltrials.gov/study/NCT01101438) — Metformin vs placebo (Phase 3, COMPLETED)",
+        "- [NCT00000002](https://clinicaltrials.gov/study/NCT00000002) — Other trial (Phase 2, COMPLETED)",
+        "",
+        "**Where the literature and the trial records disagree:**",
+        "_A paper was counted as evidence but its trial was excluded:_",
+        "- [NCT00000003](https://clinicaltrials.gov/study/NCT00000003) — PMID "
+        "[11111111](https://pubmed.ncbi.nlm.nih.gov/11111111/), [22222222](https://pubmed.ncbi.nlm.nih.gov/22222222/)",
+        "_A paper names a trial the registry search did not return:_",
+        "- [NCT00000004](https://clinicaltrials.gov/study/NCT00000004) — PMID "
+        "[33333333](https://pubmed.ncbi.nlm.nih.gov/33333333/)",
+    ]
+
+
+def test_fmt_clinical_trials_empty_links_render_as_without_links():
+    kwargs = {
+        "completed": CompletedTrialsResult(
+            total_count=1,
+            trials=[Trial(nct_id="NCT00000002", title="Other trial", phase="Phase 2")],
+        ),
+        "relevant_nct_ids": ["NCT00000002"],
+    }
+    assert _fmt_clinical_trials(
+        ClinicalTrialsOutput(**kwargs, literature_links=TrialLiteratureLinks())
+    ) == _fmt_clinical_trials(ClinicalTrialsOutput(**kwargs))
 
 
 def test_fmt_clinical_trials_empty_returns_placeholder():

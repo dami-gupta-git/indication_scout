@@ -3,11 +3,12 @@
 
 import { useMemo, useState } from "react";
 import type { Trial } from "../types";
-import { NctLink } from "../components/links";
+import { NctLink, PmidLink } from "../components/links";
 import { useSort, type Accessor } from "./useSort";
 import { SortHeader } from "./SortHeader";
 import { FilterChips } from "./FilterChips";
 import { sponsorBadge } from "../tabs/sponsor";
+import { NEGATIVE_RESULT_LABEL, negativeResultPmids } from "../tabs/trialResults";
 
 const ROW_LIMIT = 25;
 
@@ -32,10 +33,13 @@ function distinct(values: string[]): string[] {
 
 export function TrialsTable({
   trials,
+  negativeResults,
   phase: phaseProp,
   onPhaseChange,
 }: {
   trials: Trial[];
+  // NCT id -> PMIDs of the trial's negative primary report. The column is shown only when a listed trial has one.
+  negativeResults?: Record<string, string[]>;
   // Optional controlled phase filter (driven by the phase funnel). When omitted
   // the table manages its own phase state.
   phase?: string | null;
@@ -65,6 +69,7 @@ export function TrialsTable({
 
   const { sorted, sort, toggle } = useSort<Trial, Key>(filtered, ACCESSORS);
   const shown = sorted.slice(0, ROW_LIMIT);
+  const hasResults = trials.some((t) => negativeResultPmids(negativeResults, t.nct_id).length > 0);
 
   return (
     <div className="data-table">
@@ -96,6 +101,7 @@ export function TrialsTable({
               />
               <th>Sponsor</th>
               <th>Why stopped</th>
+              {hasResults && <th>Reported result</th>}
             </tr>
           </thead>
           <tbody>
@@ -109,6 +115,22 @@ export function TrialsTable({
                 <td>{t.overall_status}</td>
                 <td title={t.sponsor}>{sponsorBadge(t)}</td>
                 <td>{t.why_stopped ?? ""}</td>
+                {hasResults && (
+                  <td>
+                    {negativeResultPmids(negativeResults, t.nct_id).length > 0 && (
+                      <>
+                        {NEGATIVE_RESULT_LABEL} (
+                        {negativeResultPmids(negativeResults, t.nct_id).map((pmid, i) => (
+                          <span key={pmid}>
+                            {i > 0 && ", "}
+                            <PmidLink pmid={pmid} />
+                          </span>
+                        ))}
+                        )
+                      </>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

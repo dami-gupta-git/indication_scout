@@ -71,6 +71,7 @@ from indication_scout.services.approval_check import (
     get_fda_approved_disease_mapping,
 )
 from indication_scout.services.citation_guard import extract_nct_ids
+from indication_scout.services.clinical_trials_summary import write_trial_summary
 from indication_scout.services.cost_tracking import candidate_cost_scope
 from indication_scout.services.dev_stage import DEV_STAGE_PHRASE, dev_stage_phrase
 from indication_scout.services.disease_helper import resolve_mesh_id
@@ -532,6 +533,9 @@ def build_supervisor_tools(
     # Per-disease sub-agent artifacts from analyze_literature / analyze_clinical_trials, used by finalize_supervisor's
     # top-N evidence gate. Keyed by internal disease ID.
     findings_local: dict[str, dict] = {}
+    # Literature legs started by investigate_top_candidates, keyed by internal disease ID. analyze_clinical_trials awaits
+    # its candidate's leg so the trial summary is written with the literature result in hand.
+    fanout_literature: dict[str, asyncio.Task[Any]] = {}
     mesh_tasks: dict[str, asyncio.Task[MeshResolution | None]] = {}
 
     async def _resolve_candidate_mesh(card: Disease) -> MeshResolution | None:
@@ -1174,6 +1178,22 @@ def build_supervisor_tools(
                 drug_names=seed_entry["names_without_codes"] if seed_entry else [],
                 research_codes=seed_entry["research_codes"] if seed_entry else [],
             )
+        # The trial summary is written here, after the agent, so it can state a trial's reported negative result. A call
+        # outside the fan-out has no literature leg to wait for and writes the summary without reported results.
+        evidence: EvidenceSummary | None = None
+        literature_leg = fanout_literature.get(card.internal_id)
+        if literature_leg is not None:
+            lit_artifact = (await literature_leg).artifact
+            evidence = lit_artifact.evidence_summary if lit_artifact else None
+        with candidate_cost_scope(disease_name):
+            await write_trial_summary(
+                output,
+                evidence,
+                drug=registry_drug,
+                indication=disease_name,
+                first_approval=first_approval,
+                cache_dir=svc.cache_dir,
+            )
         logger.debug(
             "[TIMING] clinical_trials %s: %.1fs",
             disease_name,
@@ -1591,7 +1611,9 @@ def build_supervisor_tools(
                 # )
                 return msg
 
-            lit_msg, ct_msg = await asyncio.gather(_timed_lit(), _timed_ct())
+            literature_leg = asyncio.ensure_future(_timed_lit())
+            fanout_literature[card.internal_id] = literature_leg
+            lit_msg, ct_msg = await asyncio.gather(literature_leg, _timed_ct())
             # logger.warning(
             #     "[TIMING] investigate %s: lit+trials took %.1fs",
             #     disease,

@@ -2225,6 +2225,8 @@ async def test_synthesize_downgrades_unsupported_controlled_design_claim(svc):
         "paper_check_failures": {},
         "neutral_pmids": [],
         "contradicting_trial_pmids": [],
+        "pmid_registry_ids": {},
+        "negative_trial_reports": {},
         "secondary_report_pmids": {},
         "screened_not_selected_pmids": [],
         "pmid_designs": {
@@ -2800,6 +2802,8 @@ async def test_synthesize_drug_identity_gate_excludes_wrong_drug_before_batch(sv
         "paper_check_failures": {},
         "neutral_pmids": [],
         "contradicting_trial_pmids": [],
+        "pmid_registry_ids": {},
+        "negative_trial_reports": {},
         "secondary_report_pmids": {},
         "screened_not_selected_pmids": [],
         "pmid_designs": {"11111111": "controlled human trial, primary report"},
@@ -3400,6 +3404,91 @@ async def test_synthesize_lists_only_non_pilot_human_trials_as_contradicting_tri
     ]
     assert result.supporting_pmids == []
     assert result.direction == "contradicts"
+
+
+async def test_synthesize_links_papers_to_registered_trials(svc):
+    """pmid_registry_ids holds every relevant paper's NCT numbers; negative_trial_reports holds only a trial whose
+    primary report is a contradicting, human, non-pilot trial paper."""
+    pmids = ("11111111", "22222222", "33333333", "44444444", "55555555", "66666666")
+    abstracts = [
+        AbstractResult(
+            pmid=pmid, title=f"Paper {pmid}", abstract="Results.", similarity=0.9
+        )
+        for pmid in pmids
+    ]
+    main = json.dumps(
+        {
+            "verdicts": {
+                "11111111": "contradicting",
+                "22222222": "contradicting",
+                "33333333": "mixed",
+                "44444444": "contradicting",
+                "55555555": "contradicting",
+                "66666666": "contaminated",
+            },
+            "evidence_basis": "drug_specific",
+            "summary": "No benefit (PMID: 11111111).",
+            "strength": "strong",
+            "direction": "contradicts",
+            "is_observational": False,
+            "key_findings": [],
+        }
+    )
+
+    def grade(
+        verdict: str, report_type: str, is_pilot: bool, registry_id: str
+    ) -> PmidJudgment:
+        return PmidJudgment(
+            verdict=verdict,
+            is_human=True,
+            is_controlled=True,
+            is_interventional=True,
+            is_pilot=is_pilot,
+            relevance=9,
+            report_type=report_type,
+            trials=[GradedTrial(registry_ids=[registry_id], name="")],
+        )
+
+    grades = {
+        "11111111": grade("contradicting", "primary", False, "nct00000001"),
+        "22222222": grade("contradicting", "secondary", False, "NCT00000002"),
+        "33333333": grade("mixed", "primary", False, "NCT00000003"),
+        "44444444": grade("contradicting", "primary", True, "NCT00000004"),
+        "55555555": grade("contradicting", "primary", False, "ISRCTN12345678"),
+        "66666666": grade("contradicting", "primary", False, "NCT00000006"),
+    }
+    with (
+        patch(
+            "indication_scout.services.retrieval.get_all_drug_names",
+            new=AsyncMock(return_value=["metformin"]),
+        ),
+        patch(
+            "indication_scout.services.retrieval.query_llm",
+            new=AsyncMock(return_value=main),
+        ),
+        patch(
+            "indication_scout.services.retrieval._judge_pmid_grades",
+            new=AsyncMock(return_value=grades),
+        ),
+    ):
+        result = await svc.synthesize("CHEMBL1431", "breast cancer", abstracts)
+
+    assert result.relevant_pmids == [
+        "11111111",
+        "22222222",
+        "33333333",
+        "44444444",
+        "55555555",
+    ]
+    assert result.contaminated_pmids == ["66666666"]
+    assert result.contradicting_trial_pmids == ["11111111", "22222222", "55555555"]
+    assert result.pmid_registry_ids == {
+        "11111111": ["NCT00000001"],
+        "22222222": ["NCT00000002"],
+        "33333333": ["NCT00000003"],
+        "44444444": ["NCT00000004"],
+    }
+    assert result.negative_trial_reports == {"NCT00000001": ["11111111"]}
 
 
 async def test_synthesize_missing_verdicts_treats_all_contaminated(svc):

@@ -185,6 +185,10 @@ class EvidenceSummary(BaseModel):
     # is_human, is_interventional, not is_pilot). Built in code. Only these may close a signal on literature: the
     # metformin x Parkinson pair closed on retrospective cohorts, a genetic-proxy study and a 60-patient pilot.
     contradicting_trial_pmids: list[str] = []
+    # Relevant PMID -> the ClinicalTrials.gov numbers its grade names. PMIDs naming none are omitted. Built in code.
+    pmid_registry_ids: dict[str, list[str]] = {}
+    # NCT number -> the contradicting_trial_pmids that are the primary report of that trial. Built in code.
+    negative_trial_reports: dict[str, list[str]] = {}
     # Same-trial merge: lead PMID -> other papers citing the same NCT numbers with the same graded direction. The
     # secondary reports were not sent to synthesis and appear in no other list; the group counts once in study_count.
     secondary_report_pmids: dict[str, list[str]] = {}

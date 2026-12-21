@@ -9,6 +9,7 @@ from indication_scout.agents.clinical_trials.clinical_trials_agent import (
     run_clinical_trials_agent,
 )
 from indication_scout.services.approval_check import get_fda_approved_disease_mapping
+from indication_scout.services.clinical_trials_summary import write_trial_summary
 
 from .conftest import DISEASE, DRUG
 
@@ -42,6 +43,15 @@ async def test_semaglutide_t1dm_trials(llm, intake, test_cache_dir):
         DISEASE,
         first_approval=intake.first_approval,
         approved_indications=intake.approved_indications,
+        cache_dir=test_cache_dir,
+    )
+    # The agent no longer writes the trial summary; no literature run here, so it carries no reported results.
+    await write_trial_summary(
+        output,
+        None,
+        drug=registry_drug,
+        indication=DISEASE,
+        first_approval=intake.first_approval,
         cache_dir=test_cache_dir,
     )
 
