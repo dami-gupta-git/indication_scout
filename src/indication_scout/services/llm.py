@@ -147,6 +147,21 @@ def parse_last_json_object(response: str) -> dict | None:
     return None
 
 
+class LLMRefusal(DataSourceError):
+    """The model declined to answer (stop_reason "refusal"); the response carries no answer text."""
+
+    def __init__(self, model: str) -> None:
+        super().__init__(
+            "llm", f"Model {model} refused to answer (stop_reason=refusal)"
+        )
+
+
+def _raise_if_refused(response: Any, model: str) -> None:
+    # Checked before the empty-content check: a refusal may arrive with no content blocks at all.
+    if response.stop_reason == "refusal":
+        raise LLMRefusal(model)
+
+
 def _answer_text(content: list[Any], stop_reason: str | None) -> str:
     """Text of the first text block. Models that always reason (Opus 5.5) put a thinking block ahead of it."""
     for block in content:
@@ -175,6 +190,7 @@ async def query_llm(
     ) as stream:
         response = await stream.get_final_message()
     record_anthropic_response(response)
+    _raise_if_refused(response, model)
     if response.stop_reason == "max_tokens":
         # The text is returned as is; the caller's parse decides what a cut-off response is worth.
         logger.error(
@@ -202,6 +218,7 @@ async def query_big_llm(prompt: str, system: str = "", model: str | None = None)
         extra_body=_request_body(model),
     )
     record_anthropic_response(response)
+    _raise_if_refused(response, model)
     if not response.content:
         raise DataSourceError(
             "llm", f"Empty content in LLM response (stop_reason={response.stop_reason})"
@@ -220,6 +237,7 @@ async def query_small_llm(
         extra_body=_request_body(_small_model),
     )
     record_anthropic_response(response)
+    _raise_if_refused(response, _small_model)
     if not response.content:
         raise DataSourceError(
             "llm", f"Empty content in LLM response (stop_reason={response.stop_reason})"

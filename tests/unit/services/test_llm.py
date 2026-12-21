@@ -40,6 +40,22 @@ class _Stream:
         return self._response
 
 
+@pytest.mark.parametrize("content", [[], [TextBlock(type="text", text="partial")]])
+async def test_query_llm_refusal_raises_llm_refusal(content):
+    """A refusal is its own error whether or not the response carries content blocks."""
+    refused = type("R", (), {"content": content, "stop_reason": "refusal"})()
+    with patch.object(
+        llm.client.messages, "stream", MagicMock(return_value=_Stream(refused))
+    ):
+        with pytest.raises(llm.LLMRefusal) as exc:
+            await llm.query_llm("prompt", model="claude-opus-5-5")
+    assert str(exc.value) == str(
+        DataSourceError(
+            "llm", "Model claude-opus-5-5 refused to answer (stop_reason=refusal)"
+        )
+    )
+
+
 @pytest.mark.parametrize(
     "max_tokens, expected_max_tokens",
     [(None, llm._settings.llm_max_tokens), (32000, 32000)],

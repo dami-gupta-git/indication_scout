@@ -15,6 +15,7 @@ from indication_scout.services.judge_interpretive import (
     format_safety_findings,
     judge_interpretive,
 )
+from indication_scout.services.llm import LLMRefusal
 
 _OK = (
     '{"constraint": "Regulatory differentiation burden", "key_risk": "May not beat '
@@ -106,6 +107,28 @@ async def test_judge_parse_failure_returns_none(tmp_path):
             **_FACTS, cache_dir=tmp_path, drug="d", indication="i"
         )
     assert j is None
+
+
+async def test_judge_refusal_returns_none_and_is_not_cached(tmp_path):
+    """A model refusal leaves this candidate's fields empty instead of aborting the run, and is retried next run."""
+    refusing = AsyncMock(side_effect=LLMRefusal("claude-opus-5-5"))
+    with patch("indication_scout.services.judge_interpretive.query_llm", new=refusing):
+        j = await judge_interpretive(
+            **_FACTS, cache_dir=tmp_path, drug="d", indication="i"
+        )
+    assert j is None
+
+    answering = AsyncMock(return_value=_OK)
+    with patch("indication_scout.services.judge_interpretive.query_llm", new=answering):
+        j = await judge_interpretive(
+            **_FACTS, cache_dir=tmp_path, drug="d", indication="i"
+        )
+    assert answering.await_count == 1
+    assert j == InterpretiveJudgment(
+        blocker="Regulatory differentiation burden",
+        key_risk="May not beat approved family member",
+        prose="Two sentences here. And a second one.",
+    )
 
 
 async def test_judge_caches_and_does_not_recall_llm(tmp_path):

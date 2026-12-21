@@ -45,6 +45,7 @@ from indication_scout.services.citation_guard import (
     strip_sentences_with_unknown_pmids,
 )
 from indication_scout.services.llm import (
+    LLMRefusal,
     parse_last_json_object,
     prompt_fingerprint,
     query_llm,
@@ -298,7 +299,16 @@ async def judge_interpretive(
             context=f"{drug} x {indication}",
         )
 
-    response = await query_llm(prompt, model=_settings.interpretive_llm_model)
+    try:
+        response = await query_llm(prompt, model=_settings.interpretive_llm_model)
+    except LLMRefusal:
+        # Not cached: a refusal is not an answer, so the next run asks again.
+        logger.warning(
+            "judge_interpretive: model refused %s x %s; leaving interpretive fields empty",
+            drug,
+            indication,
+        )
+        return None
     judgment = _parse_interpretive(response)
     if judgment is None:
         logger.warning(
