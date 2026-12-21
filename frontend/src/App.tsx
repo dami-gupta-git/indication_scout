@@ -40,13 +40,12 @@ export function App() {
       .catch(() => setConfig({ demo_mode: false, demo_drugs: [] }));
   }, []);
 
+  const busy = state.status === "pending" || state.status === "running";
+  const result = state.data?.result ?? null;
   const viewedDrug = result?.drug_name ?? null;
   useEffect(() => {
     if (viewedDrug) reportView(viewedDrug, tab, focusDisease);
   }, [viewedDrug, tab, focusDisease]);
-
-  const busy = state.status === "pending" || state.status === "running";
-  const result = state.data?.result ?? null;
   // The .md report is formatted backend-side. Real runs serve it from their job;
   // chip examples serve it from the example cache. Only the dev "sample" job has
   // no server-side source, so it alone can't download.
