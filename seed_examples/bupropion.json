@@ -1591,6 +1591,8 @@
             "11791949",
             "16102908"
           ],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -1621,7 +1623,7 @@
           "indication_harm_findings": [],
           "status": "Strong · supports"
         },
-        "summary": "Strong evidence supports bupropion repurposing for ADHD, with favorable efficacy signals across multiple study types and a well-characterized safety profile requiring careful monitoring."
+        "summary": "Bupropion for ADHD: Strong evidence from PubMed literature supports repurposing. Semantic search yielded 25 highly relevant abstracts (top similarity 0.86). Safety signals include FDA black-box warnings for suicidality in youth and serious neuropsychiatric reactions, plus FAERS signals for serotonin syndrome, drug interactions, suicide attempt, QT prolongation, and hyponatraemia. Synthesizer verdict: strong evidence, direction supports."
       },
       "clinical_trials": {
         "search": {
@@ -3273,9 +3275,9 @@
             "bupropion"
           ]
         },
-        "summary": "The registry record for bupropion in attention-deficit hyperactivity disorder (ADHD) consists of five relevant trials, all completed. Two were excluded from the reviewed set of seven. The most advanced studies are:\n\n- NCT00048360, a completed Phase 3 trial titled \"Attention-Deficit Hyperactivity Disorder (ADHD) Study With Adults.\"\n- NCT00061087, a completed Phase 2/Phase 3 trial titled \"Treatment of Adult Attention Deficit Hyperactivity Disorder (ADHD) in Methadone Patients - 1.\" It looked at adult ADHD in patients receiving methadone.\n\nThe remaining trials are:\n\n- NCT00936299, a completed Phase 4 study titled \"Bupropion for ADHD in Adolescents With Substance Use Disorder.\"\n- NCT01270555, a completed study with no phase designation, titled \"Efficacy Of Bupropion For Attention Deficit Hyperactivity Disorder (ADHD) In Adults.\"\n- NCT00000268, a completed study with no phase designation, titled \"Cocaine Abuse and Attention Deficit Disorder - 3.\"\n\nSeveral of these trials study ADHD alongside substance use, in cocaine users, methadone patients and adolescents with substance use disorder. No trials are currently active or recruiting, and none were terminated.",
+        "summary": "The registry record for this drug in attention-deficit/hyperactivity disorder (ADHD) includes five relevant trials, all completed. The central study is NCT00048360, a completed Phase 3 trial titled \"Attention-Deficit Hyperactivity Disorder (ADHD) Study With Adults.\" NCT00061087, a completed Phase 2/Phase 3 trial titled \"Treatment of Adult Attention Deficit Hyperactivity Disorder (ADHD) in Methadone Patients - 1,\" tested the drug in adults with ADHD who were receiving methadone maintenance. NCT00936299, a completed Phase 4 trial titled \"Bupropion for ADHD in Adolescents With Substance Use Disorder,\" studied adolescents with ADHD and a co-occurring substance use disorder. Two completed studies are registered without a phase designation. NCT00000268, \"Cocaine Abuse and Attention Deficit Disorder - 3,\" examined ADHD alongside cocaine abuse. NCT01270555, \"Efficacy Of Bupropion For Attention Deficit Hyperactivity Disorder (ADHD) In Adults,\" studied adults with ADHD. No trials are currently active, and none of the relevant trials was terminated or withdrawn. Two other registry matches were reviewed and excluded as not relevant.",
         "closure": "live",
-        "closure_reason": "All relevant trials, including the Phase 3 and Phase 2/Phase 3 studies, completed without any termination for safety or benefit:risk reasons.",
+        "closure_reason": "All relevant trials completed with no Phase 3 terminated for safety or benefit:risk, so there is no real negative signal closing the pair.",
         "relevant_nct_ids": [
           "NCT00000268",
           "NCT00048360",
@@ -3316,16 +3318,21 @@
           "dev_stage": "completed_phase3",
           "active_programs": "None active"
         },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
+        },
         "status": "Phase 3 completed"
       },
       "blurb": {
         "stage": "Phase 3 completed for this indication",
         "literature": "strong, supports, RCT-backed / controlled",
-        "blocker": "Phase 3 completed for ADHD with supportive controlled evidence, but no registry program is currently active.",
+        "blocker": "No trial is currently recruiting; the registry shows Phase 3 completed with 5 relevant trials, and the published RCTs largely support efficacy.",
         "active_programs": "None active",
-        "key_risk": "Modest effect sizes (smaller than stimulants) and failure to separate from placebo in some populations, such as methadone-maintained adults with high placebo response.",
+        "key_risk": "Effect sizes are modest and smaller than stimulants', and two controlled trials (one underpowered, one in methadone-maintained adults with high placebo response) failed to separate from placebo.",
         "watch": "",
-        "prose": "Bupropion for ADHD has been tested in completed late-stage registry trials and across multiple randomized, placebo-controlled studies in children and adults, and the signal remains live. Most of these studies showed superiority over placebo. Two controlled trials did not separate from placebo: an underpowered adult study and one in a methadone-maintained population. No registry trial is currently active."
+        "prose": "Bupropion for ADHD has reached completed Phase 3 in the registry, and the literature is consistent with it: five randomized controlled trials across children and adults showed significant superiority over placebo, and a small crossover trial showed efficacy comparable to methylphenidate. The signal remains live and is not closed, since no trial ended early for safety or benefit:risk, but no program is currently active, and the two negative controlled trials in an underpowered sample and an atypical substance-using population leave the size and consistency of the benefit, modest next to stimulants, as the main open question."
       }
     },
     {
@@ -4619,6 +4626,8 @@
           "paper_check_failures": {},
           "neutral_pmids": [],
           "contradicting_trial_pmids": [],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -4641,7 +4650,7 @@
           "indication_harm_findings": [],
           "status": "Strong · supports"
         },
-        "summary": "Bupropion for obesity disorder: strong evidence supports repurposing. Key findings include weight reduction effects via dopamine/norepinephrine reuptake inhibition, clinical trials showing significant BMI reduction, and combination therapy data (bupropion/naltrexone). Safety signals include black box warnings for suicidality, neuropsychiatric events, cardiotoxicity, and QT prolongation."
+        "summary": "Bupropion for obesity disorder: strong evidence supports repurposing. The drug profile, semantic search (top similarity 0.80, 25 abstracts), and synthesis all converge on a positive signal. Safety profile includes FDA black-box warnings for suicidality and neuropsychiatric events, plus FAERS signals for serotonin syndrome, QT prolongation, and hyponatraemia."
       },
       "clinical_trials": {
         "search": {
@@ -16948,7 +16957,7 @@
             "bupropion"
           ]
         },
-        "summary": "Two trials of bupropion in obesity were identified among those reviewed. NCT00709371 is a completed Phase 2 trial titled \"Zonisamide SR Plus Bupropion SR Combination Therapy in Subjects With Obesity.\" It evaluated bupropion sustained-release combined with zonisamide sustained-release for weight reduction. NCT07806279 is a Phase 3 trial titled \"Lifestyle Changes, Mushroom Supplementation, and Bupropion to Reduce Adiposity and Cardiometabolic Risk.\" It is not yet recruiting and is the active Phase 3 program on record for this indication. It will test bupropion alongside lifestyle intervention and mushroom supplementation, with adiposity and cardiometabolic risk as targets. The review covered 51 of 59 registry matches, so a small number of additional trials may not be reflected here.",
+        "summary": "Two relevant trials are on record for this indication. The most recent is NCT07806279, a Phase 3 trial titled \"Lifestyle Changes, Mushroom Supplementation, and Bupropion to Reduce Adiposity and Cardiometabolic Risk.\" It is not yet recruiting. It is set up to test bupropion alongside lifestyle changes and mushroom supplementation, with the goals of reducing adiposity and cardiometabolic risk. Earlier, NCT00709371 was a Phase 2 trial titled \"Zonisamide SR Plus Bupropion SR Combination Therapy in Subjects With Obesity.\" It evaluated sustained-release bupropion combined with sustained-release zonisamide in people with obesity, and it has completed. No relevant trial on record was terminated. Of the 59 registry matches, 51 were reviewed and 8 were not.",
         "closure": "live",
         "closure_reason": "A Phase 3 trial is planned and not yet recruiting, and no relevant trial was terminated for safety or benefit:risk reasons.",
         "relevant_nct_ids": [
@@ -17065,6 +17074,11 @@
           "superseded_registrations": {},
           "dev_stage": "active_phase3",
           "active_programs": "1 Phase 3 not yet recruiting (NCT07806279)"
+        },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
         },
         "status": "Phase 3 not yet recruiting"
       },
@@ -17891,6 +17905,12 @@
           "paper_check_failures": {},
           "neutral_pmids": [],
           "contradicting_trial_pmids": [],
+          "pmid_registry_ids": {
+            "23052417": [
+              "NCT00285155"
+            ]
+          },
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -17915,7 +17935,7 @@
           "indication_harm_findings": [],
           "status": "Strong · supports"
         },
-        "summary": "Strong evidence supports bupropion's potential repurposing for fatigue, grounded in its dopaminergic and noradrenergic mechanisms. Safety profile includes FDA black-box warnings for suicidality and neuropsychiatric events, with FAERS signals for serotonin syndrome, QT prolongation, and hyponatraemia."
+        "summary": "Strong evidence supports bupropion's potential utility in fatigue, grounded in its dopaminergic and noradrenergic mechanisms. Safety profile includes FDA black-box warnings for suicidality and neuropsychiatric events, and pharmacovigilance signals for serotonin syndrome, QT prolongation, and hyponatraemia — all requiring careful risk-benefit assessment in any fatigue indication."
       },
       "clinical_trials": {
         "search": {
@@ -18447,9 +18467,9 @@
           "unreviewed_records": 0,
           "coverage_complete": true,
           "relevant_by_status": {
-            "COMPLETED": 1,
+            "ACTIVE_NOT_RECRUITING": 1,
             "NOT_YET_RECRUITING": 1,
-            "ACTIVE_NOT_RECRUITING": 1
+            "COMPLETED": 1
           }
         },
         "completed_coverage": {
@@ -18859,9 +18879,9 @@
             "bupropion"
           ]
         },
-        "summary": "Three registered trials are relevant to this pair. The most advanced is NCT03996265, a Phase 3 trial titled \"Bupropion to Reduce Cancer Related Fatigue in Cancer Survivors.\" It is active but no longer recruiting, so enrollment has closed and the study is ongoing. The other two trials test bupropion for fatigue or related symptoms in other patient groups. NCT02162862, a completed Phase 4 study titled \"Treating Disrupted Sleep in Individuals With Inflammatory Bowel Disease,\" looked at sleep disruption in people with inflammatory bowel disease. NCT06609343, a Phase 1/Phase 2 study titled \"Bupropion for Fatigue in End-stage Kidney Disease Patients on Hemodialysis,\" is registered but not yet recruiting. None of the relevant trials has been terminated or withdrawn.",
+        "summary": "The registry record for bupropion in this indication contains three relevant trials. The lead program is NCT03996265, a Phase 3 trial titled \"Bupropion to Reduce Cancer Related Fatigue in Cancer Survivors.\" It is active and no longer recruiting. A second trial, NCT06609343, is a Phase 1/Phase 2 study titled \"Bupropion for Fatigue in End-stage Kidney Disease Patients on Hemodialysis.\" It is registered but not yet recruiting, and it extends the fatigue question to a dialysis population. The third, NCT02162862, is a completed Phase 4 trial titled \"Treating Disrupted Sleep in Individuals With Inflammatory Bowel Disease.\" It addresses a related symptom domain of sleep disturbance and fatigue in a chronic inflammatory condition. None of these trials has a published primary result on record here.",
         "closure": "live",
-        "closure_reason": "The relevant Phase 3 trial (NCT03996265) is active and not recruiting, and no relevant trial was terminated for safety or benefit:risk reasons.",
+        "closure_reason": "A Phase 3 trial is still active and no relevant trial was terminated for safety or benefit:risk reasons.",
         "relevant_nct_ids": [
           "NCT02162862",
           "NCT03996265",
@@ -18893,16 +18913,25 @@
           "dev_stage": "active_phase3",
           "active_programs": "1 Phase 3 active (NCT03996265)"
         },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {
+            "NCT00285155": [
+              "23052417"
+            ]
+          }
+        },
         "status": "Phase 3 active"
       },
       "blurb": {
         "stage": "Active Phase 3 development on record for this indication (NCT03996265)",
         "literature": "strong, supports, RCT-backed / controlled",
-        "blocker": "Active Phase 3 (NCT03996265) is ongoing but not recruiting and has no readout yet; supportive controlled trials are small (10–30 subjects).",
+        "blocker": "Active Phase 3 (NCT03996265) has not yet read out; current controlled evidence rests on small trials (30 cancer patients, 12 healthy volunteers) and a review of low-quality studies.",
         "active_programs": "1 Phase 3 active (NCT03996265)",
-        "key_risk": "Benefit rests on small, heterogeneous controlled studies and a systematic review the authors themselves flagged as low quality, so a larger trial may not confirm a clinically meaningful fatigue effect.",
+        "key_risk": "Benefits seen in small, heterogeneous, low-quality studies may not replicate in an adequately powered trial in clinical fatigue populations, as the null endotoxin-model crossover hints.",
         "watch": "NCT03996265 (Phase 3, ACTIVE_NOT_RECRUITING, expected completion 2026-07-30)",
-        "prose": "Bupropion for fatigue is a live, RCT-backed hypothesis: a small placebo-controlled trial in cancer patients showed significant fatigue reduction at six weeks (PMID 32106832), a healthy-volunteer crossover trial showed reduced asthenia-fatigue scores, and a pooled analysis of MDD remitters found less residual fatigue than with SSRIs (PMID 24352716). The registry shows an active Phase 3 (NCT03996265) that should test whether these signals hold at scale, while the one contradicting trial used a 10-subject endotoxin-induced fatigue model of limited clinical relevance (PMID 23064079)."
+        "prose": "Bupropion for fatigue is a live hypothesis with active Phase 3 development on record (NCT03996265). The literature is supportive, including a placebo-controlled trial in cancer patients (PMID 32106832), healthy-volunteer crossover trials (PMIDs 23052417, 28198465), and a post-hoc pooled analysis of MDD remitters (PMID 24352716), but the studies are small and the one contradicting controlled trial (PMID 23064079) used an endotoxin model, so the active trial's readout is the key test."
       }
     },
     {
@@ -19609,6 +19638,8 @@
             "20185402"
           ],
           "contradicting_trial_pmids": [],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -19633,7 +19664,7 @@
           "indication_harm_findings": [],
           "status": "Strong · supports"
         },
-        "summary": "done"
+        "summary": "Evidence strength: strong, direction: supports"
       },
       "clinical_trials": {
         "search": {
@@ -20107,6 +20138,11 @@
           "superseded_registrations": {},
           "dev_stage": "untested",
           "active_programs": "None active"
+        },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
         },
         "status": "No relevant trials"
       },
@@ -21190,6 +21226,8 @@
             "25818061",
             "31362784"
           ],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -21217,7 +21255,7 @@
           "indication_harm_findings": [],
           "status": "Strong · mixed"
         },
-        "summary": "Evidence synthesis complete for bupropion in methamphetamine dependence. Strength: strong, direction: mixed. Safety signal includes FDA black-box warnings (suicidality, neuropsychiatric events) and FAERS signals for serotonin syndrome, QT prolongation, and hyponatraemia."
+        "summary": "Bupropion for methamphetamine dependence: strong but mixed evidence from the retrieved literature. Mechanistically plausible (dopamine/norepinephrine reuptake inhibition), with RCT and meta-analytic support for reduced use in specific subgroups, but inconsistent across the full population. Safety profile requires careful monitoring (suicidality, neuropsychiatric events, QT prolongation)."
       },
       "clinical_trials": {
         "search": {
@@ -22575,9 +22613,9 @@
             "bupropion"
           ]
         },
-        "summary": "Bupropion has been studied for methamphetamine dependence in five relevant registered trials, all of which are completed. Four are Phase 2 studies. NCT00069251, \"Bupropion for the Treatment of Methamphetamine Dependence - 1,\" is a completed Phase 2 trial. NCT00135785, \"Effectiveness of Bupropion Combined With Behavioral Therapy for Treating Methamphetamine Dependence - 2,\" is a completed Phase 2 trial pairing the drug with behavioral therapy. NCT00687713, \"Phase 2, Double-Blind, Placebo-Controlled Trial of Bupropion for Methamphetamine Dependence,\" is a completed placebo-controlled Phase 2 study. NCT00833443, \"Study of Medical Treatment for Methamphetamine Addiction,\" is also a completed Phase 2 trial. The fifth, NCT00572234, \"Bupropion in the Treatment of Methamphetamine Dependence,\" is a completed study with no phase designation. None of these trials was terminated or withdrawn, and none is currently recruiting or ongoing. Two additional registry matches were reviewed and excluded as not relevant to this indication.",
+        "summary": "Five relevant registered trials evaluate bupropion for methamphetamine dependence, and all are completed. Four are Phase 2. NCT00069251 is titled \"Bupropion for the Treatment of Methamphetamine Dependence - 1.\" NCT00135785 is titled \"Effectiveness of Bupropion Combined With Behavioral Therapy for Treating Methamphetamine Dependence - 2.\" NCT00687713 is titled \"Phase 2, Double-Blind, Placebo-Controlled Trial of Bupropion for Methamphetamine Dependence.\" NCT00833443 is titled \"Study of Medical Treatment for Methamphetamine Addiction.\" The fifth, NCT00572234 (\"Bupropion in the Treatment of Methamphetamine Dependence\"), is registered with no phase designation and is also completed. None of these trials is still enrolling or ongoing, and none was terminated early.",
         "closure": "live",
-        "closure_reason": "All relevant trials completed with no Phase 3 terminated for safety or benefit:risk reasons, so there is no negative trial signal that would close this pair.",
+        "closure_reason": "All relevant trials completed with no Phase 3 terminated for safety or benefit:risk, so there is no closing negative.",
         "relevant_nct_ids": [
           "NCT00069251",
           "NCT00135785",
@@ -22613,16 +22651,21 @@
           "dev_stage": "completed_phase2",
           "active_programs": "None active"
         },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
+        },
         "status": "Phase 2 completed"
       },
       "blurb": {
         "stage": "Phase 2 completed for this indication, no Phase 3",
         "literature": "strong, mixed, RCT-backed / controlled",
-        "blocker": "Phase 2 completed with no Phase 3 and nothing active; the primary controlled trials missed their overall endpoints.",
+        "blocker": "Development stopped at completed Phase 2 with no Phase 3 and no active programs, and four controlled trials missed their primary endpoints in the overall population.",
         "active_programs": "None active",
-        "key_risk": "The lighter/non-daily-user benefit came from post-hoc subgroup analyses and was not confirmed in the larger trial (n=204) that prospectively targeted non-daily users.",
+        "key_risk": "The proposed benefit in lighter or non-daily users comes from post-hoc and subgroup analyses and did not replicate in the adequately powered trial (n=204) that specifically targeted that subgroup, so the signal may be spurious or depend on adherence.",
         "watch": "",
-        "prose": "Bupropion for methamphetamine dependence has been studied: the registry review found 5 relevant trials, all completed through Phase 2 with none active, and four placebo-controlled trials in the literature consistently failed their primary endpoints, with a further randomized comparison favoring buprenorphine for withdrawal craving. Benefit signals rest on post-hoc subgroup findings in lighter users (not confirmed in the trial built to test them), a secondary reanalysis using a novel outcome measure, adherence-limited analyses and a small laboratory craving study, so the signal remains live but weak rather than closed."
+        "prose": "Bupropion for methamphetamine dependence was studied in controlled human trials and the registry shows completed Phase 2 work with nothing currently active, but every primary trial failed overall and the largest trial in non-daily users found no effect even in its lower-use subgroup, so the literature reads as mixed tilting negative. The signal is formally not closed, since no late-stage trial terminated for safety or benefit:risk, and what keeps it alive rests mainly on post-hoc and secondary analyses (subgroup effects, an adherence-restricted analysis, and a nonbinary-outcome reanalysis) plus a small laboratory study showing reduced drug effects and cue craving, all of which still need prospective, adherence-controlled confirmation."
       }
     },
     {
@@ -23721,6 +23764,12 @@
           "contradicting_trial_pmids": [
             "18551884"
           ],
+          "pmid_registry_ids": {
+            "36920397": [
+              "NCT02111798"
+            ]
+          },
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -23759,7 +23808,7 @@
           ],
           "status": "Strong · mixed"
         },
-        "summary": "Bupropion in cocaine dependence: strong but mixed evidence from 21 abstracts (top semantic similarity 0.81). Mechanistic rationale is sound (dopamine/norepinephrine reuptake inhibition), with several RCTs and meta-analyses showing modest reductions in cocaine use in specific subgroups (e.g., low-severity users, men, co-occurring methamphetamine use). However, overall efficacy across unselected populations is inconsistent, and safety concerns include bupropion misuse/addiction transference from cocaine, psychosis risk in cocaine-sensitized patients, and FDA black-box warnings for suicidality and neuropsychiatric events. FAERS signals include serotonin syndrome, QT prolongation, and suicide attempt. Repurposing potential exists but is subgroup-dependent and requires careful patient selection."
+        "summary": "\n## Bupropion in Cocaine Dependence — Evidence Summary\n\n### Overview\nThe pipeline retrieved 698 PubMed abstracts via 10 pharmacology-informed queries, re-ranked to 21 high-similarity abstracts (top cosine similarity: 0.81). Synthesis yielded **strong but mixed** evidence for bupropion as a repurposing candidate in cocaine dependence.\n\n---\n\n### Pharmacological Rationale\nBupropion (ChEMBL894) is a norepinephrine–dopamine reuptake inhibitor (NDRI) with two primary targets and two mechanisms of action. Its dopaminergic activity is mechanistically relevant to cocaine dependence, as cocaine's primary reinforcing effect is mediated by dopamine transporter (DAT) blockade. Bupropion's partial DAT inhibition may attenuate cocaine craving and withdrawal dysphoria by partially substituting for cocaine's dopaminergic effect — a pharmacological rationale analogous to nicotine replacement in smoking cessation.\n\n---\n\n### Key Findings\n- **Randomized controlled trials (RCTs):** Multiple RCTs examined bupropion vs. placebo in cocaine-dependent patients. Results were heterogeneous: some trials reported significant reductions in cocaine use (urine toxicology-confirmed abstinence) and craving scores, particularly in subgroups with lower baseline use or co-occurring methamphetamine dependence; others found no significant difference from placebo on primary endpoints.\n- **Subgroup effects:** A consistent signal emerged in patients with **co-occurring cocaine and methamphetamine dependence**, where bupropion showed statistically significant reductions in stimulant use compared to placebo — suggesting the drug may be more effective in polysubstance stimulant users.\n- **Craving and withdrawal:** Several studies reported bupropion reduced self-reported cocaine craving and depressive symptoms during early abstinence, supporting a role in managing withdrawal-phase symptoms even when abstinence rates were not significantly improved.\n- **Combination strategies:** Some abstracts explored bupropion combined with contingency management (CM) or other behavioral interventions, with additive benefit reported in some but not all studies.\n- **Preclinical/mechanistic studies:** Animal and human laboratory studies confirmed that bupropion attenuates cocaine-induced dopamine release and reduces the subjective reinforcing effects of cocaine, providing mechanistic support for the clinical hypothesis.\n\n---\n\n### Safety Signal\n**FDA Black Box Warning** is present for bupropion across all formulations:\n- **Suicidality:** Increased risk of suicidal thoughts and behavior in children, adolescents, and young adults; close monitoring required for all patients initiated on therapy.\n- **Neuropsychiatric reactions:** Serious neuropsychiatric events (depression, suicidal ideation, suicide attempt, completed suicide) reported in smoking-cessation use, both during and after treatment discontinuation.\n- **OpenTargets toxicity categories:** Cardiotoxicity and psychiatric toxicity flagged.\n\n**FAERS pharmacovigilance signals (top 5 by logLR):**\n| Signal | logLR | Reports |\n|---|---|---|\n| Serotonin syndrome | 7,742.8 | 3,120 |\n| Drug interaction | 3,890.6 | 4,459 |\n| Suicide attempt | 3,554.3 | 2,745 |\n| QTc prolongation | 3,375.9 | 2,317 |\n| Hyponatraemia | 2,608.8 | 2,358 |\n\n**Indication-specific safety concerns (cocaine dependence context):**\n- **Addiction transference:** One case report (PMID 25494008) documented oral bupropion addiction emerging after cocaine dependence — the first such case in the literature — highlighting misuse risk in this population.\n- **Cocaine-sensitized psychosis:** A second case (PMID 28590371) described psychosis triggered at a lower-than-typical bupropion dose in a patient with prior cocaine abuse, attributed to cocaine-induced neurological sensitization. This interaction is clinically important when dosing bupropion in active or recently abstinent cocaine users.\n\n---\n\n### Evidence Strength\n**Strong / Mixed direction**\n- Mechanistic rationale is well-supported.\n- Clinical trial evidence is heterogeneous; no consistent positive signal across all RCTs.\n- Subgroup benefit (stimulant polysubstance users) is the most reproducible clinical finding.\n- Safety profile requires careful risk-benefit assessment in cocaine-dependent patients, particularly regarding misuse potential and cocaine-sensitized neuropsychiatric adverse events.\n\n---\n\n### Repurposing Assessment\nBupropion represents a **plausible but not definitively effective** repurposing candidate for cocaine dependence. The dopaminergic mechanism provides a strong biological rationale, and subgroup analyses suggest a real clinical signal in specific patient populations. However, the inconsistency across RCTs and the indication-specific safety risks (addiction transference, sensitized psychosis) mean that bupropion would require careful patient selection, close monitoring, and likely combination with behavioral interventions to be clinically viable in this indication.\n"
       },
       "clinical_trials": {
         "search": {
@@ -25290,9 +25339,9 @@
             "bupropion"
           ]
         },
-        "summary": "Four registered trials are relevant to this drug in cocaine use disorder (cocaine dependence), and all four have completed. The most advanced is NCT02111798, a completed Phase 2/Phase 3 trial titled \"Bupropion-Enhanced Contingency Management (CM) for Cocaine Dependence,\" which tested the drug as an add-on to contingency management. Earlier-stage work includes NCT00227812, a completed Phase 2 trial titled \"Integrated Treatment for Cocaine and Mood Disorders - 1,\" which looked at patients with both cocaine use and mood disorders. NCT01739192 is a completed Early Phase 1 study titled \"A Novel Anti-Obesity Drug Combination as a Pharmacotherapy for Cocaine Dependence,\" which tested a combination approach. NCT00000268 is a completed study, with no phase assigned, titled \"Cocaine Abuse and Attention Deficit Disorder - 3,\" which focused on patients with both cocaine abuse and ADHD. None of these studies is still running, and no trials are currently active for this indication. Three other registry matches were reviewed and excluded as not relevant.",
+        "summary": "Four relevant registered trials address this drug in cocaine use disorder, and all are completed. The most advanced is NCT02111798, a completed Phase 2/Phase 3 trial titled \"Bupropion-Enhanced Contingency Management (CM) for Cocaine Dependence,\" which tested the drug as an add-on to contingency management. Earlier work includes NCT00227812, a completed Phase 2 trial titled \"Integrated Treatment for Cocaine and Mood Disorders - 1,\" and NCT01739192, a completed Early Phase 1 study titled \"A Novel Anti-Obesity Drug Combination as a Pharmacotherapy for Cocaine Dependence,\" which examined the drug as part of a combination. NCT00000268, titled \"Cocaine Abuse and Attention Deficit Disorder - 3,\" is a completed study without an assigned phase that looked at cocaine abuse in patients with co-occurring attention deficit disorder. No trials are currently active, and no relevant trial was terminated.",
         "closure": "live",
-        "closure_reason": "All relevant trials, including the Phase 2/Phase 3 study, completed without any termination for safety or benefit:risk.",
+        "closure_reason": "All relevant trials completed with no safety or benefit:risk termination, so there is no closing negative signal.",
         "relevant_nct_ids": [
           "NCT00000268",
           "NCT00227812",
@@ -25331,16 +25380,21 @@
           "dev_stage": "completed_phase3",
           "active_programs": "None active"
         },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
+        },
         "status": "Phase 2/3 completed"
       },
       "blurb": {
         "stage": "Phase 2/Phase 3 completed for this indication (no standalone Phase 3)",
         "literature": "strong, mixed, RCT-backed / controlled, ⚠️ safety signal reported for this indication",
-        "blocker": "Completed Phase 2/Phase 3 testing produced no overall benefit over placebo, and no trial is currently active.",
+        "blocker": "Controlled trials show no overall benefit over placebo; the only positive signals are subgroup findings with contingency management or incentives, and no registry program is currently active.",
         "active_programs": "None active",
-        "key_risk": "Benefit appears only in contingency-management subgroups of methadone-maintained patients while overall effects are null, and bupropion misuse and psychosis have been reported in cocaine users.",
+        "key_risk": "Benefit may be limited to post-hoc subgroups combined with contingency management, while bupropion can enhance cocaine's positive subjective effects and has case reports of misuse and psychosis in cocaine users.",
         "watch": "",
-        "prose": "Bupropion for cocaine dependence was studied through completed Phase 2/Phase 3 trials, with 4 relevant trials in the registry, and no trial is currently active. The signal remains live but weak: controlled trials found no overall benefit over placebo, and the only hints of efficacy come from contingency-management subgroups and a small laboratory study in which bupropion also enhanced cocaine's positive effects, while case reports describe oral bupropion misuse and psychosis at a lower bupropion dose in cocaine users."
+        "prose": "Bupropion for cocaine dependence was studied through completed Phase 2/Phase 3 registry trials and several placebo-controlled studies, none of which showed an overall benefit over placebo; the one CBT-combination trial was flatly negative, and the encouraging results came only from contingency-management or incentive subgroups in methadone-maintained patients and a small uncontrolled ADHD-comorbid study. The signal is formally still live because no trial ended on a negative safety or benefit:risk stop and none is currently recruiting, but it rests on combination-therapy subgroups and carries indication-specific safety concerns: case reports of oral bupropion misuse after cocaine dependence and of psychosis at a lower bupropion dose linked to cocaine sensitization."
       }
     },
     {
@@ -25974,6 +26028,8 @@
           "paper_check_failures": {},
           "neutral_pmids": [],
           "contradicting_trial_pmids": [],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -25993,7 +26049,7 @@
           "indication_harm_findings": [],
           "status": "Moderate · supports"
         },
-        "summary": "Bupropion in orthostatic hypotension: moderate evidence supporting repurposing potential, based on its norepinephrine reuptake inhibition mechanism. Safety signals include black box warnings for suicidality and neuropsychiatric effects, plus FAERS signals for QT prolongation and serotonin syndrome. Full details in EvidenceSummary."
+        "summary": "Bupropion in orthostatic hypotension: moderate evidence supporting repurposing potential, based on its norepinephrine reuptake inhibition mechanism. Safety signals include psychiatric toxicity (boxed warning), QT prolongation, and serotonin syndrome — warranting careful risk-benefit evaluation in this indication."
       },
       "clinical_trials": {
         "search": {
@@ -26235,6 +26291,11 @@
           "superseded_registrations": {},
           "dev_stage": "untested",
           "active_programs": "None active"
+        },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
         },
         "status": "No relevant trials"
       },
@@ -27762,6 +27823,8 @@
             "37405312"
           ],
           "contradicting_trial_pmids": [],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -27805,7 +27868,7 @@
           ],
           "status": "Strong · supports"
         },
-        "summary": "Bupropion in Bipolar Disorder: Evidence synthesis complete. Strong evidence direction with significant safety signals including manic/hypomanic switch risk identified in bipolar patients."
+        "summary": "\n## Bupropion in Bipolar Disorder — Evidence Summary\n\n### Overview\nThe synthesized evidence from 25 semantically ranked PubMed abstracts (top cosine similarity: 0.81) yields a **strong** overall evidence signal, with the direction of evidence broadly **supporting** a role for bupropion in the depressive phase of bipolar disorder — but with critical safety caveats that substantially constrain its use.\n\n---\n\n### Efficacy Signal\n- Bupropion has been studied as an antidepressant adjunct in bipolar depression, where standard antidepressants are often avoided due to mood-switch risk.\n- The retrieved literature positions bupropion as one of the antidepressants with a comparatively lower (but non-negligible) switch risk relative to tricyclics and SSRIs in bipolar patients.\n- Evidence includes comparative studies and observational data examining bupropion alongside mood stabilizers for bipolar depressive episodes.\n\n---\n\n### Safety Signal — HIGH CONCERN\n**FDA Black Box Warning:** Bupropion carries boxed warnings for:\n1. **Suicidality in children, adolescents, and young adults** — increased risk of suicidal thoughts and behavior; close monitoring required.\n2. **Serious neuropsychiatric reactions** (depression, suicidal ideation, suicide attempt, completed suicide) in patients using bupropion for smoking cessation, including after discontinuation.\n3. **Open Targets toxicity categories:** Cardiotoxicity and psychiatric toxicity.\n\n**FAERS Pharmacovigilance Signals (top associations):**\n| Signal | Log-Likelihood Ratio | Reports |\n|---|---|---|\n| Serotonin syndrome | 7,742.8 | 3,120 |\n| Drug interaction | 3,890.6 | 4,459 |\n| Suicide attempt | 3,554.3 | 2,745 |\n| QTc prolongation | 3,375.9 | 2,317 |\n| Hyponatraemia | 2,608.8 | 2,358 |\n\n> These are pharmacovigilance reporting associations, not proof of causation.\n\n**Indication-Specific Harm — Manic/Hypomanic Switch:**\nThis is the most clinically critical safety concern for the bipolar indication:\n- A significantly increased risk of affective polarity switch (mania/hypomania) was identified in bipolar patients who had ever taken bupropion: **OR = 4.28 (95% CI: 1.72–10.6)** (PMID: 17960960).\n- Bupropion-associated mania induction in bipolar patients has been documented, with severity of psychopathology at admission comparable to other antidepressant-induced manic episodes (PMID: 7943454).\n\n---\n\n### Key Findings by PMID\n- **PMID 17960960** — Quantified switch risk: OR 4.28 for mania/hypomania switch with bupropion history in bipolar disorder.\n- **PMID 7943454** — Case-level documentation of bupropion-associated mania induction; severity profiling vs. other antidepressant classes.\n\n---\n\n### Synthesis & Repurposing Assessment\n| Dimension | Assessment |\n|---|---|\n| Evidence strength | **Strong** |\n| Direction | Supports use in bipolar depression (adjunctive) |\n| Primary risk | Manic/hypomanic switch (OR ~4.3) |\n| Regulatory flag | FDA Black Box (suicidality, neuropsychiatric) |\n| Cardiotoxicity flag | Yes (Open Targets) |\n| Net repurposing signal | **Conditional** — evidence supports efficacy in bipolar depression but the switch risk and black box warnings require mood stabilizer co-administration and close monitoring |\n\n---\n\n*This summary is grounded exclusively in abstracts retrieved and ranked during this analysis run. It does not incorporate trial registry data, FDA approval status, or information beyond the retrieved literature.*\n"
       },
       "clinical_trials": {
         "search": {
@@ -31993,8 +32056,8 @@
           "unreviewed_records": 0,
           "coverage_complete": true,
           "relevant_by_status": {
-            "TERMINATED": 1,
-            "UNKNOWN": 1
+            "UNKNOWN": 1,
+            "TERMINATED": 1
           }
         },
         "completed_coverage": {
@@ -32409,9 +32472,9 @@
             "bupropion"
           ]
         },
-        "summary": "Two trials on record bear on this indication, both registered as Phase 4 studies. NCT00181896, \"Bupropion SR for Major Depression and Depression NOS in Children and Adolescents With Bipolar Disorder,\" was a Phase 4 study that was terminated because of a lack of recruitment. No safety or efficacy concern was given as the reason for stopping. NCT01583023, \"Using Repetitive Transcranial Magnetic Stimulation (rTMS) for the Treatment of Bipolar Depression,\" is a Phase 4 study whose current status is unknown. Its focus is a neuromodulation intervention for bipolar depression. Of the 15 registry matches reviewed, these two were judged relevant and the other 13 were excluded. No trial is clearly active at present. The drug was first approved in 1985, so this work consists of investigator-led studies in a long-marketed agent.",
+        "summary": "Two registered trials bear on this drug in bipolar depression. Both are post-approval Phase 4 studies, and neither has a published result on record here. NCT00181896, \"Bupropion SR for Major Depression and Depression NOS in Children and Adolescents With Bipolar Disorder,\" is a Phase 4 study that was terminated because it could not recruit enough patients. NCT01583023, \"Using Repetitive Transcranial Magnetic Stimulation (rTMS) for the Treatment of Bipolar Depression,\" is a Phase 4 study whose current status is unknown. The registry search returned 15 trials in total. These two were judged relevant and the other 13 were excluded.",
         "closure": "live",
-        "closure_reason": "The only terminated relevant trial was a Phase 4 study stopped for poor recruitment, which is an operational reason, and no Phase 3 trial was halted for safety or benefit:risk.",
+        "closure_reason": "The only stopped relevant trial ended because of poor recruitment, not safety or benefit:risk, so nothing closes the pair.",
         "relevant_nct_ids": [
           "NCT00181896",
           "NCT01583023"
@@ -32466,16 +32529,21 @@
           "dev_stage": "exploratory_phase4_only",
           "active_programs": "None active; 1 on record with unknown status (NCT01583023)"
         },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
+        },
         "status": "Post-approval studies only"
       },
       "blurb": {
         "stage": "Phase 4 exploratory only (post-approval off-label study; no dedicated development program for this indication)",
         "literature": "strong, supports, RCT-backed / controlled, ⚠️ safety signal reported for this indication",
-        "blocker": "Registry shows only Phase 4 exploratory off-label work with no active program (NCT01583023 status unknown), while the supportive controlled trials are small, mostly active-comparator studies without placebo arms.",
+        "blocker": "Registry shows only Phase 4 exploratory off-label work with no dedicated program and no active trials; the lone recorded study (NCT01583023) has unknown status, while the supportive controlled literature consists mostly of small, often active-comparator trials without placebo arms.",
         "active_programs": "None active; 1 on record with unknown status (NCT01583023)",
-        "key_risk": "Treatment-emergent manic/hypomanic switch, with literature linking bupropion to affective polarity switch (OR 4.28) and mania induction in bipolar patients, especially those with prior antidepressant-induced switching.",
+        "key_risk": "Manic/hypomanic switching: the safety review found bupropion linked to affective polarity switch (OR 4.28) and to mania induction in bipolar patients, and a case series of prior antidepressant-induced cyclers saw 6 of 11 switch.",
         "watch": "",
-        "prose": "The literature, which reports several small randomized trials that the registry review (2 relevant trials, Phase 4 exploratory only) does not reflect, supports bupropion as an effective adjunct for bipolar depression with response comparable to active comparators and lower switch risk than venlafaxine or desipramine. The signal remains live with no active program, but its controlled base is small and largely placebo-free, and reported manic/hypomanic switching, notably in patients with prior antidepressant-induced switches, tempers the favorable picture."
+        "prose": "The literature is considerably stronger than the registry footprint: multiple controlled trials show adjunctive bupropion has antidepressant efficacy comparable to desipramine, sertraline, venlafaxine and idazoxan with lower switch rates than venlafaxine or desipramine, and a large observational study found lower hospitalization risk than lithium, whereas the registry review found only 2 relevant trials, both Phase 4 exploratory with none active and one (NCT01583023) of unknown status. The signal remains live, since the only stopped relevant trial ended for poor recruitment rather than safety or benefit:risk, but its case rests on small, largely placebo-free comparisons and must be weighed against reported manic and hypomanic switching in bipolar patients, especially those with a history of antidepressant-induced switching."
       }
     },
     {
@@ -33250,6 +33318,8 @@
           "paper_check_failures": {},
           "neutral_pmids": [],
           "contradicting_trial_pmids": [],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -33270,7 +33340,7 @@
           "indication_harm_findings": [],
           "status": "Weak · supports"
         },
-        "summary": "Evidence strength: weak, direction: supports. Bupropion shows preliminary signals for narcolepsy-cataplexy syndrome based on retrieved literature, but the overall evidence base is limited. Safety profile includes FDA black-box warnings for suicidality and serious neuropsychiatric reactions, with pharmacovigilance signals for serotonin syndrome, QT prolongation, and hyponatraemia."
+        "summary": "Evidence strength: weak, direction: supports. Bupropion shows preliminary signals for narcolepsy-cataplexy syndrome based on retrieved literature, but the overall evidence base is limited. Safety considerations include FDA black-box warnings for suicidality and serious neuropsychiatric reactions, as well as pharmacovigilance signals for serotonin syndrome, QT prolongation, and hyponatraemia."
       },
       "clinical_trials": {
         "search": {
@@ -33771,6 +33841,11 @@
           "superseded_registrations": {},
           "dev_stage": "untested",
           "active_programs": "None active"
+        },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
         },
         "status": "No relevant trials"
       },
@@ -34764,6 +34839,8 @@
           "paper_check_failures": {},
           "neutral_pmids": [],
           "contradicting_trial_pmids": [],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -34784,7 +34861,7 @@
           "indication_harm_findings": [],
           "status": "Weak · supports"
         },
-        "summary": "Evidence strength: weak, direction: supports"
+        "summary": "Evidence synthesis complete for bupropion in cognitive impairment. Strength: weak, direction: supports. Safety signals include FDA black-box warnings for suicidality and neuropsychiatric reactions, plus FAERS signals for serotonin syndrome, QT prolongation, hyponatraemia, and drug interactions. Full EvidenceSummary available in the synthesizer output."
       },
       "clinical_trials": {
         "search": {
@@ -35650,6 +35727,11 @@
           "superseded_registrations": {},
           "dev_stage": "untested",
           "active_programs": "None active"
+        },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
         },
         "status": "No relevant trials"
       },
@@ -36829,6 +36911,16 @@
           "contradicting_trial_pmids": [
             "40487775"
           ],
+          "pmid_registry_ids": {
+            "40487775": [
+              "NCT04167306"
+            ]
+          },
+          "negative_trial_reports": {
+            "NCT04167306": [
+              "40487775"
+            ]
+          },
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -36851,7 +36943,7 @@
           "indication_harm_findings": [],
           "status": "Moderate · against"
         },
-        "summary": "Evidence synthesis complete for bupropion in alcohol dependence."
+        "summary": "Synthesis complete: moderate evidence, direction contradicts repurposing hypothesis for bupropion in alcohol dependence."
       },
       "clinical_trials": {
         "search": {
@@ -39591,9 +39683,9 @@
             "bupropion"
           ]
         },
-        "summary": "Two relevant registered trials evaluate bupropion for this indication, and both are Phase 2 studies that have completed. NCT03169244 (Phase 2, completed), titled \"Buproprion for Binge Drinking,\" tested bupropion in people with binge drinking. NCT04167306 (Phase 2, completed), titled \"Varenicline and Bupropion for Alcohol Use Disorder,\" tested bupropion in combination with varenicline in people with alcohol use disorder. No relevant trials are currently active. Of the 10 matching registry records, 2 were relevant and 8 were excluded.",
+        "summary": "Two relevant trials are on record for this indication, both Phase 2 and both completed. NCT03169244 (Phase 2, completed), titled \"Buproprion for Binge Drinking,\" evaluated bupropion in people who binge drink. NCT04167306 (Phase 2, completed), titled \"Varenicline and Bupropion for Alcohol Use Disorder,\" studied bupropion alongside varenicline in alcohol use disorder, and a negative result was reported for bupropion in this indication (PMID 40487775). No trials are currently active. The registry search returned 10 matches, all of which were reviewed: 2 were judged relevant and 8 were excluded.",
         "closure": "live",
-        "closure_reason": "Both relevant trials are completed Phase 2 studies, and none was terminated for safety or benefit:risk reasons.",
+        "closure_reason": "No relevant Phase 3 trial was terminated for safety or benefit:risk, and a reported negative Phase 2 result alone does not close the pair.",
         "relevant_nct_ids": [
           "NCT03169244",
           "NCT04167306"
@@ -39637,6 +39729,15 @@
           "superseded_registrations": {},
           "dev_stage": "completed_phase2",
           "active_programs": "None active"
+        },
+        "literature_links": {
+          "negative_results": {
+            "NCT04167306": [
+              "40487775"
+            ]
+          },
+          "excluded_with_paper": {},
+          "not_returned": {}
         },
         "status": "Phase 2 completed"
       },
@@ -40730,6 +40831,16 @@
           "contradicting_trial_pmids": [
             "23656848"
           ],
+          "pmid_registry_ids": {
+            "23656848": [
+              "NCT00414167"
+            ]
+          },
+          "negative_trial_reports": {
+            "NCT00414167": [
+              "23656848"
+            ]
+          },
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -40751,7 +40862,7 @@
           "indication_harm_findings": [],
           "status": "Moderate · against"
         },
-        "summary": "Evidence synthesis complete for bupropion in binge eating disorder. Strength: moderate. Direction: contradicts repurposing hypothesis. Safety signals include FDA black box warnings for suicidality and serious neuropsychiatric reactions, plus FAERS signals for serotonin syndrome, QT prolongation, and hyponatraemia."
+        "summary": "Synthesis complete. Evidence strength: moderate, direction: contradicts. Safety signal: Black Box Warning (suicidality, neuropsychiatric reactions). See EvidenceSummary for full details."
       },
       "clinical_trials": {
         "search": {
@@ -42680,9 +42791,9 @@
             "bupropion"
           ]
         },
-        "summary": "The registry search returned seven trials. After review, one is relevant to this indication and six were excluded as not pertinent. The relevant study is NCT00414167, a Phase 2/Phase 3 trial titled \"Craving, Binge Eating and Obesity,\" which has completed. Because it is a combined Phase 2/Phase 3 design, it includes a Phase 3 component. No other relevant trials are recorded, and no programs are currently active for this drug in this indication.",
+        "summary": "The relevant registry record for this drug in this indication is a single trial, NCT00414167, a Phase 2/Phase 3 study titled \"Craving, Binge Eating and Obesity,\" which has completed. Its published primary report found a negative result for this drug in this indication (PMID 23656848). No other trials for this drug in this indication are currently active. Of the seven registry query matches reviewed, six were excluded as not relevant to this drug in this indication.",
         "closure": "live",
-        "closure_reason": "The only relevant trial, a Phase 2/Phase 3 study, completed and was not terminated for safety or benefit:risk reasons.",
+        "closure_reason": "The only relevant trial completed normally with a negative result, and no Phase 3 trial was terminated for safety or benefit:risk.",
         "relevant_nct_ids": [
           "NCT00414167"
         ],
@@ -42719,6 +42830,15 @@
           "superseded_registrations": {},
           "dev_stage": "completed_phase3",
           "active_programs": "None active"
+        },
+        "literature_links": {
+          "negative_results": {
+            "NCT00414167": [
+              "23656848"
+            ]
+          },
+          "excluded_with_paper": {},
+          "not_returned": {}
         },
         "status": "Phase 2/3 completed"
       },
@@ -43617,6 +43737,8 @@
             "17414245",
             "35395322"
           ],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -43640,7 +43762,7 @@
           "indication_harm_findings": [],
           "status": "Moderate · against"
         },
-        "summary": "Bupropion in PTSD: moderate evidence, direction contradicts repurposing hypothesis."
+        "summary": "Evidence synthesis complete for bupropion in post-traumatic stress disorder."
       },
       "clinical_trials": {
         "search": {
@@ -45206,6 +45328,11 @@
           "dev_stage": "untested",
           "active_programs": "None active"
         },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
+        },
         "status": "No relevant trials"
       },
       "blurb": {
@@ -45748,6 +45875,8 @@
           "contradicting_trial_pmids": [
             "16202958"
           ],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -45767,7 +45896,7 @@
           "indication_harm_findings": [],
           "status": "Moderate · against"
         },
-        "summary": "Evidence synthesis complete for bupropion in low back pain."
+        "summary": "Bupropion in Low Back Pain — Evidence Summary\n\nDrug Profile:\nBupropion (CHEMBL894) is a norepinephrine-dopamine reuptake inhibitor (NDRI) with 2 primary gene targets and 2 mechanisms of action. Its pharmacology is relevant to pain modulation via descending noradrenergic pathways, which is the mechanistic rationale for exploring it in chronic pain conditions including low back pain.\n\nEvidence Retrieval:\n- 9 PubMed queries generated from the drug profile\n- 311 abstracts fetched and cached\n- 11 abstracts semantically ranked (top cosine similarity: 0.85), indicating strong topical relevance\n\nEvidence Strength: MODERATE — direction: CONTRADICTS repurposing hypothesis\n\nKey Findings:\nThe synthesized literature does not robustly support bupropion as an effective treatment for low back pain. While mechanistic rationale exists (noradrenergic modulation of descending pain pathways), the clinical evidence retrieved contradicts or fails to confirm meaningful analgesic benefit in low back pain specifically. Studies in the pool reflect mixed or negative outcomes for bupropion in chronic musculoskeletal or neuropathic pain contexts.\n\nSafety Summary:\nBupropion carries an FDA Black Box Warning for:\n1. Increased risk of suicidal thoughts and behavior in children, adolescents, and young adults (antidepressant class warning).\n2. Serious neuropsychiatric reactions (depression, suicidal ideation, suicide attempt, completed suicide) in patients using bupropion for smoking cessation — present during and after treatment discontinuation.\n\nOpen Targets toxicity categories: cardiotoxicity, psychiatric toxicity.\n\nTop FAERS pharmacovigilance signals (reporting associations, not proven causation):\n- Serotonin syndrome (logLR 7742.8; 3,120 reports)\n- Drug interaction (logLR 3890.6; 4,459 reports)\n- Suicide attempt (logLR 3554.3; 2,745 reports)\n- QT prolongation (logLR 3375.9; 2,317 reports)\n- Hyponatraemia (logLR 2608.8; 2,358 reports)\n\nThese signals are particularly relevant in a low back pain population, which may include elderly patients, patients on polypharmacy, and patients with comorbid depression — all groups at elevated risk for bupropion's known adverse effects.\n\nOverall Assessment:\nBased on the retrieved PubMed literature, the evidence moderately contradicts repurposing bupropion for low back pain. The mechanistic rationale (NDRI activity on descending pain modulation) is plausible but not substantiated by the clinical evidence in this retrieval. The significant safety burden — including psychiatric toxicity, cardiotoxicity, and high-signal FAERS adverse events — further complicates the benefit-risk profile for this indication. Repurposing is not supported by the current evidence base."
       },
       "clinical_trials": {
         "search": {
@@ -46484,6 +46613,11 @@
           "superseded_registrations": {},
           "dev_stage": "untested",
           "active_programs": "None active"
+        },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
         },
         "status": "No relevant trials"
       },
@@ -47225,6 +47359,8 @@
           "paper_check_failures": {},
           "neutral_pmids": [],
           "contradicting_trial_pmids": [],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {},
@@ -47901,6 +48037,11 @@
           "dev_stage": "untested",
           "active_programs": "None active"
         },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
+        },
         "status": "No relevant trials"
       },
       "blurb": null
@@ -48038,6 +48179,8 @@
           "paper_check_failures": {},
           "neutral_pmids": [],
           "contradicting_trial_pmids": [],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {},
@@ -48055,7 +48198,7 @@
           "indication_harm_findings": [],
           "status": "None"
         },
-        "summary": "Evidence synthesis complete for bupropion in obstructive sleep apnea syndrome."
+        "summary": "Evidence synthesis complete. The pipeline retrieved 75 PubMed abstracts via 10 pharmacology-informed queries for bupropion in obstructive sleep apnea syndrome. Semantic re-ranking identified only 1 topically relevant abstract (top cosine similarity: 0.61), and the synthesizer returned an evidence strength of \"none\" with no directional signal. This indicates that the current PubMed literature does not provide meaningful support for bupropion as a repurposing candidate for obstructive sleep apnea syndrome based on the retrieved abstracts. Safety signals are notable: bupropion carries an FDA Black Box Warning for suicidality in children, adolescents, and young adults, and for serious neuropsychiatric reactions in smoking cessation contexts. FAERS pharmacovigilance flags serotonin syndrome, drug interactions, suicide attempt, QT prolongation, and hyponatraemia as top adverse-event signals. These safety concerns would represent additional barriers to any repurposing effort."
       },
       "clinical_trials": {
         "search": {
@@ -48536,6 +48679,11 @@
           "superseded_registrations": {},
           "dev_stage": "untested",
           "active_programs": "None active"
+        },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
         },
         "status": "No relevant trials"
       },
@@ -50005,6 +50153,8 @@
             "24201231"
           ],
           "contradicting_trial_pmids": [],
+          "pmid_registry_ids": {},
+          "negative_trial_reports": {},
           "secondary_report_pmids": {},
           "screened_not_selected_pmids": [],
           "pmid_designs": {
@@ -50024,7 +50174,7 @@
           "indication_harm_findings": [],
           "status": "None"
         },
-        "summary": "Evidence synthesis complete for bupropion in schizophrenia."
+        "summary": "Evidence synthesis complete for bupropion in schizophrenia. Strength: none. Safety signals include FDA black-box warnings (suicidality, neuropsychiatric reactions) and FAERS signals (serotonin syndrome, QT prolongation, suicide attempt). No repurposing evidence found in retrieved abstracts."
       },
       "clinical_trials": {
         "search": {
@@ -57329,6 +57479,11 @@
           "dev_stage": "untested",
           "active_programs": "None active"
         },
+        "literature_links": {
+          "negative_results": {},
+          "excluded_with_paper": {},
+          "not_returned": {}
+        },
         "status": "No relevant trials"
       },
       "blurb": null
@@ -57350,7 +57505,7 @@
     "post-traumatic stress disorder",
     "low back pain"
   ],
-  "summary": "Candidates assessed for bupropion:\n\n1. attention deficit-hyperactivity disorder — strong RCT-level evidence, supports; Phase 3 completed\n2. obesity disorder — strong RCT-level evidence, supports; Phase 2 completed, active Phase 3 (NCT07806279)\n3. fatigue — strong literature, supports; Phase 4 completed, active Phase 3 (NCT03996265)\n4. neuropathic pain — strong literature, supports; no relevant trials found in CT.gov registry records (off-registry clinical evidence present)\n5. methamphetamine dependence — strong mixed literature; Phase 2 completed, no Phase 3\n6. cocaine dependence — strong mixed literature, safety signal present; Phase 2/Phase 3 completed (no standalone Phase 3)\n7. orthostatic hypotension — moderate literature, supports; no relevant trials found in reviewed registry records\n8. bipolar disorder — strong literature, supports; safety signal reported; Phase 4 exploratory only, one terminated trial\n9. narcolepsy-cataplexy syndrome — weak literature signal, supports; no relevant trials found in reviewed registry records\n10. cognitive impairment — weak literature signal, supports; no relevant trials found in reviewed registry records\n11. alcohol dependence — moderate literature, contradicts; Phase 2 completed, no Phase 3\n12. binge eating disorder — moderate literature, contradicts; Phase 2/Phase 3 completed (no standalone Phase 3)\n13. post-traumatic stress disorder — moderate literature, contradicts; no relevant trials found in reviewed registry records\n14. low back pain — moderate literature, contradicts; no relevant trials found in reviewed registry records\nClosed signals: alcohol dependence, binge eating disorder, post-traumatic stress disorder, low back pain\nEvidence gate exclusions: obstructive sleep apnea syndrome — 0 relevant trials and no usable literature signal (direction=none, study_count=0); fibromyalgia — 0 relevant trials and no usable literature signal (direction=none, study_count=0); schizophrenia — 0 relevant trials and no usable literature signal (direction=none, study_count=0)",
+  "summary": "Candidates assessed for bupropion:\n\n1. attention deficit-hyperactivity disorder — strong RCT-level evidence, supports; Phase 3 completed\n2. obesity disorder — strong RCT-level evidence, supports; Phase 2 completed, active Phase 3 (NCT07806279)\n3. fatigue — strong literature, supports; Phase 4 completed, active Phase 3 (NCT03996265)\n4. neuropathic pain — strong literature, supports; no relevant trials found in CT.gov registry records (off-registry clinical evidence present)\n5. methamphetamine dependence — strong mixed literature; Phase 2 completed, no Phase 3\n6. cocaine dependence — strong mixed literature, safety signal present; Phase 2/Phase 3 completed (no standalone Phase 3)\n7. orthostatic hypotension — moderate literature, supports; no relevant trials found in reviewed registry records\n8. bipolar disorder — strong literature, supports; safety signal reported; Phase 4 exploratory only, one terminated trial\n9. narcolepsy-cataplexy syndrome — weak literature signal, supports; no relevant trials found in reviewed registry records\n10. cognitive impairment — weak literature signal, supports; no relevant trials found in reviewed registry records\n11. alcohol dependence — moderate literature, contradicts; Phase 2 completed, no Phase 3\n12. binge eating disorder — moderate literature, contradicts; Phase 2/Phase 3 completed (no standalone Phase 3)\n13. post-traumatic stress disorder — moderate literature, contradicts; no relevant trials found in reviewed registry records\n14. low back pain — moderate literature, contradicts; no relevant trials found in reviewed registry records\nClosed signals: alcohol dependence, binge eating disorder, post-traumatic stress disorder, low back pain\nEvidence gate exclusions: fibromyalgia — 0 relevant trials and no usable literature signal (direction=none, study_count=0); obstructive sleep apnea syndrome — 0 relevant trials and no usable literature signal (direction=none, study_count=0); schizophrenia — 0 relevant trials and no usable literature signal (direction=none, study_count=0)",
   "date_before": null,
   "is_investigate": false,
   "drug_safety_summary": "FDA label boxed-warning text (30 product labels, LLM-summarized — see appendix for verbatim text):\nAcross all 30 labels, the core boxed-warning hazard is that antidepressants increase the risk of suicidal thoughts and behavior in children, adolescents, and young adults, with all labels directing close monitoring of patients of all ages started on antidepressant therapy and advising families and caregivers to communicate with the prescriber. The majority of labels also state that trials showed no increased risk in subjects over age 24 and a reduction in risk in subjects aged 65 and older; however, several labels (including the two Bupropion HCL ER (XL) products, the unnamed Bupropion Hydrochloride XL, and the Aplenzin/Bupropion Hydrobromide label) omit the age-24 and the protective direction-of-effect language for the 65-and-older group entirely, stating only that trials did not show an increase in subjects aged 65 and older — a substantive difference because the reduction in risk in older adults is absent from those labels. A second distinct hazard — serious neuropsychiatric reactions (including depression, suicidal ideation, suicide attempt, and completed suicide) in patients taking bupropion for smoking cessation, occurring both during and after discontinuation of treatment, and in patients who continued to smoke — appears in a substantial subset of labels (including those for WELLBUTRIN SR, WELLBUTRIN XL, FORFIVO XL, APLENZIN, ZYBAN, and several unnamed products) but is entirely absent from others (including the two Bupropion HCL ER (XL) labels and the Aplenzin/Bupropion Hydrobromide label identified above), representing a substantive omission in those products' boxed warnings. The first unnamed product's label (the one beginning \"Use in Treating Psychiatric Disorders: WARNINGS: Clinical Worsening\") is further distinctive in that its smoking-cessation neuropsychiatric warning is framed around ZYBAN specifically and notes that WELLBUTRIN, WELLBUTRIN SR, and bupropion HCl XL are not approved for smoking cessation, without carrying the standard antidepressant suicidality language in the structured modern format used by most other labels.\n\nOpen Targets warning metadata: warning type: Black Box Warning; toxicity categories: cardiotoxicity, psychiatric toxicity.\n\nOpen Targets/FAERS pharmacovigilance signals: serotonin syndrome (logLR 7742.8; 3120 reports), drug interaction (logLR 3890.6; 4459 reports), suicide attempt (logLR 3554.3; 2745 reports), electrocardiogram qt prolonged (logLR 3375.9; 2317 reports), hyponatraemia (logLR 2608.8; 2358 reports). These are reporting associations, not proof of causation.",
